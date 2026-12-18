@@ -59,7 +59,7 @@ html,body{margin:0;height:100%;background:#0b0806;color:#fff;font:13px/1.35 "Seg
 .garrow::after{content:"";position:absolute;left:0;top:20px;border-left:17px solid transparent;border-right:17px solid transparent;border-top:20px solid #ff8a0a}
 @keyframes bob{to{transform:translateY(8px)}}
 /* hộp thoại giấy (modal) */
-.mvmodal{position:absolute;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center;padding:10px}
+.mvmodal{position:absolute;inset:0;z-index:95;/* v1.5.1: hộp thoại luôn trên màn tải (90) — trước đây cướp tiêu bị màn tải che nút, kẹt ~50% */background:#0008;display:flex;align-items:center;justify-content:center;padding:10px}
 .mvmodal .paper{width:100%;max-width:380px;max-height:86%;overflow:auto;padding:10px 12px 12px}
 .itemrow{display:flex;align-items:center;gap:8px;padding:6px;border-bottom:1px dashed #c8a06a}
 .ico{width:42px;height:42px;flex:none;border-radius:6px;border:2px solid #a07a3a;background:radial-gradient(#7a5a3a,#3a2410);display:flex;align-items:center;justify-content:center;font-size:24px;position:relative}

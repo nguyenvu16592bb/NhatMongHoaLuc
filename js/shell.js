@@ -111,6 +111,8 @@ export function showLoading(title = "Đang tải…", onCancel = null) {
   }, 500);
   d.querySelector(".lo-cancel").onclick = () => { cancelled = true; clearInterval(iv); d.remove(); (onCancel || (() => history.back()))(); };
   return {
+    pause() { d.style.display = "none"; }, // v1.5.1: ẩn màn tải khi hiện hộp thoại (cướp tiêu) để bấm được nút
+    resume() { if (!cancelled) d.style.display = "flex"; },
     set(nk, step) { if (cancelled) return; if (nk != null) { k = Math.max(k, Math.min(1, nk)); d.querySelector(".lo-bar i").style.width = k * 100 + "%"; d.querySelector(".lo-pct").textContent = Math.round(k * 100) + "%"; }
       if (step) d.querySelector(".lo-step").textContent = step; },
     get cancelled() { return cancelled; },

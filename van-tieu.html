@@ -35,7 +35,7 @@ async function run(r) {
   const road = $("#road"); road.style.display = "block"; const cart = $("#cart");
   let cancelled = false;
   const ld = showLoading("Đang hộ tống xe tiêu…", () => { cancelled = true; road.style.display = "none"; toast("Đã hủy chuyến tiêu (không hoàn thể lực)"); });
-  const t0 = performance.now(); let robbed = false, robAt = 0.35 + Math.random() * 0.4;
+  let t0 = performance.now(); let robbed = false, robAt = 0.35 + Math.random() * 0.4; const tStart = t0;
   while (true) {
     const k = Math.min(1, (performance.now() - t0) / (r.sec * 1000));
     cart.style.left = (2 + k * 82) + "%";
@@ -44,14 +44,16 @@ async function run(r) {
       robbed = true; ld.set(k, "⚔️ Sơn tặc chặn đường cướp tiêu!");
       await new Promise((res) => setTimeout(res, 700));
       if (cancelled) return;
+      ld.pause(); const pauseT = performance.now(); // v1.5.1: ẩn màn tải + dừng đồng hồ tiến trình khi chờ bấm hộp thoại cướp tiêu
       const myPow = teamPower(), robPow = Math.round(myPow * r.pow * (0.8 + Math.random() * 0.5));
       const win = myPow >= robPow || Math.random() < 0.25;
       await paper(`<div class="center">⚔️ <b>Sơn tặc chặn đường!</b><br>Lực chiến đội bạn <b>${fmt(myPow)}</b> · sơn tặc <b>${fmt(robPow)}</b><br><br>${win ? "🎉 Đánh lui sơn tặc, giữ nguyên xe tiêu!" : "💸 Không địch nổi, sơn tặc cướp mất một nửa hàng hóa."}</div>`,
         [["Tiếp tục", "", 1]], "Cướp tiêu");
       if (!win) r = { ...r, gold: Math.round(r.gold / 2) };
+      t0 += performance.now() - pauseT; ld.resume();
     }
     if (cancelled) return;
-    if (k >= 1) break;
+    if (k >= 1 || performance.now() - tStart > (r.sec + 60) * 1000) break; // watchdog: không bao giờ kẹt vô hạn
     await new Promise((res) => setTimeout(res, 200));
   }
   ld.done(); road.style.display = "none";

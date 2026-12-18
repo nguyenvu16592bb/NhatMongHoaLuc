@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Thành tựu</title><link rel="stylesheet" href="css/mvl.css">
+<style>#tt{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 15%,#5a3a6a,#1a0e24);overflow-y:auto;padding:8px}
+.ach{display:flex;gap:10px;align-items:center;margin-bottom:8px;padding:9px 10px;border-radius:8px;border:2px solid #c8a05a;background:linear-gradient(90deg,#2a1c3a,#4a2c5a);color:#fff}
+.ach.done{border-color:#ffe14a;background:linear-gradient(90deg,#4a3410,#7a5514)}
+.ach .ic{font-size:30px;width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0006;border:1px solid #c8a05a}
+.ach h3{margin:0;font:700 italic 15px "Noto Serif",serif;color:#ffe9b0}.ach p{margin:2px 0;font-size:11.5px;color:#e8dcc0}
+.bar2{height:8px;background:#0008;border-radius:4px;overflow:hidden;margin-top:4px}.bar2 i{display:block;height:100%;background:linear-gradient(90deg,#ffb03a,#ffe07a)}
+.rw{font-size:11px;color:#9fe8a8}</style></head><body>
+<script type="module">
+import { mountShell, $, fmt, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant } from "./js/state.js";
+import { ACHIEVEMENTS, ITEMS } from "./js/data.js";
+const scr = mountShell({ nav: "hdong", sub: "thanh-tuu.html" }); const S = load(); S.achv ||= {};
+const rwTxt = (r) => [r.gold ? `⚪ ${fmt(r.gold)} bạc` : "", r.ingot ? `🔶 ${r.ingot} KNB` : "",
+  ...(r.items || []).map(([id, n]) => `${ITEMS[id].icon} ${ITEMS[id].name} ×${n}`)].filter(Boolean).join(" · ");
+function draw() {
+  const rows = ACHIEVEMENTS.map((a) => { const [cur, goal] = a.test(S), got = !!S.achv[a.id], ready = cur >= goal && !got;
+    return { a, cur, goal, got, ready }; }).sort((x, y) => (y.ready - x.ready) || (x.got - y.got));
+  scr.innerHTML = `<div id="tt"><div style="color:#ffe9b0;font:700 italic 17px 'Noto Serif',serif;margin:2px 2px 8px">🏅 Thành tựu giang hồ · đã nhận ${Object.keys(S.achv).length}/${ACHIEVEMENTS.length}</div>` +
+    rows.map(({ a, cur, goal, got, ready }) => `<div class="ach ${ready ? "done" : ""}"><div class="ic">${got ? "✅" : ready ? "🎁" : "🏅"}</div>
+      <div class="grow"><h3>${a.name}</h3><p>${a.desc}</p><div class="bar2"><i style="width:${Math.min(100, cur / goal * 100)}%"></i></div>
+      <p>${fmt(Math.min(cur, goal))}/${fmt(goal)} · <span class="rw">Thưởng: ${rwTxt(a.reward)}</span></p></div>
+      ${ready ? `<button class="btn sm" data-id="${a.id}">Nhận</button>` : got ? `<span class="small">Đã nhận</span>` : ""}</div>`).join("") + `</div>`;
+  scr.querySelectorAll("[data-id]").forEach((b) => (b.onclick = async () => {
+    const a = ACHIEVEMENTS.find((x) => x.id === b.dataset.id); if (!a || S.achv[a.id]) return;
+    const [cur, goal] = a.test(S); if (cur < goal) return;
+    S.achv[a.id] = Date.now(); const g = grant(a.reward); save(); refreshTop();
+    await rewardPopup(g.lines, "Thành tựu: " + a.name); draw();
+  }));
+}
+draw(); window.READY = true;
+</script></body></html>

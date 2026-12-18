@@ -6,7 +6,7 @@
 #bt{z-index:45!important}#dim{z-index:41!important}#skName{z-index:46!important}</style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
-import { mountShell, $, fmt, por, qColor, toast } from "./js/shell.js";
+import { mountShell, $, fmt, por, qColor, toast, paper, rewardPopup, showLoading } from "./js/shell.js";
 import { load, save, grant, questProgress, heroStats, teamPower, unitPower, dq } from "./js/state.js";
 import { BOTS, SECT, HEROES, HERO, ROLES, HQ, MVL_SECTS } from "./js/data.js";
 const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char, A = S.arena; const day = new Date().toISOString().slice(0, 10); if (A.day !== day) { A.day = day; A.today = 0; }
@@ -15,16 +15,42 @@ const opps = () => [0.8, 1.0, 1.2].map((k, i) => { const b = BOTS[Math.floor(Mat
 let list = opps();
 function drawPick() { $("#pick").innerHTML = `<div class="paper" style="padding:8px"><div class="ptitle">Luận Kiếm<small>Điểm ${fmt(A.pts)} · Thắng ${A.win} / Thua ${A.lose} · Hôm nay ${A.today}/10 · Lực chiến ${fmt(myPow)}</small></div>
   ${list.map((o, i) => `<div class="goldrow"><div class="row" style="gap:2px">${o.pool.slice(0, 3).map((h) => `<div class="por" style="width:36px;height:36px;background-image:url(${por(h.id)});border-color:${qColor(h.q)}"></div>`).join("")}</div><div class="grow"><h4>${o.name}</h4><div class="ds">${o.label} · Cấp ${o.lv} · ~${fmt(myPow * o.k)} lực chiến · ${fmt(o.pts)} điểm</div></div><button class="bdanh" data-i="${i}">Đánh</button></div>`).join("")}
-  <div class="center mt"><button class="btn sm" id="ref">Đổi đối thủ</button> <a class="btn sm blue" href="xep-hang.html">Xếp hạng</a></div></div>`;
-  $("#ref").onclick = () => { list = opps(); drawPick(); }; $("#pick").querySelectorAll(".bdanh").forEach((b) => (b.onclick = () => fight(list[+b.dataset.i]))); }
+  <div class="center mt"><button class="btn sm" id="ref">Đổi đối thủ</button> <a class="btn sm blue" href="xep-hang.html">Xếp hạng</a></div>
+  <div class="paper" style="padding:8px;margin-top:8px"><div class="ptitle">🏆 Giải Luận Kiếm · Bracket 8 người<small>Tứ kết → Bán kết → Chung kết · vô địch ${S.bracket?.cups || 0} lần · hôm nay ${S.bracket?.day === day ? S.bracket.n : 0}/2 lượt</small></div>
+  <div class="center small">Thắng mỗi vòng nhận thưởng tăng dần, vô địch nhận 🔶 120 KNB + Rương Bảo Vật. Đối thủ mạnh dần theo vòng (mô phỏng local, không phải người chơi thật).</div>
+  <div class="center mt"><button class="btn red" id="bracket">Vào giải</button></div></div></div>`;
+  $("#ref").onclick = () => { list = opps(); drawPick(); }; $("#pick").querySelectorAll(".bdanh").forEach((b) => (b.onclick = () => fight(list[+b.dataset.i])));
+  $("#bracket").onclick = runBracket; }
+async function runBracket() {
+  S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 };
+  if (S.bracket.day !== day) { S.bracket.day = day; S.bracket.n = 0; }
+  if (S.bracket.n >= 2) return toast("Hôm nay đã vào giải đủ 2 lượt");
+  if (!S.team.filter(Boolean).length) return toast("Đội hình trống");
+  S.bracket.n++; save();
+  const rounds = [["Tứ kết", 0.72], ["Bán kết", 0.92], ["Chung kết", 1.12]];
+  for (let i = 0; i < rounds.length; i++) {
+    const [nm, k] = rounds[i], opp = opps()[i]; opp.k = k; opp.name = opp.name + " · " + nm;
+    const go = await paper(`<div class="center">🏆 <b>${nm}</b><br>Đối thủ: <b>${opp.name}</b><br>~${fmt(myPow * k)} lực chiến</div>`, [["Bỏ giải", "red", 0], ["Xuất chiến", "", 1]], "Giải Luận Kiếm");
+    if (go !== 1) { drawPick(); return; }
+    const win = await fight(opp, true);
+    if (!win) { await paper(`<div class="center">Dừng bước ở <b>${nm}</b>. Hẹn giải sau!</div>`, [["Đóng", "", 1]], "Giải Luận Kiếm"); drawPick(); return; }
+    S.bracket.wins++;
+    const g = grant(i < 2 ? { gold: 8000 * (i + 1), items: [["linhdan", 5 * (i + 1)]] } : { ingot: 120, gold: 30000, items: [["ruongbaovat", 1]] });
+    if (i === 2) S.bracket.cups++;
+    save(); await rewardPopup(g.lines, i === 2 ? "🏆 VÔ ĐỊCH LUẬN KIẾM" : `Thắng ${nm}`);
+  }
+  drawPick();
+}
 scr.innerHTML = `<div id="pick"></div>`; $("#app").insertAdjacentHTML("beforeend", `<div id="bw"><canvas id="c"></canvas><div id="ov"></div></div>`); drawPick();
 let W, M;
-async function fight(opp) {
+async function fight(opp, inBracket = false) {
   if (!S.team.filter(Boolean).length) return toast("Đội hình trống");
   $("#bw").style.display = "block";
   if (!W) { const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]); M = { BM, HM, CM };
-    document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`); W = await World.create({ shadow: S.settings.shadow !== false }); await W.loadModels(["hero", "quai", "kiemkhach", "hoathuong", "vosu", ...(S.pet === "kylan" ? ["ngua"] : [])]); W.run(); M.H = HM.mountBattleHUD(S); }
-  M.CM.buildCourtyard(W, { theme: { sand: "#b8a888", sand2: "#8a7a60", cloth: "#8a2a2a" } }); W.engine.canvas.resizeByClientSize(Math.min(1.5, devicePixelRatio)); M.HM.battleCamera(W);
+    document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`); W = await World.create({ shadow: S.settings.shadow !== false }); W.run(); M.H = HM.mountBattleHUD(S); }
+  const needModels = [...new Set([...S.team.filter(Boolean).map((id) => HERO[id].model), ...opp.pool.map((h) => h.model), ...(S.pet === "kylan" ? ["ngua"] : [])])].filter((k) => !W.res[k]);
+  if (needModels.length) { const ld = showLoading("Đang tải model trận đấu…", () => {}); await W.loadModels(needModels, (k) => ld.set(k, `Tải model ${Math.round(k * needModels.length)}/${needModels.length}`)); ld.done(); }
+  M.CM.buildCourtyard(W, { theme: { sand: "#b8a888", sand2: "#8a7a60", cloth: "#8a2a2a" } }); W.engine.canvas.resizeByClientSize(W.dpr); M.HM.battleCamera(W);
   const b = new M.BM.Battle(W, {}); M.H.bind(b, C.name, opp.name);
   const allies = S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean);
   const slots = [1, 0, 2, 4, 3, 5]; let foes = opp.pool.map((h, i) => { const R = ROLES[h.role], kq = HQ[h.q].mul * (1 + 0.09 * (opp.lv - 1));
@@ -34,6 +60,6 @@ async function fight(opp) {
   const d = res.win ? Math.round(25 * (0.6 + opp.k * 0.6)) : -Math.round(15 * (1.6 - opp.k * 0.6)); A.pts = Math.max(0, A.pts + d); res.win ? A.win++ : A.lose++; const rw = A.today < 10; A.today++; questProgress("arena", null, 1); dq("arena");
   const silver = rw ? (res.win ? 600 + C.lv * 30 : 150) : 0, exp = rw && res.win ? 30 + C.lv * 3 : 0; grant({ gold: silver, exp }); save();
   const r = await M.HM.resultScreen({ win: res.win, stars: res.win ? 3 - Math.min(2, res.deaths) : 0, silver, exp, heroes: S.team.filter(Boolean).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })), extra: `Điểm luận kiếm ${d >= 0 ? "+" : ""}${d} → ${fmt(A.pts)}${rw ? "" : " · hết lượt thưởng hôm nay"}` });
-  b.clear(); $("#bw").style.display = "none"; list = opps(); drawPick(); if (r === "again") fight(opp);
+  b.clear(); $("#bw").style.display = "none"; list = opps(); drawPick(); if (r === "again" && !inBracket) fight(opp); return res.win;
 }
 </script></body></html>

@@ -35,7 +35,7 @@
 </style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
-import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, rewardPopup, refreshTop } from "./js/shell.js";
+import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, rewardPopup, refreshTop, showLoading } from "./js/shell.js";
 import { load, save, heroStats, unitPower, useStamina, stamina, addExp, addGold, heroExp, addItem, addEquip, grant, tripUnlocked, questProgress, dq } from "./js/state.js";
 import { LOCATIONS, makeLocStage, HERO, FOES, makeEquip, QUALITY, ITEMS, STAMINA_MAX } from "./js/data.js";
 import { inkMap } from "./js/inkmap.js";
@@ -75,7 +75,7 @@ function openLoc(li) {
       <div class="chest ${wins >= L.need && !got ? "ready" : ""}" id="chest">${got ? "✅" : "🧰"}</div></div>
     <div class="sbonus">Đạt được tất cả 3 sao có thưởng 🍗 ${all3 ? (T.claimed?.[L.id + "_3"] ? "(đã nhận)" : `<button class="btn sm" id="b3">Nhận</button>`) : ""}</div>
     <div id="slist">${rows.map(({ s, si }) => { const st = T.stars[`${L.id}-${si}`] || 0, cur = li === T.li && si === T.si, sg = makeLocStage(li, si);
-      return `<div class="srow ${cur ? "cur" : ""} ${s.boss ? "boss" : ""}"><div class="por" style="background-image:url(${por("f_" + s.foe)})"></div>
+      return `<div class="srow ${cur ? "cur" : ""} ${s.boss ? "boss" : ""}"><div class="por" style="background-image:url(${por(FOES[s.foe]?.por || "f_" + s.foe)})"></div>
         <div class="grow"><div class="stars">${"★".repeat(st)}<i>${"★".repeat(3 - st)}</i></div><div class="nm">${s.name}</div></div>
         <div class="rw">✨ ${sg.reward.exp}<br>⚪ ${sg.reward.gold}</div><button class="bdanh" data-si="${si}">Đánh</button></div>`; }).join("")}</div>
     <div class="sfoot"><button class="btn" id="back">Quay lại</button><button class="btn" id="nextLoc">Điểm kế tiếp</button></div>`;
@@ -91,22 +91,23 @@ function openLoc(li) {
 
 /* ---------- trận đánh (3D) */
 let W = null, B = null, H = null, M = null;
-async function ensureWorld() {
-  if (W) return; $("#load").style.display = "flex";
-  const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]);
-  M = { BM, HM, CM }; document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`);
-  $("#bwrap").style.display = "block"; W = await World.create({ shadow: S.settings.shadow !== false }); await W.loadModels(["hero", "quai", "kiemkhach", "hoathuong", "vosu"]); W.run();
-  H = HM.mountBattleHUD(S); H.show(false); $("#load").style.display = "none";
+async function ensureWorld(models = []) {
+  if (!W) { const ld = showLoading("Đang vào trận…", () => { $("#bwrap").style.display = "none"; });
+    const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]);
+    M = { BM, HM, CM }; document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`);
+    $("#bwrap").style.display = "block"; W = await World.create({ shadow: S.settings.shadow !== false }); W.run();
+    H = HM.mountBattleHUD(S); H.show(false); ld.done(); }
+  const need = [...new Set(models)].filter((k) => k && !W.res[k]);
+  if (need.length) { const ld = showLoading("Đang tải model trận đấu…", () => {}); await W.loadModels(need, (k) => ld.set(k, `Tải model ${Math.round(k * need.length)}/${need.length} (lần sau có cache)`)); ld.done(); }
 }
 async function fight(li, si) {
   if (!S.team.filter(Boolean).length) return toast("Đội hình trống — vào Đội hình để xếp đệ tử");
   if (stamina() < 1) return paper(`<div class="center">Không đủ thể lực ⚡. Dùng <b>Gà quay</b> trong Túi nải hoặc nhận ở Sự kiện › Thể lực.</div>`);
   useStamina(1); save(); clearGuide();
-  const sg = makeLocStage(li, si); await ensureWorld(); $("#bwrap").style.display = "block"; $("#stages").style.display = "none";
-  (sg.scene === "forest" ? M.CM.buildForest : M.CM.buildCourtyard)(W, {}); W.engine.canvas.resizeByClientSize(Math.min(1.5, devicePixelRatio)); M.HM.battleCamera(W, sg.scene);
+  const sg = makeLocStage(li, si); await ensureWorld([...S.team.filter(Boolean).map((id) => HERO[id].model), ...sg.foes.map((f) => f.model), ...(S.pet === "kylan" ? ["ngua"] : [])]); $("#bwrap").style.display = "block"; $("#stages").style.display = "none";
+  (sg.scene === "forest" ? M.CM.buildForest : M.CM.buildCourtyard)(W, {}); W.engine.canvas.resizeByClientSize(W.dpr); M.HM.battleCamera(W, sg.scene);
   B?.clear(); B = new M.BM.Battle(W, {}); H.bind(B, C.name, sg.name);
   const allies = S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean);
-  await W.loadModels([...new Set([...sg.foes.map((f) => f.model), ...(S.pet === "kylan" ? ["ngua"] : [])])].filter((k) => k && !W.res[k]));
   B.setup(allies, sg.foes.map((f) => ({ ...M.BM.foeStats(f, sg.ch), vfx: ["thiennhan", "ngudoc", "minhgiao", "vodang"][sg.ch - 1] })));
   const boss = B.units.find((u) => u.side === "B");
   if (sg.boss && boss) { W.after(0.4, () => B.say(boss, "Hừ! cuối cùng cũng bị các ngươi phát hiện ra!")); W.after(3.4, () => B.say(B.units[0], "Các ngươi đừng mong chạy thoát!")); }

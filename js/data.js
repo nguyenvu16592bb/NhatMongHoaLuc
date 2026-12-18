@@ -1,5 +1,5 @@
 // Dữ liệu tĩnh của Mộng Võ Lâm (prototype). Mọi trang đều import file này.
-export const GAME = { name: "Mộng Võ Lâm", publisher: "SohaGame (prototype)", version: "0.1.0-proto" };
+export const GAME = { name: "Mộng Võ Lâm", publisher: "SohaGame (prototype)", version: "1.1.0" };
 
 /* ---------------------------------------------------------------- MÁY CHỦ */
 export const SERVERS = [
@@ -116,7 +116,9 @@ export function makeEquip(slot, lv, q = null) {
   const subs = ["atk", "hp", "def", "crit"].filter((k) => k !== base);
   for (let i = 0; i < q; i++) { const k = subs[Math.floor(Math.random() * subs.length)]; const x = v(k) * 0.35; stats[k] = (stats[k] || 0) + (k === "crit" ? +x.toFixed(3) : Math.round(x)); }
   if (stats.crit) stats.crit = +stats.crit.toFixed(3);
-  return { uid: uid(), kind: "equip", slot, lv, q, plus: 0, name: EQ_NAMES[slot][tier] + " " + SLOT[slot].name.replace("Vũ khí", "Đao"), stats };
+  const it = { uid: uid(), kind: "equip", slot, lv, q, plus: 0, name: EQ_NAMES[slot][tier] + " " + SLOT[slot].name.replace("Vũ khí", "Đao"), stats };
+  if (q >= 2) it.set = EQ_SETS[Math.floor(Math.random() * EQ_SETS.length)].id;
+  return it;
 }
 export const enhanceCost = (plus) => ({ gold: 200 * (plus + 1) * (plus + 1), stone: 1 + Math.floor(plus / 2), rate: Math.max(0.25, 1 - plus * 0.07) });
 export const SELL_EQUIP = (it) => Math.round((20 + it.lv * 6) * QUALITY[it.q].mul);
@@ -364,7 +366,7 @@ export function makeLocStage(li, si) {
   const foes = []; const slots = [1, 0, 2, 4, 3, 5];
   for (let i = 0; i < n; i++) { const key = i === 0 || !s.boss ? s.foe : (FOES[s.foe].minions?.[i - 1] || ["phiTac", "hacy", "kiemKhach"][i % 3]); foes.push({ key, ...FOES[key], slot: slots[i], lv: s.lv, boss: s.boss && i === 0, skill: FOES[key].skill }); }
   return { ch: Math.min(4, 1 + Math.floor(li / 1.5)), li, si, id: `${L.id}-${si}`, name: s.name, loc: L.name, lv: s.lv, boss: s.boss, foes, foeKey: s.foe, cost: 1,
-    reward: { exp: 6 + s.lv * 2 + (s.boss ? 10 : 0), gold: 12 + s.lv * 2 + (s.boss ? 20 : 0) }, scene: L.scene };
+    reward: { exp: 18 + s.lv * 6 + (s.boss ? 40 : 0), gold: 60 + s.lv * 18 + (s.boss ? 120 : 0) }, scene: L.scene };
 }
 
 /* ============ v0.5: theo video "Mộng Minh Chủ" ============ */
@@ -398,7 +400,7 @@ export const MMC_CARDS = { tuan: { name: "Thẻ tuần", price: 50000, days: 7, 
 export const SECT_NAMES = ["Thiên Long Huynh Đệ", "Hỏa Long Gia", "Thái Cực Thành", "Bông Lai Kiếm Phái", "Đoàn Thạch Kiếm Phái", "Hàn Lâm Viện", "Phá Quân Nhai", "Tử Hà Kiếm Phái", "Trường Sinh Giáo", "Cửu Chuy TOP", "Thiên Ma Tiên Phật", "Hư Lão Ma", "Bắc Hải Đường", "Đoạt Hồn Trại", "Sát Long Môn", "Nghịch Thiên Các"];
 
 /** chỉ số thú cưỡi (bản đầy đủ trong js/mount.js) */
-export const MOUNT_BUFF = { xichtho: { atk: 0.04, hp: 0.02 }, bachlong: { atk: 0.02, hp: 0.04 }, otruy: { atk: 0.03, hp: 0.02 }, hoangphieu: { atk: 0.01, hp: 0.02 }, hanhuyet: { atk: 0.06, hp: 0.06 }, mama: { atk: 0.07, hp: 0.05 } };
+export const MOUNT_BUFF = { xichtho: { atk: 0.04, hp: 0.02 }, bachlong: { atk: 0.02, hp: 0.04 }, otruy: { atk: 0.03, hp: 0.02 }, hoangphieu: { atk: 0.01, hp: 0.02 }, hanhuyet: { atk: 0.06, hp: 0.06 }, mama: { atk: 0.07, hp: 0.05 }, ngockylan: { atk: 0.05, hp: 0.07 }, hoadiem: { atk: 0.08, hp: 0.03 } };
 
 /* ============ v0.7: mở rộng danh sách đệ tử (giống bảng đồ giám trong video) ============ */
 [["vodanh", "Vô Danh Thần Tăng", "thieulam", 3, "ctrl", "hoathuong", [0.85, 0.8, 0.7], "Bát Nhã Chưởng", "all", 1.3, false],
@@ -438,7 +440,7 @@ FOES.nhacbatquan.lines = ["Tịch Tà Kiếm Pháp, thiên hạ vô địch!"]; 
   S(1, 2, "Sơn Tặc Đầu Lĩnh", "sontacdaulinh"); S(2, 2, "Thiết Giáp Ma Ngưu", "magiapnguu"); S(3, 4, "Hắc Ma Mã", "hacmama"); S(4, 3, "Đoạt Hồn Đao Vương", "doathondaovuong", true); S(4, 4, "Ma Ngưu Vương", "manguuvuong", true); })();
 
 /** chỉ số thần thú (bản đầy đủ trong js/pets.js), nhân theo cấp pet */
-export const PET_BUFF = { bachhac: { hp: 0.04 }, hoaho: { atk: 0.04 }, huyenquy: { def: 0.06 }, loiung: { atk: 0.03, crit: 0.03 }, kylan: { atk: 0.06, hp: 0.06 } };
+export const PET_BUFF = { bachhac: { hp: 0.04 }, hoaho: { atk: 0.04 }, huyenquy: { def: 0.06 }, loiung: { atk: 0.03, crit: 0.03 }, kylan: { atk: 0.06, hp: 0.06 }, thanhlong: { atk: 0.05, crit: 0.03 }, chutuoc: { atk: 0.06 } };
 ITEMS.linhqua = { name: "Linh Quả", icon: "🍑", type: "mat", desc: "Thức ăn cho thần thú, mỗi quả +100 kinh nghiệm thần thú.", price: 20, stack: 9999 };
 /** võ công lắp cho Đoạt Đỉnh Công Phá: 3 ô mỗi đệ tử (Chiêu thức / Nội công / Bộ pháp) */
 export const TOWER_SKILLS = [
@@ -453,3 +455,52 @@ export const TOWER_SKILLS = [
 ];
 export const TOWER_SKILL = Object.fromEntries(TOWER_SKILLS.map((x) => [x.id, x]));
 export const TS_TYPE = { chieu: ["Chiêu thức", "💥"], noi: ["Nội công", "🔵"], bo: ["Bộ pháp", "👣"] };
+
+/* ============ v1.1: mở rộng giang hồ (địa danh mới, bộ trang bị, thành tựu) ============ */
+Object.assign(FOES, {
+  tuyetlang: { name: "Tuyết Lang", model: "quai", tint: [0.95, 1.05, 1.25], role: "dps", melee: true, h: 1.6, por: "f_sonyeu" },
+  bangve: { name: "Băng Vệ", model: "hero", tint: [0.75, 0.9, 1.25], role: "tank", melee: true, h: 1.85, por: "f_maVe" },
+  tuyetnu: { name: "Tuyết Nữ", model: "kiemkhach", tint: [0.9, 1.0, 1.3], role: "ctrl", melee: false, h: 1.75, por: "f_hacy" },
+  auduongphong: { name: "Âu Dương Phong", model: "vosu", tint: [0.85, 0.95, 0.6], role: "ctrl", melee: false, h: 2.3, skill: "poison", por: "aduongphong", lines: ["Cáp Mô Công của lão phu, ai dám đỡ?", "Thiên hạ đệ nhất… phải là ta!"] },
+  daohoa: { name: "Đào Hoa Đệ Tử", model: "kiemkhach", tint: [1.2, 0.85, 0.95], role: "dps", melee: true, h: 1.75, por: "f_kiemKhach" },
+  coatrandon: { name: "Trận Pháp Cổ", model: "quai", tint: [0.7, 0.9, 0.7], role: "tank", melee: true, h: 2.0, por: "f_magiapnguu" },
+  hoangduocsu: { name: "Hoàng Dược Sư", model: "kiemkhach", tint: [0.75, 1.05, 0.85], role: "ctrl", melee: false, h: 2.3, skill: "all", por: "hoangduocsu", lines: ["Đào Hoa Đảo không tiếp khách không mời.", "Ngọc Tiêu Kiếm Pháp — nghe cho rõ đây!"] },
+  thanlong: { name: "Thần Long Sứ Giả", model: "naraka", tint: [0.8, 0.95, 1.2], role: "dps", melee: true, h: 2.6, skill: "row", por: "f_doathondaovuong", lines: ["Thần Long Giáo giáng lâm!", "Thuận ta thì sống, nghịch ta thì vong!"] }
+});
+FOES.auduongphong.minions = ["tuyetlang", "tuyetnu"];
+FOES.hoangduocsu.minions = ["daohoa", "coatrandon"];
+LOCATIONS.push(
+  { id: "tuyetson", name: "Tuyết Sơn", x: 58, y: 27, need: 12, scene: "forest", stages: [ST("Tuyết Lang chặn lối", "tuyetlang", 31), ST("Băng Vệ tuần sơn", "bangve", 32), ST("Tuyết Nữ mê hồn", "tuyetnu", 33), ST("Đàn sói tuyết", "tuyetlang", 34), ST("Băng Vệ trưởng", "bangve", 35), ST("Âu Dương Phong", "auduongphong", 36, true)] },
+  { id: "daohoa", name: "Đào Hoa Đảo", x: 25, y: 20, need: 14, scene: "courtyard", stages: [ST("Đào Hoa đệ tử", "daohoa", 37), ST("Trận pháp cổ", "coatrandon", 38), ST("Kiếm trận đào hoa", "daohoa", 39), ST("Thần Long sứ giả", "thanlong", 40), ST("Trận pháp biến hóa", "coatrandon", 41), ST("Hoàng Dược Sư", "hoangduocsu", 42, true)] }
+);
+/** bộ trang bị: mặc đủ 2/4 món cùng bộ → cộng chỉ số (áp dụng cho chưởng môn + đệ tử) */
+export const EQ_SETS = [
+  { id: "thieulam", name: "Thiếu Lâm La Hán", color: "#ffb21a", b2: { hp: 0.06 }, b4: { def: 0.1, hp: 0.06 } },
+  { id: "ngami", name: "Nga Mi Ỷ Thiên", color: "#ff6ad0", b2: { crit: 0.03 }, b4: { atk: 0.08, crit: 0.03 } },
+  { id: "caibang", name: "Cái Bang Hàng Long", color: "#3ad84a", b2: { atk: 0.06 }, b4: { atk: 0.08, hp: 0.05 } },
+  { id: "magiao", name: "Ma Giáo Huyết Sát", color: "#ff4a3a", b2: { atk: 0.08 }, b4: { crit: 0.05, atk: 0.06 } },
+  { id: "ngudoc", name: "Ngũ Độc Bách Cổ", color: "#2ae8b0", b2: { def: 0.06 }, b4: { hp: 0.1, def: 0.05 } },
+  { id: "tieudao", name: "Tiêu Dao Bắc Minh", color: "#c46cff", b2: { hp: 0.08 }, b4: { atk: 0.06, def: 0.06 } }
+];
+export const EQ_SET = Object.fromEntries(EQ_SETS.map((x) => [x.id, x]));
+/** thành tựu: test(save) → [hiện tại, mục tiêu]; nhận thưởng 1 lần */
+export const ACHIEVEMENTS = [
+  { id: "a_lv10", name: "Tiểu thành", desc: "Chưởng môn đạt cấp 10", test: (s) => [s.char.lv, 10], reward: { gold: 20000, items: [["linhdan", 10]] } },
+  { id: "a_lv25", name: "Danh chấn một phương", desc: "Chưởng môn đạt cấp 25", test: (s) => [s.char.lv, 25], reward: { ingot: 100, items: [["ruongbaovat", 1]] } },
+  { id: "a_heroes6", name: "Đệ tử đầy nhà", desc: "Sở hữu 6 đệ tử", test: (s) => [Object.keys(s.heroes || {}).length, 6], reward: { gold: 30000, items: [["boiduong", 30]] } },
+  { id: "a_heroes15", name: "Môn phái hưng thịnh", desc: "Sở hữu 15 đệ tử", test: (s) => [Object.keys(s.heroes || {}).length, 15], reward: { ingot: 200, items: [["bitich", 2]] } },
+  { id: "a_trip3", name: "Hành hiệp giang hồ", desc: "Mở tới địa danh thứ 4", test: (s) => [s.trip.li + 1, 4], reward: { gold: 40000, items: [["gaquay", 5]] } },
+  { id: "a_trip7", name: "Thiên hạ nhất thống", desc: "Mở tới Đào Hoa Đảo", test: (s) => [s.trip.li + 1, 7], reward: { ingot: 300, items: [["ruongbaovat", 2]] } },
+  { id: "a_tower5", name: "Đăng phong tạo cực", desc: "Leo tới tầng 5 Đoạt Đỉnh", test: (s) => [s.tower?.best || 0, 5], reward: { items: [["linhqua", 20]], gold: 50000 } },
+  { id: "a_tower10", name: "Đoạt Đỉnh cao thủ", desc: "Leo tới tầng 10 Đoạt Đỉnh", test: (s) => [s.tower?.best || 0, 10], reward: { ingot: 200, items: [["linhqua", 40]] } },
+  { id: "a_arena10", name: "Luận kiếm mười thắng", desc: "Thắng luận kiếm 10 trận", test: (s) => [s.arena?.win || 0, 10], reward: { gold: 60000, items: [["stone", 20]] } },
+  { id: "a_cup1", name: "Võ lâm minh chủ (giả lập)", desc: "Vô địch giải Luận Kiếm bracket 1 lần", test: (s) => [s.bracket?.cups || 0, 1], reward: { ingot: 150, items: [["ruongvang", 2], ["chiakhoa", 2]] } },
+  { id: "a_pet10", name: "Thần thú trưởng thành", desc: "1 thần thú đạt cấp 10", test: (s) => [Math.max(0, ...Object.values(s.pets || {}).map((p) => p.lv || 0)), 10], reward: { items: [["linhqua", 30]] } },
+  { id: "a_gold1m", name: "Phú giáp thiên hạ", desc: "Sở hữu 1.000.000 bạc", test: (s) => [s.char.gold, 1000000], reward: { ingot: 100 } },
+  { id: "a_vantieu10", name: "Tiêu cục uy tín", desc: "Hoàn thành vận tiêu 10 chuyến", test: (s) => [s.vantieu?.total || 0, 10], reward: { gold: 100000, items: [["gaquay", 5]] } },
+  { id: "a_kills100", name: "Trừ ma vệ đạo", desc: "Hạ 100 quái ở thế giới mở", test: (s) => [s.kills || 0, 100], reward: { items: [["stone", 30], ["book", 3]] } }
+];
+Object.assign(ITEMS, {
+  tuyetlien: { name: "Tuyết Liên", icon: "❄️", type: "use", desc: "Hồi đầy thể lực + tăng kinh nghiệm chưởng môn.", stamina: 30, exp: 800, price: 120, stack: 99 },
+  daotien: { name: "Đào Tiên", icon: "🍑", type: "use", desc: "Đào tiên Đào Hoa Đảo: đệ tử ra trận nhận nhiều kinh nghiệm.", heroExp: 1500, price: 150, stack: 99 }
+});

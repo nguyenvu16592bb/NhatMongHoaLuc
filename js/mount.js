@@ -1,12 +1,15 @@
 // Thú cưỡi dựng bằng khối cơ bản (không có model ngựa gốc): thân, cổ, đầu, bờm, đuôi, 4 chân đung đưa khi chạy, yên đỏ.
 import * as G from "@galacean/engine";
-const hexA = (h) => { const n = parseInt(h.slice(1, 7), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1]; };
+import { quality } from "./perf.js";
+const hexA = (h) => { const n = parseInt(h.slice(1, 7), 16), g = (v) => Math.pow(v / 255, 2.2); return [g(n >> 16), g((n >> 8) & 255), g(n & 255), 1]; };
 export const MOUNTS = [
   { id: "xichtho", name: "Xích Thố", body: "#8a1a0e", mane: "#1a0604", saddle: "#e8b83a", speed: 0.35, atk: 0.04, hp: 0.02, price: ["ingot", 800], desc: "Thần câu của Quan Vân Trường, ngày đi ngàn dặm." },
   { id: "bachlong", name: "Bạch Long Câu", body: "#f0ece0", mane: "#c8d8f0", saddle: "#3a6ad0", speed: 0.3, atk: 0.02, hp: 0.04, price: ["ingot", 600], desc: "Ngựa trắng như tuyết, bờm ánh bạc." },
   { id: "otruy", name: "Ô Truy", body: "#26221e", mane: "#0a0a0a", saddle: "#c8200e", speed: 0.25, atk: 0.03, hp: 0.02, price: ["gold", 300000], desc: "Tuấn mã đen tuyền của Sở Bá Vương." },
   { id: "hoangphieu", name: "Hoàng Phiêu Mã", body: "#a8782a", mane: "#6a4a1a", saddle: "#2a7a3a", speed: 0.2, atk: 0.01, hp: 0.02, price: ["gold", 50000], desc: "Ngựa vàng hiền lành, hợp cho tân thủ." },
   { id: "mama", name: "Hắc Ma Mã", glb: "ngua", body: "#3a1a2a", mane: "#c8200e", saddle: "#8a1ac8", speed: 0.45, atk: 0.07, hp: 0.05, price: ["ingot", 1500], desc: "Ma mã một sừng khoác giáp, vó dẫm ra lửa. Có động tác chồm đá riêng." },
+  { id: "ngockylan", name: "Ngọc Kỳ Lân", body: "#eef4ea", mane: "#2ae8b0", saddle: "#c8a02a", speed: 0.42, atk: 0.05, hp: 0.07, price: ["ingot", 1200], desc: "Kỳ lân ngọc trắng bờm xanh, điềm lành giáng thế." },
+  { id: "hoadiem", name: "Hỏa Diệm Câu", body: "#3a0e08", mane: "#ff6a1a", saddle: "#8a1a0e", speed: 0.48, atk: 0.08, hp: 0.03, price: ["ingot", 1800], desc: "Ngựa lửa bờm cháy, chạy nhanh nhất giang hồ." },
   { id: "hanhuyet", name: "Hãn Huyết Bảo Mã", body: "#b8401a", mane: "#ffd66a", saddle: "#8a1ac8", speed: 0.4, atk: 0.06, hp: 0.06, price: ["vip", 4], desc: "Mồ hôi đỏ như máu, chỉ dành cho VIP 4." }
 ];
 export const MOUNT = Object.fromEntries(MOUNTS.map((m) => [m.id, m]));
@@ -16,7 +19,7 @@ export function buildHorse(E, parent, def) {
   const mat = (c, rough = 0.7) => { const m = new G.PBRMaterial(E); m.baseColor.set(...hexA(c)); m.roughness = rough; m.metallic = 0; return m; };
   const mb = mat(def.body), mm = mat(def.mane, 0.9), ms = mat(def.saddle, 0.5), mh = mat("#1a1410", 0.6), mg = mat("#d8b04a", 0.3);
   const root = parent.createChild("Ngua");
-  const part = (p, mesh, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const e = p.createChild("p"); const r = e.addComponent(G.MeshRenderer); r.mesh = mesh; r.setMaterial(m); r.castShadows = true;
+  const part = (p, mesh, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const e = p.createChild("p"); const r = e.addComponent(G.MeshRenderer); r.mesh = mesh; r.setMaterial(m); r.castShadows = quality().shadow;
     e.transform.setPosition(x, y, z); e.transform.setRotation(rx, ry, rz); e.transform.setScale(sx, sy, sz); return e; };
   const sph = G.PrimitiveMesh.createSphere(E, 0.5, 16), box = G.PrimitiveMesh.createCuboid(E, 1, 1, 1), cyl = G.PrimitiveMesh.createCylinder(E, 0.5, 0.5, 1, 10), cap = G.PrimitiveMesh.createCapsule(E, 0.5, 1, 10);
   const body = root.createChild("Than"); body.transform.setPosition(0, 1.0, 0);

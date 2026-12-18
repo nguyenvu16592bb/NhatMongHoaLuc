@@ -8,7 +8,7 @@ import { mountShell, $, toast, rewardPopup, refreshTop } from "./js/shell.js";
 import { load, save, grant } from "./js/state.js";
 const scr = mountShell({ nav: "hthanh" }); const S = load(); let tab = "pt";
 if (!S.mailInit2) { S.mailInit2 = true; S.mail = [...(S.mail || []), { id: 11, kind: "pt", title: "Quà tặng tân thủ", body: "Bạc x20000, KNB x200, Rương vàng x10, Chìa khóa rương vàng x10, Gà quay x5.", r: { gold: 20000, ingot: 200, items: [["ruongvang", 10], ["chiakhoa", 10], ["gaquay", 5]] } },
-  { id: 12, kind: "pt", title: "Mộng Minh Chủ", body: "Đền bù bảo trì: KNB x100, Bí Tịch Phong Vân x5.", r: { ingot: 100, items: [["kanglong", 2], ["dauchuyen", 2], ["batphuong", 1]] } },
+  { id: 12, kind: "pt", title: "Mộng Minh Chủ", body: "Đền bù bảo trì: KNB x100, tàn chương bí kíp x5.", r: { ingot: 100, items: [["kanglong", 2], ["dauchuyen", 2], ["batphuong", 1]] } },
   { id: 13, kind: "ht", title: "Hệ thống", body: "Chào mừng chưởng môn gia nhập giang hồ! Hãy hành tẩu, thu nhận đệ tử và tranh hùng Luận Kiếm." }]; save(); }
 scr.innerHTML = `<div id="th"><div class="tabs"><button data-t="ht">Hệ thống</button><button data-t="pt">Phần thưởng</button><button data-t="tn">Tin nhắn</button><button data-t="moi" style="margin-left:auto">Thư mới</button></div><div id="list"></div></div>`;
 function draw() {

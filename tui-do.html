@@ -6,7 +6,7 @@
 <script type="module">
 import { mountShell, $, fmt, toast, paper, rewardPopup, itemIco, refreshTop, qColor } from "./js/shell.js";
 import { load, save, count, openBox, useConsumable, removeUid, addGold, useItem, pickBook } from "./js/state.js";
-import { ITEMS, QUALITY, SLOT, SELL_EQUIP, enhanceCost } from "./js/data.js";
+import { ITEMS, QUALITY, SLOT, SELL_EQUIP, enhanceCost, EQ_SET } from "./js/data.js";
 const scr = mountShell({ nav: "mphai" }); const S = load(); let tab = "vp";
 scr.innerHTML = `<div id="tn"><div class="tabs"><button data-t="vp" class="on">Vật Phẩm</button><button data-t="tb">Mảnh Trang Bị</button><button data-t="tc">Tàn Chương</button></div><div id="list"></div></div>`;
 const usable = (d) => d.type === "chest" || d.type === "use" || d.type === "pick";
@@ -15,7 +15,7 @@ function draw() {
   let h = "";
   if (tab === "tb") { const eq = S.bag.filter((b) => b.kind === "equip").sort((a, b) => b.q - a.q || b.lv - a.lv);
     h = eq.length ? eq.map((it) => `<div class="goldrow"><div class="ico" style="border-color:${QUALITY[it.q].color}">${SLOT[it.slot].icon}${it.plus ? `<span class="n">+${it.plus}</span>` : ""}</div><div class="grow"><h4 style="color:${QUALITY[it.q].color}">${it.name}</h4>
-      <div class="ds">${SLOT[it.slot].name} · Lv ${it.lv} · ${QUALITY[it.q].name} · ${Object.entries(it.stats).map(([k, v]) => ({ atk: "Công", hp: "Máu", def: "Thủ", crit: "Bạo" })[k] + " " + (k === "crit" ? (v * 100).toFixed(1) + "%" : fmt(v))).join(", ")}</div></div>
+      <div class="ds">${SLOT[it.slot].name} · Lv ${it.lv} · ${QUALITY[it.q].name}${it.set && EQ_SET[it.set] ? ` · <b style="color:#c86a00">Bộ ${EQ_SET[it.set].name}</b>` : ""} · ${Object.entries(it.stats).map(([k, v]) => ({ atk: "Công", hp: "Máu", def: "Thủ", crit: "Bạo" })[k] + " " + (k === "crit" ? (v * 100).toFixed(1) + "%" : fmt(v))).join(", ")}</div></div>
       <div class="bb"><button class="btn sm" data-enh="${it.uid}">Cường hóa</button><button class="btn red sm" data-sell="${it.uid}">Bán ${SELL_EQUIP(it)}</button></div></div>`).join("") + `<div class="center small" style="color:#3a5a6a;margin:6px">Trang bị cho đệ tử ở M.Phái › Đội hình (ô bên phải).</div>` : `<div class="center mt" style="color:#3a5a6a">Chưa có trang bị.</div>`; }
   else { const items = S.bag.filter((b) => b.kind === "item" && (tab === "tc" ? ITEMS[b.id].type === "book2" || b.id === "book" : ITEMS[b.id].type !== "book2" && b.id !== "book"));
     h = items.length ? items.map((b) => { const d = ITEMS[b.id]; return `<div class="goldrow"><div class="ico">${d.icon}<span class="badge">${b.n > 99 ? "99+" : b.n}</span></div><div class="grow"><h4>${d.name}</h4><div class="ds">${d.desc}</div><div class="hc">Hiện Có &nbsp;${fmt(b.n)}</div></div>

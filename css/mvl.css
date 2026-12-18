@@ -53,7 +53,7 @@ html,body{margin:0;height:100%;background:#0b0806;color:#fff;font:13px/1.35 "Seg
 /* hộp thoại hướng dẫn: cô gái + khung chữ trắng + mũi tên cam nhấp nháy */
 #guide{position:absolute;z-index:60;left:6px;bottom:96px;display:flex;align-items:flex-end;pointer-events:none}
 #guide .girl{width:86px;height:110px;background:center bottom/contain no-repeat;filter:drop-shadow(0 2px 4px #000)}
-#guide .say{background:#fffef8;color:#2a1a0a;border-radius:6px;border:1px solid #c8a070;padding:8px 10px;width:150px;min-height:62px;font-size:11.5px;box-shadow:0 2px 8px #0008;margin-left:-14px;margin-bottom:12px}
+#guide .say{background:#fffef8;color:#2a1a0a;border-radius:6px;border:1px solid #c8a070;padding:8px 10px;width:150px;min-height:62px;font-size:11.5px;box-shadow:0 2px 8px #0008;margin-left:4px;margin-bottom:12px}
 .garrow{position:absolute;z-index:61;width:34px;height:42px;pointer-events:none;animation:bob .7s ease-in-out infinite alternate}
 .garrow::before{content:"";position:absolute;left:9px;top:0;width:16px;height:22px;background:linear-gradient(#ffe07a,#ff9a1a);border:2px solid #fff3c0}
 .garrow::after{content:"";position:absolute;left:0;top:20px;border-left:17px solid transparent;border-right:17px solid transparent;border-top:20px solid #ff8a0a}
@@ -86,3 +86,11 @@ html,body{margin:0;height:100%;background:#0b0806;color:#fff;font:13px/1.35 "Seg
 .result .heroes .h{display:flex;align-items:center;gap:6px;flex:1}
 .bubble{position:absolute;z-index:20;background:#fff;color:#2a1a0a;border-radius:8px;padding:6px 9px;font-size:11px;max-width:150px;box-shadow:0 2px 6px #0008;pointer-events:none;transform:translate(-50%,-100%)}
 .bubble b{color:#c8200e;display:block;font-size:10.5px}.bubble::after{content:"";position:absolute;left:30%;bottom:-8px;border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+#loadOv{position:absolute;inset:0;z-index:90;background:#0a0806e8;display:flex;align-items:center;justify-content:center}
+.lo-box{width:min(300px,86vw);text-align:center;color:#ffe9b0;font:700 16px "Noto Serif",serif;display:flex;flex-direction:column;gap:8px;align-items:center}
+.lo-step{font:400 12.5px sans-serif;color:#d8c8a0;min-height:16px}
+.lo-bar{width:100%;height:10px;background:#333;border-radius:5px;overflow:hidden}
+.lo-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb03a,#ffe07a);transition:width .25s}
+.lo-meta{width:100%;display:flex;justify-content:space-between;font:400 12px sans-serif;color:#cbbd96}
+#guide{bottom:158px!important}
+#guide .say{width:172px!important}

@@ -21,7 +21,7 @@ import { load, save, addIngot, addGold, vipLv, count, useItem } from "./js/state
 import { PETS, PET, buildPet, petLvMul } from "./js/pets.js";
 import { World } from "./js/world.js";
 const scr = mountShell({ nav: "mphai", sub: "than-thu.html" }); const S = load(), C = S.char; S.pets ||= {};
-const IC = { bachhac: "🕊️", hoaho: "🦊", huyenquy: "🐢", loiung: "🦅", kylan: "🦄" }, SKD = { heal: "hồi 10% sinh lực cả đội", fire: "phun 3 cầu lửa (110% công)", shield: "cả đội +40% thủ trong 6 giây", bolt: "sét đánh kẻ công cao nhất 160% + choáng 2 giây", nova: "chấn động toàn bộ kẻ địch 110%" };
+const IC = { bachhac: "🕊️", hoaho: "🦊", huyenquy: "🐢", loiung: "🦅", kylan: "🦄", thanhlong: "🐉", chutuoc: "🔥" }, SKD = { heal: "hồi 10% sinh lực cả đội", fire: "phun 3 cầu lửa (110% công)", shield: "cả đội +40% thủ trong 6 giây", bolt: "sét đánh kẻ công cao nhất 160% + choáng 2 giây", nova: "chấn động toàn bộ kẻ địch 110%" };
 scr.innerHTML = `<div id="mp"><div id="hd"><div class="t">Thần Thú</div></div><div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div id="nm"></div></div><div id="list"></div><div id="box" class="paper"></div></div>`;
 const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0); w.scene.fogMode = 0;
 const { Vector3 } = await import("@galacean/engine"); w.sunFollow = false; w._treeFade = () => {}; w.sunE.transform.setPosition(3, 6, 8); w.sunE.transform.lookAt(new Vector3(0, 0.5, 0)); w.scene.ambientLight.diffuseIntensity = 1.1;

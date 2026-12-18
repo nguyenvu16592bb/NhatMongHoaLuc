@@ -188,7 +188,7 @@ class Builder {
     const pb = pm.renderState.blendState.targetBlendState; pb.sourceColorBlendFactor = BlendFactor.SourceAlpha; pb.destinationColorBlendFactor = o.mode === "alpha" ? BlendFactor.OneMinusSourceAlpha : BlendFactor.One;
     pr.setMaterial(pm);
     const g = pr.generator, m = g.main;
-    m.duration = o.duration ?? 0.2; m.isLoop = !!o.loop; m.maxParticles = o.max ?? 200;
+    const PS = this.sys.particleScale ?? 1; m.duration = o.duration ?? 0.2; m.isLoop = !!o.loop; m.maxParticles = Math.max(8, Math.round((o.max ?? 200) * PS));
     m.simulationSpace = o.local ? ParticleSimulationSpace.Local : ParticleSimulationSpace.World;
     const two = (c, a, b) => { c.mode = ParticleCurveMode.TwoConstants; c.constantMin = a; c.constantMax = b; };
     two(m.startLifetime, ...(o.life || [0.4, 0.8])); two(m.startSpeed, ...(o.speed || [1, 3])); two(m.startSize, ...(o.size || [0.08, 0.2]));
@@ -202,8 +202,8 @@ class Builder {
     else if (sh === "box") { shape = new BoxShape(); shape.size = new Vector3(...(o.box || [1, 0.1, 1])); }
     else { shape = new ConeShape(); shape.radius = o.radius ?? 0.3; shape.angle = o.angle ?? 15; }
     g.emission.shape = shape;
-    g.emission.rateOverTime.constant = o.rate ?? 0;
-    if (o.burst) g.emission.addBurst(new Burst(o.burstAt ?? 0, new ParticleCompositeCurve(o.burst)));
+    g.emission.rateOverTime.constant = (o.rate ?? 0) * PS;
+    if (o.burst) g.emission.addBurst(new Burst(o.burstAt ?? 0, new ParticleCompositeCurve(Math.max(2, Math.round(o.burst * PS)))));
     const col = g.colorOverLifetime; col.enabled = true; col.color.mode = ParticleGradientMode.Gradient;
     col.color.gradient.setKeys([new GradientColorKey(0, new Color(1, 1, 1, 1)), new GradientColorKey(1, new Color(1, 1, 1, 1))], [new GradientAlphaKey(0, 1), new GradientAlphaKey(0.6, 0.85), new GradientAlphaKey(1, 0)]);
     const sz = g.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleCompositeCurve(new ParticleCurve(...(o.sizeCurve || [[0, 0.5], [0.15, 1], [1, 0]]).map(([t, v]) => new CurveKey(t, v))));
@@ -212,6 +212,7 @@ class Builder {
     return this.fx.add({ e, t0: o.t0 ?? 0, t1: o.t1 ?? this.fx.duration, update: o.update, pr, cfg: { ...o, c1: m.startColor.constantMin, c2: m.startColor.constantMax, tex: pm.baseTexture, mode: o.mode || "add" } });
   }
   light(color, peak, o = {}) {
+    if ((this.sys.particleScale ?? 1) < 0.5) return this.fx.add({ e: this.node("lightOff"), t0: 0, t1: 0.01, update: () => {} }); // máy yếu: bỏ đèn điểm phụ, giữ hiệu ứng chính
     const e = this.node("light"); e.transform.setPosition(o.x || 0, o.y ?? 1, o.z || 0);
     const l = e.addComponent(PointLight); l.distance = o.distance ?? 6; const c = hexColor(color);
     return this.fx.add({ e, t0: o.t0 ?? 0, t1: o.t1 ?? 0.6, update: (lt) => { const k = env(lt, 0.08, 0.8) * peak; l.color.set(c.r * k, c.g * k, c.b * k, 1); } });

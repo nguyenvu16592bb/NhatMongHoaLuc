@@ -165,7 +165,7 @@ export class Battle {
   setSpeed(k) { this.w.engine.time.timeScale = k; this.w.maxDt = 0.05 * k; }
   /** thần thú xuất chiến: đứng góc dưới trái, mỗi 8 giây tung kỹ năng */
   petSpawn() { const o = this.o.pet; if (!o || !PET[o.id]) return; const def = PET[o.id], A = this.units.filter((u) => u.side === "A"); if (!A.length) return;
-    const x = Math.min(...A.map((u) => u.x)) - 0.6, z = Math.min(...A.map((u) => u.z)) - 1.1, holder = this.w.scene.getRootEntity().createChild("BattlePet"); holder.transform.setPosition(x, 0, z); holder.transform.setRotation(0, 200, 0); holder.transform.setScale(1.4, 1.4, 1.4);
+    const x = Math.min(...A.map((u) => u.x)) - 1.6, z = Math.max(...A.map((u) => u.z)) + 0.7, holder = this.w.scene.getRootEntity().createChild("BattlePet"); holder.transform.setPosition(x, 0, z); holder.transform.setRotation(0, 200, 0); holder.transform.setScale(0.8, 0.8, 0.8);
     const P = buildPet(this.w, holder, def), mul = petLvMul(o.lv || 1), lv = Math.round(A.reduce((a, u) => a + (u.data?.lv || 1), 0) / A.length), atk = A.reduce((a, u) => a + u.atk, 0) / A.length * 0.85 * mul;
     this.pet = { def, P, holder, x, z, y: 0, h: 1.2, cd: 3.5, mul, side: "A", team: "p", name: def.name, lv, buffs: {}, dead: false, stat: (k) => (k === "atk" ? atk : k === "crit" ? 0.12 : 0) }; }
   petTick(dt) { const p = this.pet; p.P.update(dt, false); if (this.over || (p.cd -= dt) > 0) return; p.cd = 8; const W = this.w, fx = this.fx, def = p.def, E = this.alive("B"), A = this.alive("A"); if (!E.length) return;

@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="css/hud.css"></head>
 <body>
 <canvas id="c"></canvas><div id="ov"></div>
-<div id="load"><div class="title" style="font-size:32px">夢武林 · Mộng Võ Lâm</div><div class="dim" id="loadT">Đang tải Thất Hiệp Trấn…</div><div class="bar"><i id="loadB"></i></div></div>
+<div id="load"><div class="title" style="font-size:32px">夢武林 · Mộng Võ Lâm</div><div class="dim" id="loadT">Đang tải Thất Hiệp Trấn…</div><div class="bar"><i id="loadB"></i></div><div class="dim" id="loadM">0% · đã chờ 0s</div><button id="loadX" class="gold">Hủy</button></div>
 <div class="H" id="me"><div id="ava"></div><div class="bars"><b id="meName"></b><div class="bar" id="hpB"><i></i><span></span></div><div class="bar" id="mpB"><i></i><span></span></div><div id="buffs"></div></div></div>
 <div class="H" id="tgt"><div id="tgtN"></div><div class="bar" style="height:10px"><i id="tgtB"></i></div></div>
 <div class="H" id="mm"><canvas id="mmc" width="300" height="220"></canvas><div id="zone">Thất Hiệp Trấn</div><div id="cur"></div></div>
@@ -29,15 +29,20 @@ import { SECT, SKILL_KIT, skillInfo, MOBS, ZONES, NPCS, SPAWN, ITEMS, makeEquip,
 import { toast, fmt, PAGES } from "./js/ui.js";
 const $ = (id) => document.getElementById(id);
 document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}</style>`);
-const S = requireChar(); if (!S) throw 0;
+const S = requireChar(); if (!S) await new Promise(() => {}); // dang chuyen trang dang nhap/tao nhan vat
 const C = S.char, SD = SECT[C.sect];
 const log = (h) => { const d = document.createElement("div"); d.innerHTML = h; $("log").appendChild(d); while ($("log").children.length > 5) $("log").firstChild.remove(); };
 
 /* ---------- thế giới */
 const w = await World.create({ shadow: S.settings.shadow !== false });
-const setP = (k) => ($("loadB").style.width = (k * 100).toFixed(0) + "%");
-let prog = [0, 0]; const upd = () => setP(prog[0] * 0.6 + prog[1] * 0.4);
-await Promise.all([w.loadVillage((k) => { prog[0] = k; upd(); }), w.loadModels(["hero", "quai", "hoathuong", "kiemkhach", "vosu"], (k) => { prog[1] = k; upd(); })]);
+const _lt0 = performance.now(); let _lk = 0;
+const _liv = setInterval(() => { const el = (performance.now() - _lt0) / 1000;
+  $("loadM").textContent = `${Math.round(_lk * 100)}% · đã chờ ${el.toFixed(0)}s${_lk > 0.03 && _lk < 1 ? " · còn khoảng " + Math.max(1, Math.round(el / _lk - el)) + "s" : ""}`; }, 500);
+$("loadX").onclick = () => { location.href = "thanh-chinh.html"; };
+const setP = (k) => { _lk = k; $("loadB").style.width = (k * 100).toFixed(0) + "%"; };
+let prog = [0, 0]; const upd = () => { setP(prog[0] * 0.65 + prog[1] * 0.35); $("loadT").textContent = prog[0] < 1 ? "Đang tải bản đồ Thất Hiệp Trấn (lần đầu hơi lâu, lần sau có cache)…" : "Đang tải nhân vật…"; };
+await Promise.all([w.loadVillage((k) => { prog[0] = k; upd(); }), w.loadModels([...new Set(["hero", "quai", ...NPCS.map((n) => n.model)])], (k) => { prog[1] = k; upd(); })]);
+clearInterval(_liv);
 
 /* ---------- người chơi */
 const st0 = stats(); let start = w.nav.nearest(S.pos?.x ?? SPAWN.x, S.pos?.z ?? SPAWN.z) || SPAWN;

@@ -7,7 +7,7 @@
 #bossBar{position:absolute;left:12%;right:12%;top:150px;z-index:47;text-align:center;font:700 12px sans-serif;text-shadow:0 1px 2px #000;display:none}#bossBar .b{height:12px;background:#111;border:1px solid #c88a2a;border-radius:2px;overflow:hidden}#bossBar i{display:block;height:100%;background:linear-gradient(#ff5a4a,#a00a0a)}</style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
-import { mountShell, $, fmt, toast } from "./js/shell.js";
+import { mountShell, $, fmt, toast, showLoading } from "./js/shell.js";
 import { load, save, grant, questProgress, heroStats, teamPower, dq } from "./js/state.js";
 import { HERO } from "./js/data.js";
 const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char; const day = new Date().toISOString().slice(0, 10); if (S.dungeon.day !== day) { S.dungeon.day = day; S.dungeon.today = 0; }
@@ -19,7 +19,11 @@ $("#go").onclick = async () => { if ((S.dungeon.today || 0) >= 3) return toast("
   $("#bw").style.display = "block";
   const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]);
   document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`);
-  const W = await World.create({ shadow: S.settings.shadow !== false }); CM.buildForest(W); await W.loadModels(["hero", "quai", "kiemkhach", "hoathuong", "vosu", "monster1", "ngua"]); HM.battleCamera(W, "forest"); W.run();
+  const W = await World.create({ shadow: S.settings.shadow !== false }); CM.buildForest(W);
+  const need = [...new Set([...S.team.filter(Boolean).map((id) => HERO[id].model), "monster1", "ngua"])].filter((k) => !W.res[k]);
+  const ld = showLoading("Đang vào Hắc Mộc Nhai…", () => { $("#bw").style.display = "none"; });
+  await W.loadModels(need, (k) => ld.set(k, `Tải model ${Math.round(k * need.length)}/${need.length}`)); ld.done();
+  HM.battleCamera(W, "forest"); W.run();
   const H = HM.mountBattleHUD(S), b = new BM.Battle(W, { limit: 60, bossLines: true }), tp = teamPower(), lv = C.lv + 3;
   const boss = { name: "Hắc Phong Ma Ngưu", lv, model: "monster1", tint: [0.75, 0.6, 0.9], h: 3.6, minions: ["magiapnguu", "hacmama"], lines: ["Kẻ nào dám xông vào Hắc Mộc Nhai!", "Grào! Các ngươi chọc giận ta rồi!"], melee: true, role: "dps", slot: 1, boss: true, hp: Math.round(tp * 9), atk: Math.round(tp / 55), def: Math.round(tp / 200), spd: 90, crit: 0.1, skill: { name: "Hắc Phong Diệt Thế", kind: "all", mult: 1.2 }, vfx: "ngudoc" };
   H.bind(b, C.name, boss.name); b.setup(S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean), [boss]);

@@ -1,5 +1,5 @@
 // Lưu trữ người chơi (localStorage) + công thức chỉ số. Dùng chung mọi trang.
-import { TITLES, MOUNT_BUFF, PET_BUFF, SECT, ITEMS, makeEquip, expNeed, MAX_LV, QUALITY, MAIN_QUESTS, DAILY_QUESTS, GUILD_SKILLS, VIP, SPAWN, HERO, HEROES, HQ, ROLES, FATES, RECRUIT, STAMINA_MAX, STAMINA_REGEN_MIN, heroUpCost, starCost, SECT_LEADER, LOCATIONS } from "./data.js";
+import { TITLES, MOUNT_BUFF, PET_BUFF, SECT, ITEMS, makeEquip, expNeed, MAX_LV, QUALITY, MAIN_QUESTS, DAILY_QUESTS, GUILD_SKILLS, VIP, SPAWN, HERO, HEROES, HQ, ROLES, FATES, RECRUIT, STAMINA_MAX, STAMINA_REGEN_MIN, heroUpCost, starCost, SECT_LEADER, LOCATIONS, EQ_SET } from "./data.js";
 
 const KEY = "mvl_save_v1";
 let S = null;
@@ -15,10 +15,24 @@ export function blank() {
 export function load() {
   if (S) return S;
   try { S = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch { S = blank(); }
-  S = Object.assign(blank(), S);
+  const B = blank(); S = Object.assign(B, S);
+  for (const k of ["quest","daily","arena","dungeon","checkin","mmc","pos","stamina","trip","camp","topVisit","settings","guildSkills"])
+    S[k] = { ...B[k], ...(S[k] && typeof S[k] === "object" ? S[k] : {}) };
+  S.trip.stars ||= {}; S.trip.wins ||= {}; S.daily.prog ||= {}; S.daily.claimed ||= [];
+  if (S.heroes) for (const id of Object.keys(S.heroes)) if (!HERO[id]) delete S.heroes[id];
+  if (Array.isArray(S.team)) S.team = S.team.map((id) => (id && HERO[id] ? id : null));
+  if (Array.isArray(S.bag)) S.bag = S.bag.filter((b) => b && (b.kind === "equip" ? b.slot && b.stats : ITEMS[b.id]));
+  S.dq = { day: today(), prog: {}, got: [], box: [], ...(S.dq || {}) }; S.dq.prog ||= {}; S.dq.got ||= []; S.dq.box ||= [];
   if (S.daily.day !== today()) S.daily = { day: today(), prog: {}, claimed: [] }, S.arena.today = 0;
   if (S.onlineDay !== today()) S.onlineDay = today(), S.onlineMin = 0, S.onlineClaimed = [];
   if (S.char && !S.heroes) initHeroes();
+  // v1.1 migration: save cũ chỉ có 1 đệ tử → tặng đệ tử bổn môn 1 lần, giữ nguyên tiến trình
+  if (S.char && S.heroes && !S.v11gift) { S.v11gift = true;
+    if (Object.keys(S.heroes).length < 2) { const disc = HEROES.filter((h) => h.sect === S.char.sect && !S.heroes[h.id]).sort((a, b) => a.q - b.q)[0];
+      if (disc) { S.heroes[disc.id] = { lv: 1, exp: 0, star: 1, shards: 0 }; const i = (S.team || []).indexOf(null); if (i >= 0) S.team[i] = disc.id; } } }
+  S.settings = { shadow: true, auto: false, speed: 1, quality: "auto", ...(S.settings || {}) };
+  S.achv ||= {}; S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 }; S.vantieu ||= { day: "", n: 0, total: 0 };
+  if (S.trip?.li === 4 && S.trip.stars?.["thanmoc-5"] && LOCATIONS.length > 5) { S.trip.li = 5; S.trip.si = 0; }
   if (S.team && S.team.includes("leader") && S.char) { const L = SECT_LEADER[S.char.sect]?.hero; if (L) { if (!S.heroes[L]) S.heroes[L] = { lv: S.char.lv, exp: 0, star: 1, shards: 0 }; const i = S.team.indexOf("leader"); if (S.team.includes(L)) S.team[i] = null; else S.team[i] = L; } else S.team[S.team.indexOf("leader")] = null; }
   if (S.stamina && S.stamina.v > STAMINA_MAX) S.stamina.v = STAMINA_MAX;
   return S;
@@ -39,10 +53,20 @@ export function newChar(name, sect) {
 }
 
 /* -------------------------------------------------- chỉ số */
+/** cộng dồn thưởng bộ trang bị từ danh sách món đang mặc */
+export function setBonus(items) {
+  const cnt = {}; for (const it of items || []) if (it?.set && EQ_SET[it.set]) cnt[it.set] = (cnt[it.set] || 0) + 1;
+  const out = { atk: 0, hp: 0, def: 0, crit: 0 };
+  for (const [id, n] of Object.entries(cnt)) { const d = EQ_SET[id];
+    if (n >= 2) for (const [k, v] of Object.entries(d.b2)) out[k] += v;
+    if (n >= 4) for (const [k, v] of Object.entries(d.b4)) out[k] += v; }
+  return out;
+}
 export function stats(s = load()) {
   const c = s.char, d = SECT[c.sect], L = c.lv - 1;
   const o = { hp: d.base.hp + d.grow.hp * L, mp: d.base.mp + d.grow.mp * L, atk: d.base.atk + d.grow.atk * L, def: d.base.def + d.grow.def * L, crit: d.base.crit, speed: 5.2, range: d.range };
   for (const it of Object.values(s.equip)) { if (!it) continue; const k = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) o[a] += v * k; }
+  const sb = setBonus(Object.values(s.equip)); o.atk *= 1 + sb.atk; o.hp *= 1 + sb.hp; o.def *= 1 + sb.def; o.crit += sb.crit;
   if (s.guild) for (const g of GUILD_SKILLS) o[g.id] *= 1 + g.per * (s.guildSkills[g.id] || 0);
   const vip = vipLv(s); o.atk *= 1 + vip * 0.02; o.hp *= 1 + vip * 0.02;
   o.hp = Math.round(o.hp); o.mp = Math.round(o.mp); o.atk = Math.round(o.atk); o.def = Math.round(o.def); o.crit = Math.min(0.75, o.crit);
@@ -133,7 +157,10 @@ export function requireChar(to = "tao-nhan-vat.html") { const s = load(); if (!s
 export function initHeroes() {
   const s = S || load(); const L = SECT_LEADER[s.char.sect]?.hero || HEROES.find((h) => h.sect === s.char.sect)?.id || "khatcai";
   s.heroes = { [L]: { lv: Math.max(1, s.char.lv), exp: 0, star: 1, shards: 0 } };
-  s.team = [null, L, null, null, null, null];
+  // v1.1: tặng thêm 1 đệ tử bổn môn để người mới có đội 2 người ngay từ đầu
+  const disc = HEROES.filter((h) => h.sect === s.char.sect && h.id !== L).sort((a, b) => a.q - b.q)[0];
+  if (disc) s.heroes[disc.id] = { lv: 1, exp: 0, star: 1, shards: 0 };
+  s.team = [disc ? disc.id : null, L, null, null, null, null]; s.v11gift = true;
   if (!s.camp) s.camp = { ch: 1, st: 1, stars: {} }; if (!s.stamina) s.stamina = { v: STAMINA_MAX, t: Date.now() };
 }
 export function stamina() {
@@ -152,6 +179,8 @@ export function heroStats(id, team = load().team) {
   const fate = fatesOf(id, team).length * 0.15;
   const tb0 = TITLES.find((t) => t.id === s.title)?.buff || {}, mb = MOUNT_BUFF[s.ride] || {}, pb0 = PET_BUFF[s.pet] || {}, pk = 1 + 0.08 * ((s.pets?.[s.pet]?.lv || 1) - 1), tb = { atk: (tb0.atk || 0) + (mb.atk || 0) + (pb0.atk || 0) * pk, hp: (tb0.hp || 0) + (mb.hp || 0) + (pb0.hp || 0) * pk, def: (tb0.def || 0) + (pb0.def || 0) * pk }, bd = 1 + 0.02 * (my.bd || 0);
   const eqs = { atk: 0, hp: 0, def: 0, crit: 0 }; for (const it of Object.values(my.eq || {})) { const pk = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) eqs[a] = (eqs[a] || 0) + v * pk; }
+  const sb = setBonus(Object.values(my.eq || {})); tb.atk += sb.atk; tb.hp += sb.hp; tb.def += sb.def; eqs.crit += sb.crit;
+  if (s.stance === "cuong") { tb.atk += 0.08; tb.def -= 0.05; } else if (s.stance === "tiem") { tb.def += 0.08; tb.atk -= 0.05; }
   return { id, name: h.name, sect: h.sect, lv, star: my.star, q: h.q, role: h.role, model: h.model, tint: h.tint, melee: h.melee,
     hp: Math.round((R.hp * k * (1 + fate) * bd + eqs.hp) * (1 + (tb.hp || 0))), atk: Math.round((R.atk * k * (1 + fate) * bd + eqs.atk) * (1 + (tb.atk || 0))), def: Math.round((R.def * k * bd + eqs.def) * (1 + (tb.def || 0))), spd: R.spd + h.q * 3, crit: 0.08 + h.q * 0.02 + eqs.crit, eq: my.eq || {}, skill: { ...h.skill, mult: h.skill.mult * (1 + 0.15 * ((my.sk || 1) - 1)), lv: my.sk || 1 }, fate, tactic: s.tactics?.[id] || "near" };
 }
@@ -200,10 +229,12 @@ export function openBox(id) {
 export function useConsumable(id, n = 1) {
   const s = load(), d = ITEMS[id]; let done = 0;
   for (let i = 0; i < n; i++) { if (!count(id)) break;
-    if (d.stamina) { stamina(); useItem(id); s.stamina.v = Math.min(99, s.stamina.v + d.stamina); done++; }
-    else if (d.heroExp) { useItem(id); heroExp(s.team.filter(Boolean), d.heroExp); done++; }
-    else if (d.exp) { useItem(id); addExp(d.exp); done++; }
-    else break; }
+    if (!d.stamina && !d.heroExp && !d.exp) break;
+    useItem(id);
+    if (d.stamina) { stamina(); s.stamina.v = Math.min(99, s.stamina.v + d.stamina); }
+    if (d.heroExp) heroExp(s.team.filter(Boolean), d.heroExp);
+    if (d.exp) addExp(d.exp);
+    done++; }
   return done;
 }
 export const tripKey = (li, si) => `${LOCATIONS[li].id}-${si}`;

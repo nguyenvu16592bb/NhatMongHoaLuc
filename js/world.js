@@ -6,6 +6,7 @@ import { VLVfx, SECT as VSECT } from "./vfx/vl-vfx.js";
 VSECT.magiao ||= { ...VSECT.thiennhan, id: "magiao", name: "Ma Giáo" };
 VSECT.tieudao ||= { ...VSECT.vodang, id: "tieudao", name: "Tiêu Dao", colors: { core: "#f2fffa", main: "#7ff0d0", edge: "#1fa886" }, motif: "taiji", buff: "taiji" };
 import { SECT, SECT_BUFF, SECT_DEBUFF, skillInfo, MOBS } from "./data.js";
+import { quality, FpsGovernor } from "./perf.js";
 const { Vector3, Vector2, Color } = G;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -75,7 +76,7 @@ export class NavGrid {
     raw.reverse(); raw[raw.length - 1] = { x: bx, z: bz };
     if (grid) return raw.filter((_, i) => i % 2 === 1 || i === raw.length - 1);
     const out = []; let cx = ax, cz = az, k = 0;
-    while (k < raw.length) { let far = k; for (let m = raw.length - 1; m > k; m--) if (this.los(cx, cz, raw[m].x, raw[m].z)) { far = m; break; } out.push(raw[far]); cx = raw[far].x; cz = raw[far].z; k = far + 1; }
+    while (k < raw.length) { let far = k; for (let m = Math.min(raw.length - 1, k + 48); m > k; m--) if (this.los(cx, cz, raw[m].x, raw[m].z)) { far = m; break; } out.push(raw[far]); cx = raw[far].x; cz = raw[far].z; k = far + 1; }
     return out;
   }
 }
@@ -110,7 +111,7 @@ export class Actor {
     const s = this.h / def.h0; inst.transform.setScale(s, s, s); inst.transform.setRotation(0, def.yaw || 0, 0); if (def.y0) inst.transform.setPosition(0, -def.y0 * s, 0); this.baseY = def.y0 ? -def.y0 * s : 0;
     this.animator = inst.getComponent(G.Animator) || inst.getComponentsIncludeChildren(G.Animator, [])[0];
     this.renderers = inst.getComponentsIncludeChildren(G.SkinnedMeshRenderer, []).concat(inst.getComponentsIncludeChildren(G.MeshRenderer, []).filter((r) => !(r instanceof G.SkinnedMeshRenderer)));
-    for (const r of this.renderers) { r.castShadows = true; r.receiveShadows = true; }
+    for (const r of this.renderers) { r.castShadows = this.w.q.shadow; r.receiveShadows = true; }
     if (this.tint || this.flash !== false) {
       this.mats = [];
       for (const r of this.renderers) for (let i = 0; i < r.getMaterials().length; i++) {
@@ -172,29 +173,35 @@ export class World {
   static async create(o) { const w = new World(); await w.init(o); return w; }
   async init(o) {
     this.o = o; this.cv = document.getElementById(o.canvas || "c"); this.ov = document.getElementById(o.overlay || "ov");
-    this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: true, alpha: !!o.alpha, premultipliedAlpha: false } });
-    this.dpr = Math.min(o.dpr || 1.5, devicePixelRatio || 1); this.engine.canvas.resizeByClientSize(this.dpr);
+    this.q = quality(); this.qCap = o.dpr || 1.5;
+    this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: !!o.alpha, premultipliedAlpha: false, powerPreference: "high-performance" } });
+    this.dpr = Math.min(this.qCap, this.q.dpr, devicePixelRatio || 1); this.engine.canvas.resizeByClientSize(this.dpr);
     addEventListener("resize", () => this.engine.canvas.resizeByClientSize(this.dpr));
     const sc = (this.scene = this.engine.sceneManager.activeScene); this.root = sc.createRootEntity("Root");
     sc.background.mode = G.BackgroundMode.SolidColor; sc.background.solidColor.set(...(o.sky || [0.55, 0.66, 0.74]), 1);
     sc.ambientLight.diffuseSolidColor.set(0.62, 0.64, 0.7, 1); sc.ambientLight.diffuseIntensity = 0.7;
-    sc.castShadows = o.shadow !== false; sc.shadowResolution = G.ShadowResolution.Medium; sc.shadowDistance = 45; sc.shadowCascades = G.ShadowCascadesMode.NoCascades;
+    sc.castShadows = o.shadow !== false && this.q.shadow; sc.shadowResolution = G.ShadowResolution[this.q.shadowRes] ?? G.ShadowResolution.Medium; sc.shadowDistance = this.q.shadowDist; sc.shadowCascades = G.ShadowCascadesMode.NoCascades;
     sc.fogMode = G.FogMode.Linear; sc.fogColor.set(...(o.sky || [0.55, 0.66, 0.74]), 1); sc.fogStart = 45; sc.fogEnd = 120;
     const sunE = (this.sunE = this.root.createChild("Sun")); const sun = (this.sun = sunE.addComponent(G.DirectLight)); sun.color.set(1, 0.94, 0.82, 1); sun.intensity = 1.3;
-    sun.shadowType = o.shadow !== false ? G.ShadowType.SoftLow : G.ShadowType.Off; sun.shadowStrength = 0.7; sun.shadowBias = 1; sun.shadowNormalBias = 1.5;
+    sun.shadowType = o.shadow !== false && this.q.shadow ? G.ShadowType.SoftLow : G.ShadowType.Off; sun.shadowStrength = 0.7; sun.shadowBias = 1; sun.shadowNormalBias = 1.5;
     sunE.transform.setPosition(40, 60, 30); sunE.transform.lookAt(new Vector3(0, 0, 0));
-    const ce = (this.camE = this.root.createChild("Cam")); this.cam = ce.addComponent(G.Camera); this.cam.fieldOfView = 40; this.cam.nearClipPlane = 0.5; this.cam.farClipPlane = 260;
+    const ce = (this.camE = this.root.createChild("Cam")); this.cam = ce.addComponent(G.Camera); this.cam.fieldOfView = 40; this.cam.nearClipPlane = 0.5; this.cam.farClipPlane = this.q.tier === "low" ? 150 : 260;
     this.view = { dist: o.camDist || 21, pitch: 55, yaw: o.camYaw || 0, tx: 0, tz: 0, ty: 0 };
     this.actorRoot = this.root.createChild("Actors"); this.fxRoot = this.root.createChild("FX");
-    this.vfx = new VLVfx(this.engine, { camera: this.cam, root: this.fxRoot, damageNumbers: false });
+    this.vfx = new VLVfx(this.engine, { camera: this.cam, root: this.fxRoot, damageNumbers: false }); this.vfx.particleScale = this.q.particles;
     this.maxDt = +(new URLSearchParams(location.search).get("dt") || 0.05); this.actors = []; this.res = {}; this.t = 0; this.paused = false; this.events = {}; this.timers = [];
-    const self = this; class Tick extends G.Script { onUpdate(dt) { self._tick(Math.min(dt, self.maxDt)); } }
+    const self = this; class Tick extends G.Script { onUpdate(dt) { self._rawDt = dt; self._tick(Math.min(dt, self.maxDt)); } }
     this.root.addComponent(Tick);
     this._input();
   }
   on(ev, fn) { (this.events[ev] ||= []).push(fn); } emit(ev, ...a) { for (const f of this.events[ev] || []) f(...a); }
   after(t, fn) { this.timers.push({ t: this.t + t, fn }); }
   setShadow(on) { this.sun.shadowType = on ? G.ShadowType.SoftLow : G.ShadowType.Off; this.scene.castShadows = on; }
+  /** áp preset chất lượng ngay trong trận (tự chỉnh theo FPS): dpr + bóng + hạt */
+  applyQuality(q) { this.q = q; const d = Math.min(this.qCap || 1.5, q.dpr, devicePixelRatio || 1);
+    if (Math.abs(d - this.dpr) > 0.01) { this.dpr = d; this.engine.canvas.resizeByClientSize(d); }
+    if (this.o.shadow !== false) this.setShadow(q.shadow);
+    this.scene.shadowDistance = q.shadowDist; if (this.vfx) this.vfx.particleScale = q.particles; }
 
   /* ---------------- tải tài nguyên */
   async loadModels(keys, onProg) {
@@ -204,7 +211,7 @@ export class World {
   async loadVillage(onProg) {
     const [glb, nav] = await Promise.all([this.engine.resourceManager.load({ url: "assets/map/LangVoLam3D.glb", type: G.AssetType.GLTF }), fetch("assets/map/navgrid.json").then((r) => r.json())]);
     this.nav = new NavGrid(nav); const v = glb.instantiateSceneRoot(); this.root.addChild(v); this.mapRoot = v;
-    for (const r of v.getComponentsIncludeChildren(G.MeshRenderer, [])) { r.castShadows = !/DiaHinh|MatNuoc|Nuoc/.test(r.entity.name); r.receiveShadows = true;
+    for (const r of v.getComponentsIncludeChildren(G.MeshRenderer, [])) { r.castShadows = this.q.shadow && !/DiaHinh|MatNuoc|Nuoc|La|Cay|Tree|Leaf|Co|Hoa/.test(r.entity.name); r.receiveShadows = true;
       for (const m of r.getMaterials()) { if (m.name === "water") { this.waterMat = m; m.isTransparent = true; m.renderState.depthState.writeEnabled = false; } } }
     // cây: mỗi ô cây có vật liệu riêng để làm mờ khi che nhân vật
     this.treeTiles = [];
@@ -411,9 +418,14 @@ export class World {
   /* ---------------- vòng lặp */
   _tick(dt) {
     if (this.paused) return; this.t += dt;
+    (this._gov ||= new FpsGovernor((q) => this.applyQuality(q))).frame(this._rawDt || dt);
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].t <= this.t) { const f = this.timers[i].fn; this.timers.splice(i, 1); try { f(); } catch (e) { console.error(e); } }
     for (const a of this.actors) {
-      if (a.gone) continue; a.update(dt);
+      if (a.gone) continue;
+      if (this.player && a !== this.player && a.animator && (a.team === "n" || a.team === "m")) {
+        const far = Math.hypot(a.x - this.player.x, a.z - this.player.z) > this.q.animFar;
+        if (far !== !!a._animOff) { a._animOff = far; a.animator.enabled = !far; } }
+      a.update(dt);
       if (!a.dead) { a.mp = Math.min(a.maxMp, a.mp + dt * (a.maxMp * 0.012 + (a.buffs.hoinoi?.mpRegen || 0)));
         if (a.team === "p" && this.t - (a.lastHit || -99) > 6) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.02 * dt);
         for (const b of Object.values(a.buffs)) if (b.regen) a.hp = Math.min(a.maxHp, a.hp + b.regen * dt); }
@@ -425,8 +437,11 @@ export class World {
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; let dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) + Math.abs(dz) < 1e-4) dx = 0.01; const d = Math.hypot(dx, dz), m = (a.h + b.h) * 0.22;
       if (d < m) { const k = (m - d) * 0.5, ux = dx / d * k, uz = dz / d * k; if (a.team !== "n" && this.nav.ok(a.x - ux, a.z - uz)) a.setPos(a.x - ux, a.z - uz); if (b.team !== "n" && this.nav.ok(b.x + ux, b.z + uz)) b.setPos(b.x + ux, b.z + uz); } }
     if (this.player) this._playerTick(dt);
-    if (this.waterMat) this.waterMat.tilingOffset = new G.Vector4(1, 1, this.t * 0.03, this.t * 0.017);
-    this._camTick(dt); this._treeFade(dt); this._uiTick(); this.emit("tick", dt);
+    if (this.waterMat) { const v = this._waterV ||= new G.Vector4(1, 1, 0, 0); v.z = this.t * 0.03; v.w = this.t * 0.017; this.waterMat.tilingOffset = v; }
+    this._camTick(dt);
+    this._treeAcc = (this._treeAcc || 0) + dt * 1000; if (this._treeAcc >= this.q.treeMs) { this._treeFade(this._treeAcc / 1000); this._treeAcc = 0; }
+    this._uiAcc = (this._uiAcc || 0) + dt * 1000; if (this._uiAcc >= this.q.hudMs) { this._uiTick(); this._uiAcc = 0; }
+    this.emit("tick", dt);
   }
 
   /* ---------------- người chơi */
@@ -490,10 +505,10 @@ export class World {
   _uiTick() {
     const W = this.cv.clientWidth, H = this.cv.clientHeight;
     for (const a of this.actors) { if (!a.ui) continue;
-      const far = this.player ? a.dist(this.player) > 34 : false; const s = far ? null : this.project(a.x, a.y + a.h + 0.35, a.z);
+      const far = this.player ? a.dist(this.player) > this.q.far : false; const s = far ? null : this.project(a.x, a.y + a.h + 0.35, a.z);
       if (!s || s.x < -60 || s.y < -40 || s.x > W + 60 || s.y > H + 40 || (a.dead && a.team !== "p")) { if (a.ui.style.display !== "none") a.ui.style.display = "none"; continue; }
       a.ui.style.display = ""; a.ui.style.transform = `translate(${s.x | 0}px,${s.y | 0}px) translate(-50%,-100%)`;
-      if (a.uiBar) { a.uiBar.style.width = (a.hp / a.maxHp * 100).toFixed(1) + "%"; a.ui.classList.toggle("hurt", a.hp < a.maxHp || this.target === a); a.ui.classList.toggle("sel", this.target === a); } }
+      if (a.uiBar) { const bw = Math.round(a.hp / a.maxHp * 200) / 2; if (a._bw !== bw) { a._bw = bw; a.uiBar.style.width = bw + "%"; } a.ui.classList.toggle("hurt", a.hp < a.maxHp || this.target === a); a.ui.classList.toggle("sel", this.target === a); } }
   }
   /** số sát thương bay lên kiểu video: nhiều đòn liên tiếp xếp chồng thành cột, bạo kích to vàng, máu hồi xanh, "Né" */
   floatText(a, txt, color = "#fff", big = false, kind = "") {

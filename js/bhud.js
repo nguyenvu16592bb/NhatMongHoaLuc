@@ -35,12 +35,12 @@ export function mountBattleHUD(S, o = {}) {
       b.auto = !!S.settings.auto; $("autoB").classList.toggle("on", b.auto); b.setSpeed(S.settings.speed || 1); $("spdB").textContent = "X" + (S.settings.speed || 1); $("bLog").innerHTML = ""; H.show(true); },
     inspect(a) { const el = $("insp"); clearInterval(H._it); if (!a || !battle?.units.includes(a)) { el.style.display = "none"; return; } el.style.display = "block";
       const upd = () => { if (a.dead) { el.style.display = "none"; clearInterval(H._it); return; } const B = Object.keys(a.buffs || {}).filter((k) => a.buffs[k] && (a.buffs[k].t ?? 1) > 0);
-        const IC = { b_atk: "⚔️", b_def: "🛡️", vodich: "✨", tangtoc: "💨", poison: "☠️", doc: "☠️", stun: "💫", phandon: "🔁" };
+        const IC = { b_atk: "Công+", b_def: "Thủ+", vodich: "Vô địch", tangtoc: "Tốc+", poison: "Độc", doc: "Độc", stun: "Choáng", phandon: "Phản đòn" };
         el.innerHTML = `<div class="nm">${a.name} <span style="font-size:11px;color:#cfe">Lv ${a.data?.lv ?? a.lv ?? ""}</span></div>
           <div class="bar hp ${a.side === "B" ? "en" : ""}"><i style="width:${a.hp / a.maxHp * 100}%"></i><span>${Math.round(a.hp).toLocaleString("vi-VN")}/${Math.round(a.maxHp).toLocaleString("vi-VN")}</span></div>
           <div class="bar mp"><i style="width:${a.rage}%"></i><span>Nộ ${Math.round(a.rage)}/100</span></div>
-          <div class="st"><span>⚔️ ${Math.round(a.stat ? a.stat("atk") : a.atk)}</span><span>🎯 ${((a.stat ? a.stat("crit") : a.crit) * 100).toFixed(0)}%</span><span>💨 ${(a.spd / 100).toFixed(2)}</span><span>🛡️ ${Math.round(a.stat ? a.stat("def") : a.def)}</span><span>🌀 Né ${(a.dodge * 100).toFixed(0)}%</span><span>🩸 Hút ${(a.lifesteal * 100).toFixed(0)}%</span></div>
-          <div class="ic"><span style="font-size:10px;color:#e8c8ff">${a.skill?.name || ""}</span>${B.map((k) => `<b title="${k}">${IC[k] || "🔸"}</b>`).join("")}${a.stun > 0 ? "<b>💫</b>" : ""}</div>`; };
+          <div class="st"><span>Công ${Math.round(a.stat ? a.stat("atk") : a.atk)}</span><span>Bạo ${((a.stat ? a.stat("crit") : a.crit) * 100).toFixed(0)}%</span><span>Tốc ${(a.spd / 100).toFixed(2)}</span><span>Thủ ${Math.round(a.stat ? a.stat("def") : a.def)}</span><span>Né ${(a.dodge * 100).toFixed(0)}%</span><span>Hút ${(a.lifesteal * 100).toFixed(0)}%</span></div>
+          <div class="ic"><span style="font-size:10px;color:#e8c8ff">${a.skill?.name || ""}</span>${B.map((k) => `<b title="${k}">${IC[k] || k}</b>`).join("")}${a.stun > 0 ? "<b>Choáng</b>" : ""}</div>`; };
       upd(); H._it = setInterval(upd, 250); setTimeout(() => { if (H._insp === a) { el.style.display = "none"; clearInterval(H._it); } }, 8000); H._insp = a; },
     combo(n) { const el = $("comboN"); if (n < 3) { el.style.display = "none"; return; } el.style.display = "block"; el.innerHTML = `${n}<small>LIÊN KÍCH${n >= 5 ? ` · +${Math.min(20, Math.floor(n / 5))}% sát thương` : ""}</small>`; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); },
     joint(u, p, name) { const el = $("jointB"); el.innerHTML = `<div class="t">HỢP KÍCH</div><div class="n">${name}</div><div class="p">${u.name} ✦ ${p.name}</div>`; el.style.display = "block"; Audio.skill();
@@ -85,6 +85,6 @@ export function resultScreen({ win, stars = 0, silver = 0, exp = 0, heroes = [],
       <div style="font:700 13px sans-serif;text-shadow:0 1px 2px #000">⚪ +${silver} &nbsp; ✨ +${exp}</div></div></div>
       <div class="heroes">${heroes.map((h) => `<div class="h"><div class="por" style="background-image:url(assets/portraits/${h.id}.png)"><span class="lv">${h.lv}</span></div><div class="small"><b style="color:#ffd66a">✨ +${h.exp}</b><br>${h.name}</div></div>`).join("")}</div>
       <div style="margin:0 12px;font-size:12px;color:#ffe9b0">${extra}</div>
-      <div style="margin-top:auto;margin-bottom:14%;display:flex;justify-content:space-around"><button class="btn" data-v="again">Xem lại</button><button class="btn" data-v="ok">Đồng ý</button></div>`;
+      <div style="margin-top:auto;margin-bottom:14%;display:flex;justify-content:space-around"><button class="btn" data-v="again">Đánh lại</button><button class="btn" data-v="ok">Đồng ý</button></div>`;
     d.onclick = (e) => { const b = e.target.closest("button"); if (b) { d.remove(); res(b.dataset.v); } }; app.appendChild(d); });
 }

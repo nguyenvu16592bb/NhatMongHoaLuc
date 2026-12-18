@@ -2,7 +2,7 @@
 // mỗi người có tốc đánh riêng, đánh trúng/bị đánh tích nộ, đủ 100 nộ tung tuyệt kỹ (tối màn hình + tên chiêu chữ tím + hiệu ứng lớn).
 // Tự động hoặc chạm chân dung để tung. Dựng trên World (js/world.js) + MFX (js/fx-mvl.js).
 import { Vector3 } from "@galacean/engine";
-import { ROLES, HQ, FATES, FOES, SKILL_KIT, skillInfo, TITLES } from "./data.js";
+import { ROLES, HQ, FATES, FOES, SKILL_KIT, skillInfo, TITLES, SECT, HE_KHAC, HE_LIST, SECT_BUFF2, sectBuffVal, BUFF_CAP } from "./data.js";
 import { hitReact, fall, leap, hover, spin, cheer, enrage, tweens } from "./anim.js";
 import { MODELS } from "./world.js";
 import { PET, buildPet, petLvMul } from "./pets.js";
@@ -23,6 +23,7 @@ export function foeStats(f, ch = 1) {
   const q = (f.boss ? bossQ : f.elite ? 1.35 : 0.8 + ch * 0.05) * (1 + late * (f.boss ? 0.0035 : 0.01));
   const k = q * (1 + 0.09 * (f.lv - 1)) * (1 + Math.max(0, f.lv - 40) / 160 * 3.0); // v1.5 thang chỉ số đệ tử mới
   return { key: f.key, monster: f.monster, minions: f.minions, lines: f.lines, name: f.name, lv: f.lv, model: f.model, tint: f.tint, h: f.h, melee: f.melee, role: f.role, slot: f.slot, boss: f.boss, trip: !!f.boss, q: f.boss ? 3 : 0,
+    he: f.he || SECT[f.sect]?.he || HE_LIST[[...String(f.key || f.name || "x")].reduce((a, c) => a + c.charCodeAt(0), 0) % 5], sect: f.sect,
     // boss cuối game máu dày hơn để trận có thử thách (công không tăng thêm — vẫn yếu hơn bản cũ)
     hp: Math.round(R.hp * k * (f.boss ? 1.9 * (1 + late / 160 * 3.4) : f.elite ? 1.8 : 1)),
     atk: Math.round(R.atk * k * (1 + late * (f.boss ? 0.006 : 0.014)) * (f.boss ? 1 / (1 + late / 160 * 0.9) : 1)),
@@ -37,30 +38,68 @@ export class Battle {
     this.fx = w.__mfx || (w.__mfx = new MFX(w));
     w.on("tick", (dt) => this.tick(dt));
     w.on("damage", (s, t, d, crit) => { if (!t.side || !this.units.includes(t)) return; t.rage = Math.min(100, t.rage + 7);
+      if (s?.side === "A" && d > 0 && s.he && HE_KHAC[s.he] === t.he && this.t - (this._khacLogT || -9) > 6) { this._khacLogT = this.t;
+        this.o.onLog?.(`<b style="color:#ffe14a">Ngũ hành: ${s.he} khắc ${t.he} (+15% sát thương)</b>`); }
       if (s?.side === "A" && !this.over) { this.combo++; this.comboT = 2.4; this.comboDmg = (this.comboDmg || 0) + d; this.comboBest = Math.max(this.comboBest || 0, this.combo);
         const tr = tierOf(this.combo); if (tr && tr.n === this.combo) { this.o.onChain?.("MỐC LIÊN KÍCH", `x${tr.n} · ${tr.title}`, `Sát thương chuỗi +${Math.round(tr.bonus * 100)}%`, { type: "tier", n: tr.n }); this.o.onLog?.(`<b style="color:#ffe14a">Liên kích x${tr.n} — ${tr.title}!</b>`); }
         this.o.onCombo?.(this.combo, this); }
       if (!t.dead) hitReact(t, s, crit || this._strong); if (s?.side) this.kt[s.side] = Math.min(100, this.kt[s.side] + d / Math.max(1, this.totalHp(t.side)) * 140); this.o.onUpdate?.(); });
-    w.on("death", (a) => { if (!this.units.includes(a)) return; const hasDead = !!a.clip("dead"); if (!hasDead) fall(a); if (a === this.boss) this.o.onBoss?.(a, "dead"); this.w.after(hasDead ? 1.1 : 0.9, () => { let k = 0; const step = () => { k += 0.08; a.e.transform.setScale(1 - k * 0.4, Math.max(0.01, 1 - k), 1 - k * 0.4); if (k < 1) this.w.after(0.03, step); else a.e.isActive = false; }; step(); }); this.o.onUpdate?.(); });
+    w.on("death", (a) => { if (!this.units.includes(a)) return; const hasDead = !!a.clip("dead"); if (!hasDead) fall(a); if (a === this.boss) this.o.onBoss?.(a, "dead");
+      this.w.after(hasDead ? 1.1 : 0.9, () => { let k = 0; const step = () => { k += 0.08; a.e.transform.setScale(1 - k * 0.4, Math.max(0.01, 1 - k), 1 - k * 0.4); if (k < 1) this.w.after(0.03, step); else a.e.isActive = false; }; step(); });
+      this.queueSub(a); // v1.7: dự bị tự ra thay đúng ô người vừa chết
+      this.o.onUpdate?.(); });
   }
-  totalHp(side) { return this.units.filter((u) => u.side === side).reduce((a, u) => a + u.maxHp, 0); }
+  totalHp(side) { return this.initHp?.[side] || this.units.filter((u) => u.side === side).reduce((a, u) => a + u.maxHp, 0); }
+  reserveLeft(side = "A") { return (this.reserve?.[side] || []).length; }
+  /** xếp hàng thay người: chết → dự bị tiếp theo (ô 1→6) vào đúng ô, máu đầy, nộ 0 (+ tụ nộ bí kíp nếu có) */
+  queueSub(dead) {
+    if (this.over || !dead.side || dead.data?.boss) return;
+    const q = this.reserve?.[dead.side]; if (!q?.length) return;
+    const d = q.shift(); this.pendingSubs = (this.pendingSubs || 0) + 1;
+    this.w.after(1.0, () => { this.pendingSubs--;
+      if (this.over) return;
+      const slot = dead.slot, home = this.pos(dead.side, slot);
+      const u = this._mk({ ...d, slot }, dead.side, { entrant: true });
+      u.setPos(home.x, home.z + (dead.side === "A" ? 2.4 : -2.4)); // chạy/nhảy từ hàng sau vào đúng ô
+      u.busy = 0.85; u.cdA = Math.max(u.cdA, 0.85); // đánh bình thường từ lượt kế
+      leap(u, home.x, home.z, 0.55, 1.5, () => { u.face(dead.side === "A" ? Math.PI : 0, true); });
+      this.fx.runeCircle(u, dead.side === "A" ? "#3a9aff" : "#ff5a3a", 1.5, 1.1); this.fx.pillar(u, "#ffd23a", 0.9);
+      this.w.floatText(u, `${u.name} ra trận!`, "#7affd4", true);
+      this.o.onLog?.(`<b style="color:#7affd4">🔄 ${u.name} ra trận thay ${dead.name}!</b> (dự bị còn ${this.reserveLeft(dead.side)})`);
+      this.o.onSub?.(u, dead, this.reserveLeft(dead.side));
+      this.subs = (this.subs || 0) + 1;
+      for (const e of this.units) if (!e.dead && e.tgt === dead) e.tgt = null; // boss/địch nhận mục tiêu mới
+      this.o.onUpdate?.();
+    });
+  }
   pos(side, slot) { const row = slot < 3 ? 0 : 1, col = slot % 3; return { x: (col - 1) * 2.6, z: (side === "A" ? 1 : -1) * (3.6 + row * 2.6) }; }
-  setup(allies, foes) {
-    this.clear(); this.kt = { A: 0, B: 0 }; this.combo = 0; this.comboT = 0; this.comboDmg = 0; this.comboBest = 0; this.boss = null; tweens(this.w);
+  setup(allies, foes, reserve = {}) {
+    this.clear(); this.kt = { A: 0, B: 0 };
+    // v1.7 dự bị: mảng = dự bị đội ta; {reserveA, reserveB} cho PvP mã đội hình. Địch/boss thường không có dự bị.
+    const R = Array.isArray(reserve) ? { A: reserve, B: [] } : { A: reserve.reserveA || [], B: reserve.reserveB || [] };
+    this.reserve = { A: R.A.slice(0, 6), B: R.B.slice(0, 6) };
+    this.reserveTotal = { A: this.reserve.A.length, B: this.reserve.B.length };
+    this.pendingSubs = 0; this.subs = 0; this.combo = 0; this.comboT = 0; this.comboDmg = 0; this.comboBest = 0; this.boss = null; tweens(this.w);
     this.seq = []; this.seqT = 0; this.skillCd = {}; this.hints = []; this.cstats = { chains: 0, joints: 0, reactions: 0, elem: 0, role: 0 }; this.lastUlt = null; this._decayT = 0;
     try { const Sv = JSON.parse(localStorage.getItem("mvl_save_v1")); this.mySect = Sv?.char?.sect; this.myLv = Sv?.char?.lv || 1; this.ride = Sv?.ride;
       this.myName = Sv?.char?.name; this.myTitle = TITLES.find((t) => t.id === Sv?.title) || null; } catch {}
     this.hints = this.mySect ? nextHints(this.mySect, []) : [];
-    const mk = (d, side) => { const p = this.pos(side, d.slot);
+    const mk = (d, side, opt = {}) => { const p = this.pos(side, d.slot);
       const a = this.w.spawn(d.model || "hero", { team: side, name: d.name, lv: d.lv, h: d.h || (d.model === "hero" ? 1.75 : 1.8), maxHp: d.hp, atk: d.atk * 2, def: d.def, crit: d.crit, tint: d.tint, x: p.x, z: p.z, boss: d.boss, hid: d.id });
-      a.mdlE = a.model; Object.assign(a, { side, slot: d.slot, row: d.slot < 3 ? 0 : 1, col: d.slot % 3, spd: d.spd, rage: d.leader ? 40 : Math.random() * 20, skill: d.skill, melee: d.melee, vs: d.vfx || "vodang", data: d, model: d.model || "hero", stun: 0, cdA: Math.random() * 0.8, busy: 0, br: {} });
+      a.mdlE = a.model; Object.assign(a, { side, slot: d.slot, row: d.slot < 3 ? 0 : 1, col: d.slot % 3, spd: d.spd, rage: opt.entrant ? 0 : d.leader ? 40 : Math.random() * 20, skill: d.skill, melee: d.melee, vs: d.vfx || "vodang", data: d, model: d.model || "hero", stun: 0, cdA: Math.random() * 0.8, busy: 0, br: {} });
       a.home = p; a.face(side === "A" ? Math.PI : 0, true);
       a.ui.className = "hud3d unit " + (side === "A" ? "ally" : d.boss ? "boss" : "foe"); a.ui.querySelector(".nm").innerHTML = "";
       this.fx.footRing(a, side === "A" ? ["#3a9aff", "#c06bff", "#ff9a2a", "#ff3a4a"][d.q ?? 0] : "#ff3a3a");
-      this.units.push(a); a.atkN = 0; a.data = a.data || d; a.dodge = d.dodge ?? ({ ctrl: 0.08, dps: 0.05, heal: 0.05, tank: 0.03 }[d.role] || 0.04); a.lifesteal = d.lifesteal ?? (d.vfx === "magiao" ? 0.06 : 0); a.resist = d.resist || 0; if (d.boss && side === "B" && !this.boss) { this.boss = a; a.phase = 0; a.slamT = 5; }
+      this.units.push(a); a.atkN = 0; a.data = a.data || d; a.dodge = d.dodge ?? ({ ctrl: 0.08, dps: 0.05, heal: 0.05, tank: 0.03 }[d.role] || 0.04); a.lifesteal = d.lifesteal ?? (d.vfx === "magiao" ? 0.06 : 0); a.resist = d.resist || 0;
+      a.aoe = d.aoe || null; a.buffSk = d.buffSk || null; a.aoeCd = 2 + Math.random() * 2; a.buffCd = 2 + Math.random() * 4; a.he = d.he || SECT[d.sect]?.he || SECT[d.vfx]?.he || a.he; a.bkFx = d.bkFx || {};
+      a.data.entrant = !!opt.entrant;
+      if (a.bkFx.rageStart) a.rage = Math.min(100, a.rage + a.bkFx.rageStart); // bí kíp tụ nộ đầu trận áp cả người thay (nộ nền 0)
+      if (side === "A" && a.bkFx.shieldStart) a.shield = (a.shield || 0) + a.maxHp * a.bkFx.shieldStart; if (d.boss && side === "B" && !this.boss) { this.boss = a; a.phase = 0; a.slamT = 5; }
       return a; };
     this._mk = mk;
     allies.forEach((d) => mk(d, "A")); foes.forEach((d) => mk(d, "B"));
+    this.initHp = { A: this.units.filter((u) => u.side === "A").reduce((a, u) => a + u.maxHp, 0),
+      B: this.units.filter((u) => u.side === "B").reduce((a, u) => a + u.maxHp, 0) };
     this.petSpawn();
     if (this.boss) { const b = this.boss; this.o.onBoss?.(b, "intro"); if (this.o.bossLines) this.w.after(0.6, () => { if (b.data.lines?.[0]) this.say(b, b.data.lines[0], 3); }); }
     this.o.onUpdate?.();
@@ -77,21 +116,28 @@ export class Battle {
   run() { this.over = false; this.t = 0; this.sectT = 6; this.sectIdx = 0;
     this.o.onLog?.(this.myTitle ? `<b style="color:${this.myTitle.color}">「${this.myTitle.name}」</b> ${this.myName || ""} khai chiến!` : "Khai chiến!");
     if (this.ride) { this.o.onMount?.(); this.combo = 5; this.comboT = 2.4; this.comboBest = 5; this.o.onLog?.("<b style=\"color:#ffd23a\">Thú cưỡi xung phong mở chuỗi x5!</b>"); this.o.onCombo?.(5, this); } return new Promise((res) => (this._done = res)); }
-  finish() { if (this.over) return; this.over = true; const win = this.alive("A").length > 0 && !this.alive("B").length;
+  finish() { if (this.over || this.pendingSubs > 0) return; this.over = true; const win = this.alive("A").length > 0 && !this.alive("B").length;
     for (const u of this.units) if (!u.dead) { u.play("idle", { force: true }); if (u.side === (win ? "A" : "B")) this.w.after(Math.random() * 0.3, () => cheer(u)); }
     const cst = { best: this.comboBest || 0, chains: this.cstats?.chains || 0, joints: this.cstats?.joints || 0, reactions: this.cstats?.reactions || 0, elem: this.cstats?.elem || 0, role: this.cstats?.role || 0 };
     try { const old = JSON.parse(localStorage.getItem("mvl_combo_v1")) || {}; const rec = { best: Math.max(old.best || 0, cst.best), chains: (old.chains || 0) + cst.chains, joints: (old.joints || 0) + cst.joints, reactions: (old.reactions || 0) + cst.reactions, elem: (old.elem || 0) + cst.elem, role: (old.role || 0) + cst.role };
       localStorage.setItem("mvl_combo_v1", JSON.stringify(rec)); cst.record = rec.best; } catch {}
     this.combo = 0; this.o.onCombo?.(0, this);
-    this.w.after(0.9, () => this._done?.({ win, round: Math.round(this.t), time: this.t, deaths: this.units.filter((u) => u.side === "A" && u.dead).length, combo: cst })); }
+    // deaths = người CHÍNH chết (luật sao 3 sao giữ nguyên như cũ); deathsAll gồm cả dự bị đã vào sân
+    const mainDead = this.units.filter((u) => u.side === "A" && u.dead && !u.data?.entrant).length;
+    const allDead = this.units.filter((u) => u.side === "A" && u.dead).length;
+    const fielded = [...new Set(this.units.filter((u) => u.side === "A").map((u) => u.data?.id).filter(Boolean))];
+    this.w.after(0.9, () => this._done?.({ win, round: Math.round(this.t), time: this.t, deaths: mainDead, deathsAll: allDead,
+      subs: this.subs || 0, reserveLeft: this.reserveLeft("A"), fielded, combo: cst })); }
   tick(dt) {
     if (this.over || !this.units.length) return; this.t += dt; this.o.onTime?.(this.t);
-    if (!this.alive("A").length || !this.alive("B").length || this.t >= this.limit) return this.finish();
+    const aOut = !this.alive("A").length && !this.reserveLeft("A") && !this.pendingSubs;
+    const bOut = !this.alive("B").length && !this.reserveLeft("B") && !this.pendingSubs;
+    if (aOut || bOut || this.t >= this.limit) return this.finish();
     if (this.combo && (this.comboT -= dt) <= 0) { this._decayT += dt; if (this._decayT >= 0.7) { this._decayT = 0; this.combo = Math.floor(this.combo / 2); this.comboT = 0.7; if (this.combo < 3) { this.combo = 0; this.comboDmg = 0; } this.o.onCombo?.(this.combo, this); } }
     for (const k of Object.keys(this.skillCd || {})) if (this.skillCd[k] > 0) this.skillCd[k] -= dt;
     if (this.seq?.length && (this.seqT -= dt) <= 0) { this.seq = []; this.hints = this.mySect ? nextHints(this.mySect, []) : []; this.o.onHints?.(this.hints); }
     if (this.boss && !this.boss.dead) this.bossAI(this.boss, dt);
-    this.sectSkillTick(dt);
+    this.sectSkillTick(dt); this.skillTickV18(dt);
     if (this.pet) this.petTick(dt);
     for (const u of this.units) {
       if (u.dead) continue; u.cdA -= dt;
@@ -99,7 +145,9 @@ export class Battle {
       for (const k of Object.keys(u.br)) if ((u.br[k] -= dt) <= 0) { delete u.br[k]; delete u.buffs["b_" + k]; }
       if (u.busy > 0) { u.busy -= dt; continue; }
       if (u.stun > 0) { u.stun -= dt; u.play("idle"); continue; }
-      if (u.rage >= 100 && (u.side === "B" || this.auto || u.queued)) { this.ult(u); continue; }
+      if (u.side === "A" && u.bkFx) { if (u.bkFx.rageTick) u.rage = Math.min(100, u.rage + u.bkFx.rageTick * dt);
+        if (u.bkFx.healTick) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.bkFx.healTick * dt); }
+      if (u.rage >= 100 - (u.bkFx?.ultCost || 0) && (u.side === "B" || this.auto || u.queued)) { this.ult(u); continue; }
       let t = u.tgt && !u.tgt.dead ? u.tgt : (u.tgt = this.pickTarget(u)); if (!t) continue;
       const R = u.melee ? 1.15 + (t.boss ? 0.9 : 0) : 5.2, d = u.dist(t);
       if (d > R) { const sp = 2.9 * u.spd / 100 * dt, k = Math.min(1, sp / d); u.setPos(u.x + (t.x - u.x) * k, u.z + (t.z - u.z) * k); u.faceTo(t, false); u.play("run"); }
@@ -140,13 +188,28 @@ export class Battle {
     W.floatText(caster, sk.name + "!", "#d68aff", true); this.o.onLog?.(`<b>Kỹ năng phái</b>: <b style="color:#d68aff">${sk.name}</b>${manual ? " (bấm tay)" : ""}`);
     this.o.onSectSkill?.(sect, slot, sk); // v1.5 SE riêng chiêu phái+slot
     this.fx.runeCircle(caster, V.main, 2.2, 1.2); this.fx.pillar(caster, V.main, 1.0);
-    const atkBase = allies.reduce((a, u) => a + u.atk, 0) / allies.length, pow = manual ? 1 : 0.85;
-    if (sk.kind === "heal") { for (const a of allies) { a.stun = 0; a.dot = 0; a.states = {}; W.heal(a, a.maxHp * 0.18 * pow); } }
-    else if (sk.kind === "guard" || sk.kind === "buff") { for (const a of allies) { a.br = a.br || {}; a.br.sect = 10; a.buffs["b_sect"] = { def: 0.35, atk: 0.12 }; W.heal(a, a.maxHp * 0.06 * pow); } }
-    else if (sk.kind === "stun") { const t = foes[0]; this.reactCheck(caster, t, sect); W.damage(caster, t, sk.mult * 0.7 * pow); this.applyState(caster, t, sect); if (!t.dead && !t.boss) t.stun = 2; }
+    const atkBase = allies.reduce((a, u) => a + u.atk, 0) / allies.length, pow = manual ? 1 : 0.85, fx = sk.evoFx || {};
+    if (sk.evo?.length) this.o.onLog?.(`<span class="small">Tiến hóa: ${sk.evo.map((e) => e.name).join(" · ")} (${sk.heIcon || ""} hệ ${sk.he})</span>`);
+    const evoSupport = (a) => { if (fx.heal) W.heal(a, a.maxHp * fx.heal * pow);
+      if (fx.shield) { a.shield = (a.shield || 0) + a.maxHp * fx.shield; W.floatText(a, "Khiên", "#8ad8ff"); }
+      if (fx.rage) a.rage = Math.min(100, a.rage + fx.rage);
+      if (fx.reflect) { a.br = a.br || {}; a.br.guard = sk.dur || 10; a.buffs["b_guard"] = { reflect: fx.reflect }; }
+      if (fx.atkBuff) { a.br = a.br || {}; a.br.evo = 8; a.buffs["b_evo"] = { atk: fx.atkBuff }; } };
+    if (sk.kind === "heal") { for (const a of allies) { a.stun = 0; a.dot = 0; a.states = {}; W.heal(a, a.maxHp * 0.18 * pow); evoSupport(a); } }
+    else if (sk.kind === "guard" || sk.kind === "buff") { for (const a of allies) { a.br = a.br || {}; a.br.sect = sk.dur || 10; a.buffs["b_sect"] = { def: 0.35, atk: 0.12 }; W.heal(a, a.maxHp * 0.06 * pow); evoSupport(a); } }
+    else if (sk.kind === "stun" || sk.kind === "single") { const t = foes[0]; this.reactCheck(caster, t, sect);
+      const dealt = W.damage(caster, t, sk.mult * 0.7 * pow); this.applyState(caster, t, sect);
+      if (fx.lifesteal && dealt) W.heal(caster, dealt * fx.lifesteal);
+      const st = (sk.kind === "stun" ? 2 : 0) + (fx.stun || 0); if (!t.dead && st) t.stun = Math.max(t.stun || 0, t.boss ? st * 0.4 : st);
+      if (fx.dot && !t.dead) { t.dot = fx.dot; t.dotV = caster.atk * 0.25; t.dotSrc = caster; }
+      if (fx.extra) { const o = foes.find((e) => e !== t && !e.dead); if (o) { W.damage(caster, o, sk.mult * 0.35 * pow); if (fx.stun && !o.boss) o.stun = Math.max(o.stun || 0, 1); } } }
     else { const c = foes.reduce((a, e) => ({ x: a.x + e.x / foes.length, z: a.z + e.z / foes.length }), { x: 0, z: 0 });
-      W.vfx.play(sect, "explosion", { at: new Vector3(c.x, 0, c.z), radius: 2.4, shake: 0.3 });
-      for (const e of [...foes]) { this.reactCheck(caster, e, sect); W.damage(caster, e, (sk.mult || 1.2) * 0.45 * pow * (atkBase / Math.max(1, caster.atk))); this.applyState(caster, e, sect); } }
+      W.vfx.play(sect, "explosion", { at: new Vector3(c.x, 0, c.z), radius: 2.4 + (fx.radius || 0), shake: 0.3 });
+      const hitAll = (mul) => { for (const e of [...this.alive("B")]) { this.reactCheck(caster, e, sect);
+        W.damage(caster, e, (sk.mult || 1.2) * mul * pow * (atkBase / Math.max(1, caster.atk))); this.applyState(caster, e, sect);
+        if (fx.dot && !e.dead) { e.dot = fx.dot; e.dotV = caster.atk * 0.25; e.dotSrc = caster; }
+        if (fx.stun && !e.dead) e.stun = Math.max(e.stun || 0, e.boss ? fx.stun * 0.4 : fx.stun); } };
+      hitAll(0.45); if (fx.wave) W.after(0.55, () => hitAll(0.45 * fx.wave)); }
     this.onSkillCast(slot, manual);
     this.o.onUpdate?.(); return true;
   }
@@ -248,6 +311,125 @@ export class Battle {
       for (const p of spots) { W.vfx.play(b.vs, "explosion", { at: new Vector3(p.x, 0, p.z), radius: 1.6 }); for (const e of this.alive("A")) if (Math.hypot(e.x - p.x, e.z - p.z) < 2) { this._strong = true; W.damage(b, e, b.data.trip ? 1.05 : 1.5); this._strong = false; } } });
     W.after(1.9, () => { if (b.state === "attack") b.state = "idle"; });
   }
+
+  /** v1.8: áp buff có trần tổng mỗi chỉ số BUFF_CAP (35%), không cộng dồn vô hạn */
+  applyBuffCapped(a, key, fx, dur, label) {
+    const capped = {};
+    for (const [k, v] of Object.entries(fx || {})) {
+      let cur = 0; for (const [bk, b] of Object.entries(a.buffs || {})) if (bk !== key && b[k]) cur += b[k];
+      capped[k] = Math.max(0, Math.min(v, BUFF_CAP - cur));
+    }
+    a.buffs[key] = { t: dur, ...capped, label };
+    if (label) this.w.floatText(a, label, "#ffe9a0");
+    return capped;
+  }
+  /** v1.8 Skill AOE đệ tử: chỉ tung khi ĐÃ HỌC bằng KNB (aoe.learned), hồi chiêu + tốn 30 nộ, không thay tuyệt kỹ */
+  castAoe(u) {
+    const aoe = u.aoe; if (!aoe?.learned || u.dead) return false;
+    const foes = this.alive(this.enemy(u)); if (!foes.length) return false;
+    u.aoeCd = 14; u.rage = Math.max(0, u.rage - 30); u.busy = Math.max(u.busy || 0, 0.9);
+    const W = this.w, V = (VS[u.vs] || VS.vodang).colors;
+    const t = (u.tgt && !u.tgt.dead && u.tgt) || this.pickTarget(u);
+    let targets;
+    if (aoe.shape === "row") targets = foes.filter((e) => e.row === (t?.row ?? 0));
+    else if (aoe.shape === "col") targets = foes.filter((e) => e.col === (t?.col ?? 1));
+    else targets = [...foes];
+    targets = targets.slice(0, aoe.targets);
+    if (!targets.length) targets = foes.slice(0, aoe.targets);
+    W.floatText(u, aoe.name + " Lv" + aoe.lv + "!", "#ffb03a", true);
+    this.o.onLog?.(`<b style="color:#ffb03a">AOE ${u.name}</b>: ${aoe.name} Lv${aoe.lv}${aoe.tier >= 2 ? " bậc cao" : ""} trúng ${targets.length} mục tiêu`);
+    this.o.onAoe?.(u, aoe, targets.length);
+    const c = targets.reduce((a, e) => ({ x: a.x + e.x / targets.length, z: a.z + e.z / targets.length }), { x: 0, z: 0 });
+    const lowFx = (() => { try { return JSON.parse(localStorage.getItem("mvl_save_v1"))?.settings?.quality === "low"; } catch { return false; } })();
+    this.fx.swordRain(c, V.main, aoe.shape === "all" ? 4.4 : 3, lowFx ? 8 : 20, 1.1);
+    W.vfx.play(u.vs, "explosion", { at: new Vector3(c.x, 0, c.z), radius: aoe.shape === "all" ? 3 : 2.2, shake: 0.25 });
+    const hit = (mul) => { for (const e of targets) { if (e.dead) continue;
+      const before = e.hp; W.damage(u, e, aoe.mult * mul * this.cm(u));
+      if (e.boss && before - e.hp > e.maxHp * 0.08 && !e.dead) e.hp = before - e.maxHp * 0.08; // trần sát thương AOE lên boss 8%/đợt
+      if (aoe.lv >= 50 && !e.dead) { // hiệu ứng phụ theo hệ từ mốc 50
+        if (aoe.he === "Hỏa" || aoe.he === "Mộc") { e.dot = 3; e.dotV = u.atk * 0.18; e.dotSrc = u; }
+        else if (aoe.he === "Thủy" || aoe.he === "Thổ") e.stun = Math.max(e.stun || 0, e.boss ? 0.4 : 1);
+        else if (aoe.he === "Kim") W.heal(u, Math.max(0, before - e.hp) * 0.15);
+      }
+      this.applyState(u, e, u.data?.sect); } };
+    W.after(0.45, () => { hit(1); if (aoe.lv >= 200) W.after(0.55, () => hit(0.5)); }); // mốc 200 đợt hai
+    this.o.onUpdate?.(); return true;
+  }
+  /** v1.8 Skill Buff đệ tử: theo vai trò/phạm vi, icon + lượt còn trên đầu, trần buff 35% */
+  castBuffSk(u) {
+    const b = u.buffSk; if (!b || u.dead) return false;
+    u.buffCd = 20;
+    const allies = this.alive(u.side);
+    const targets = b.scope === "row" ? allies.filter((a) => a.row === 0)
+      : b.scope === "back" ? allies.filter((a) => a.row === 1) : allies;
+    const list = targets.length ? targets : allies;
+    this.w.floatText(u, b.name + " Lv" + b.lv + "!", "#7affd4", true);
+    this.o.onLog?.(`<b style="color:#7affd4">Buff ${u.name}</b>: ${b.name} Lv${b.lv} (${b.scopeName}, ${b.dur}s)`);
+    this.o.onBuffSk?.(u, b, list.length);
+    for (const a of list) {
+      this.applyBuffCapped(a, "b_hero_" + (u.data?.id || u.name), b.fx, b.dur, "✨" + b.name.slice(0, 8));
+      if (b.shield) a.shield = (a.shield || 0) + a.maxHp * b.shield;
+      if (b.healTick) a.buffHeal = { v: b.healTick, t: b.dur };
+      if (b.cleanse) { a.stun = 0; a.dot = 0; a.states = {}; a.debuffs = {}; }
+      if (b.rage) a.rage = Math.min(100, a.rage + b.rage);
+      this.fx.pillar(a, "#7affd4", 0.8);
+    }
+    this.o.onUpdate?.(); return true;
+  }
+  /** v1.8 buff đặc trưng phái chưởng môn: bấm tay (bhud) + auto khi đội máu thấp; hồi chiêu 30s */
+  castSectBuff(manual = false) {
+    let S = null; try { S = JSON.parse(localStorage.getItem("mvl_save_v1")); } catch {}
+    const sect = S?.char?.sect, def = SECT_BUFF2[sect]; if (!def) return false;
+    if ((this.sectBuffCd || 0) > 0) return false;
+    const allies = this.alive("A"); if (!allies.length) return false;
+    this.sectBuffCd = 30;
+    const lv = Math.max(1, Math.min(200, S.sectBuffLv || 1)), v = sectBuffVal(lv), dur = 10 + Math.floor(lv / 50) * 2;
+    const caster = allies.find((u) => u.data?.leader) || allies[0];
+    this.w.floatText(caster, def.name + " Lv" + lv + "!", "#ffd23a", true);
+    this.o.onLog?.(`<b style="color:#ffd23a">Buff phái</b>: ${def.name} Lv${lv}${manual ? " (bấm tay)" : " (tự động)"} — ${def.desc}`);
+    this.o.onSectBuff?.(sect, lv);
+    const fxByKind = { shield: { def: v }, atk: { atk: v }, spd: { dodge: v * 0.6, crit: v * 0.4 },
+      poison: { atk: v * 0.7 }, heal: { def: v * 0.5 }, cleanse: { def: v * 0.4 }, rage: { atk: v * 0.5 },
+      guard: { def: v, atk: v * 0.5 }, drain: { atk: v * 0.7 } };
+    for (const a of allies) {
+      this.applyBuffCapped(a, "b_sectbuff", fxByKind[def.kind] || { atk: v }, dur, "🛡️" + def.name.slice(0, 8));
+      if (def.kind === "shield") a.shield = (a.shield || 0) + a.maxHp * (0.08 + v);
+      if (def.kind === "heal") { this.w.heal(a, a.maxHp * (0.1 + v)); a.stun = 0; a.dot = 0; a.states = {}; a.debuffs = {}; }
+      if (def.kind === "cleanse") { a.stun = 0; a.dot = 0; a.states = {}; a.debuffs = {}; a.rage = Math.min(100, a.rage + 20 + lv / 10); }
+      if (def.kind === "rage") a.rage = Math.min(100, a.rage + 25 + lv / 8);
+      if (def.kind === "drain") a.buffs.b_sectbuff.lifesteal = v * 0.5;
+      if (def.kind === "poison") a.poisonBuffT = dur;
+      this.fx.pillar(a, "#ffd23a", 0.9);
+    }
+    this.o.onUpdate?.(); return true;
+  }
+  skillTickV18(dt) {
+    if (this.sectBuffCd > 0) this.sectBuffCd -= dt;
+    // auto buff phái khi đội máu thấp (<55%) hoặc mỗi ~35s nếu đang auto
+    const A = this.alive("A");
+    if (A.length && (this.sectBuffCd || 0) <= 0 && this.t > 4) {
+      const pct = A.reduce((a, u) => a + Math.max(0, u.hp), 0) / Math.max(1, this.initHp?.A || 1);
+      if (pct < 0.55) this.castSectBuff(false);
+    }
+    for (const u of this.units) {
+      if (u.dead) continue;
+      if (u.buffHeal && (u.buffHeal.t -= dt) > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.buffHeal.v * dt);
+      if (u.poisonBuffT > 0) u.poisonBuffT -= dt;
+      if (u.side !== "A" || u.busy > 0 || u.stun > 0) continue;
+      if (u.aoe?.learned) { u.aoeCd -= dt; if (u.aoeCd <= 0 && u.rage >= 30 && this.alive("B").length >= 2) { this.castAoe(u); continue; } }
+      if (u.buffSk) { u.buffCd -= dt; if (u.buffCd <= 0) this.castBuffSk(u); }
+    }
+    // icon buff + số giây còn lại trên đầu nhân vật
+    if ((this._tagT = (this._tagT || 0) - dt) <= 0) { this._tagT = 0.5;
+      for (const u of this.units) { if (!u.ui) continue;
+        let tag = u.ui.querySelector(".buffTag");
+        const bs = Object.entries(u.buffs || {}).filter(([, b]) => b.label && (b.t ?? 0) > 0 && b.t < 1e8);
+        if (!bs.length) { if (tag) tag.remove(); continue; }
+        if (!tag) { tag = document.createElement("span"); tag.className = "buffTag"; u.ui.appendChild(tag); }
+        tag.textContent = bs.slice(0, 2).map(([, b]) => b.label + " " + Math.ceil(b.t) + "s").join(" · ");
+      } }
+  }
+
   dim(on) { this.ults += on ? 1 : -1; this.o.onDim?.(this.ults > 0); }
   ult(u) {
     u.rage = 0; u.queued = false; const sk = u.skill, E = this.enemy(u), V = (VS[u.vs] || VS.vodang).colors, fx = this.fx, W = this.w;
@@ -285,6 +467,7 @@ export class Battle {
           if (sk.kind === "buff") { a.buffs.b_atk = { t: 1e9, atk: 0.35 }; a.br.atk = 8; W.floatText(a, "Công +35%", "#ff9a5a"); }
           if (sk.kind === "guard") { a.buffs.b_def = { t: 1e9, def: 0.6 }; a.br.def = 8; W.heal(a, a.maxHp * 0.12); W.floatText(a, "Thủ +60%", "#ffd54a"); } } }); break; }
     }
+    if (sk.pathStun && t && !t.dead) W.after(0.5, () => { if (!t.dead) { t.stun = Math.max(t.stun || 0, t.boss ? sk.pathStun * 0.4 : sk.pathStun); W.floatText(t, "Choáng", "#ffe14a"); } });
     W.after(1.5, () => { if (u.state === "attack") u.state = "idle"; });
   }
   /** hợp kích: đệ tử có duyên phận cùng ra trận, đủ 50 nộ sẽ đánh theo */
@@ -312,8 +495,8 @@ export class Battle {
     if (def.sk === "bolt") { const t = [...E].sort((a, b) => b.atk - a.atk)[0]; fx.pillar(t, "#a8c8ff", 1); W.after(0.25, () => { hit(t, 1.6); t.stun = Math.max(t.stun || 0, 2); W.floatText(t, "Choáng", "#ffe14a"); W.shake = 0.2; }); }
     if (def.sk === "nova") { const cx = E.reduce((a, u) => a + u.x, 0) / E.length, cz = E.reduce((a, u) => a + u.z, 0) / E.length; fx.runeCircle({ x: cx, z: cz }, def.color, 3.6, 1.2); W.after(0.6, () => { W.shake = 0.4; for (const t of E) hit(t, 1.1); }); }
     this.o.onUpdate?.(); }
-  clear() { if (this.pet) { this.pet.holder.destroy(); this.pet = null; } for (const u of this.units) u.destroy(); this.w.actors = this.w.actors.filter((a) => !this.units.includes(a)); this.units = []; }
+  clear() { this.reserve = { A: [], B: [] }; this.pendingSubs = 0; if (this.pet) { this.pet.holder.destroy(); this.pet = null; } for (const u of this.units) u.destroy(); this.w.actors = this.w.actors.filter((a) => !this.units.includes(a)); this.units = []; }
 }
 export const BATTLE_CSS = `.hud3d.unit .hb{display:block;width:46px;height:5px;border:1px solid #c88a2a;border-radius:2px}.hud3d.ally .hb i{background:linear-gradient(#8aff6a,#2aa01a)}.hud3d.foe .hb i,.hud3d.boss .hb i{background:linear-gradient(#ff5a4a,#b0100a)}
 .hud3d.boss .hb{width:110px}.hud3d .nm small{font-size:10px}
-.dmg{font:900 20px/1 "Segoe UI",sans-serif;color:#fff;-webkit-text-stroke:1px #000;text-shadow:0 2px 0 #000,0 0 6px #0008}.dmg.big{font-size:30px;color:#ffe14a}`;
+.hud3d .buffTag{display:block;font:800 9px sans-serif;color:#ffe9a0;text-shadow:0 1px 2px #000;white-space:nowrap}.dmg{font:900 20px/1 "Segoe UI",sans-serif;color:#fff;-webkit-text-stroke:1px #000;text-shadow:0 2px 0 #000,0 0 6px #0008}.dmg.big{font-size:30px;color:#ffe14a}`;

@@ -12,11 +12,11 @@ const NAV = [
   ["skien", "🪭", "S.Kiện", "su-kien.html"], ["cho", "🏮", "Chợ", "cua-hang.html"], ["bhoi", "📜", "B.Hội", "bang-hoi.html"]
 ];
 export const SUBS = {
-  mphai: [["Đội hình", "👥", "doi-hinh.html"], ["Đệ tử", "🧑", "de-tu.html"], ["Thú cưỡi", "🐎", "thu-cuoi.html"], ["Thần thú", "🦊", "than-thu.html"], ["Chiến thuật", "🔥", "chien-thuat.html"], ["Túi nải", "🎒", "tui-do.html"], ["Bí kíp", "📕", "bi-kip.html"], ["Đồ giám", "📖", "do-giam.html"]],
-  hdong: [["Công phá", "🗼", "thap-cong-pha.html"], ["Luận kiếm", "⚔️", "loi-dai.html"], ["Thành tựu", "🏅", "thanh-tuu.html"], ["Vận tiêu", "🛒", "van-tieu.html"], ["Hắc Mộc Nhai", "🏔️", "pho-ban.html"], ["Nhiệm vụ", "📜", "nhiem-vu.html"], ["Xếp hạng", "🏆", "xep-hang.html"], ["Top M.Phái", "🏯", "top-mon-phai.html"]],
+  mphai: [["Đội hình", "👥", "doi-hinh.html"], ["Đệ tử", "🧑", "de-tu.html"], ["Thú cưỡi", "🐎", "thu-cuoi.html"], ["Thần thú", "🦊", "than-thu.html"], ["Chiến thuật", "🔥", "chien-thuat.html"], ["Túi nải", "🎒", "tui-do.html"], ["Thần binh", "🔨", "luyen-khi.html"], ["Bí kíp", "📕", "bi-kip.html"], ["Đồ giám", "📖", "do-giam.html"]],
+  hdong: [["Bang Chiến", "⚔️", "bang-hoi.html#bangchien"], ["Công Thành", "🏰", "cong-thanh.html"], ["Tống Kim", "🚩", "tong-kim.html"], ["Công phá", "🗼", "thap-cong-pha.html"], ["Luận kiếm", "⚔️", "loi-dai.html"], ["Thành tựu", "🏅", "thanh-tuu.html"], ["Vận tiêu", "🛒", "van-tieu.html"], ["Hắc Mộc Nhai", "🏔️", "pho-ban.html"], ["Nhiệm vụ", "📜", "nhiem-vu.html"], ["Xếp hạng", "🏆", "xep-hang.html"], ["Top M.Phái", "🏯", "top-mon-phai.html"]],
   skien: [["Thể lực", "⚡", "su-kien.html#theluc"], ["Thăm bái", "🙏", "su-kien.html#thambai"], ["Thăng cấp", "⬆️", "su-kien.html#thangcap"], ["Nhận thưởng", "🎁", "su-kien.html#nhanthuong"], ["Thần tài", "💰", "su-kien.html#thantai"], ["Minh Chủ", "👑", "mong-minh-chu.html"]],
   cho: [["Chiêu mộ", "🎴", "chieu-mo.html"], ["Vật phẩm", "🧧", "cua-hang.html"], ["Nạp tiền", "💎", "mong-minh-chu.html#goi"]],
-  bhoi: [["Bang hội", "🏯", "bang-hoi.html"], ["Top M.Phái", "🏆", "top-mon-phai.html"], ["Danh hiệu", "🎖️", "danh-hieu.html"]],
+  bhoi: [["Bang hội", "🏯", "bang-hoi.html"], ["Bang Chiến", "⚔️", "bang-hoi.html#bangchien"], ["Công Thành", "🏰", "cong-thanh.html"], ["Tống Kim", "🚩", "tong-kim.html"], ["Top M.Phái", "🏆", "top-mon-phai.html"], ["Danh hiệu", "🎖️", "danh-hieu.html"]],
   hthanh: [["Hành tẩu", "🗺️", "gameplay.html"], ["Chat", "💬", "chat.html"], ["Thư", "✉️", "thu.html"], ["Danh hiệu", "🎖️", "danh-hieu.html"], ["Cài đặt", "⚙️", "cai-dat.html"]]
 };
 /** dựng khung. o: {nav:'mphai', sub:'doi-hinh.html', full:false, hideNav:false} → trả về phần tử #screen */

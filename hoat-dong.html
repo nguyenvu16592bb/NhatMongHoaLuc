@@ -8,9 +8,13 @@
 <script type="module">
 import { mountShell, $, toast, paper, rewardPopup } from "./js/shell.js";
 import { load, save, grant } from "./js/state.js";
-const scr = mountShell({ nav: "hdong" }); const S = load(); const day = new Date().toISOString().slice(0, 10);
+import { ensureWar } from "./js/war.js";
+const scr = mountShell({ nav: "hdong" }); const S = load(); const W = ensureWar(S); const day = new Date().toISOString().slice(0, 10);
 S.kiemmo ||= { n: 0, last: "" };
 scr.innerHTML = `<div id="hd">
+  <a class="act" href="bang-hoi.html#bangchien"><div class="ic">⚔️</div><div><h3>Bang Chiến</h3><p>Mùa tuần: ghép bang địch theo lực chiến, thành viên mô phỏng + trận của bạn đánh thật.</p></div><div class="st">${S.guild ? W.bang.dayFights + " trận hôm nay" : "Cần bang"}</div></a>
+  <a class="act" href="cong-thanh.html"><div class="ic">🏰</div><div><h3>Công Thành Chiến</h3><p>5 thành cấp 30–200: phá cổng, chiếm tháp/kho, hạ soái kỳ, nhận thuế mỗi ngày.</p></div><div class="st">${Object.keys(W.cong.owned).length} thành đang giữ${W.cong.session ? " · đang công dở" : ""}</div></a>
+  <a class="act" href="tong-kim.html"><div class="ic">🚩</div><div><h3>Đại Chiến Tống Kim</h3><p>Chính vs Tà, 5 cứ điểm, Nguyên Soái giữa trận, quân hàm tới Nguyên Soái.</p></div><div class="st">${W.tong.weekMerit} chiến công tuần</div></a>
   <a class="act" href="loi-dai.html"><div class="ic">⚔️</div><div><h3>Luận Kiếm</h3><p>Đấu đội hình với cao thủ thiên hạ, tranh điểm xếp hạng.</p></div><div class="st">${S.arena?.today || 0}/10 hôm nay</div></a>
   <a class="act" href="pho-ban.html"><div class="ic">🏔️</div><div><h3>Hắc Mộc Nhai</h3><p>Boss thế giới Hắc Phong Lão Quái — thưởng theo sát thương.</p></div><div class="st">${S.dungeon?.today || 0}/3 lượt</div></a>
   <div class="act" id="dietma"><div class="ic">👹</div><div><h3>Diệt Ma</h3><p>Đánh nhanh 3 trận ma đầu ở các ải đã qua (tự động), nhận bạc và Linh Đan.</p></div><div class="st">${S.dietma === day ? "Đã xong" : "Chưa đánh"}</div></div>

@@ -1,32 +1,169 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Nhất Mộng Hoa Lục · Bang hội</title><link rel="stylesheet" href="css/mvl.css">
-<style>#bh{position:absolute;inset:0;background:#d8ccb4 center top/cover;overflow-y:auto}
-.hd{margin:6px;padding:4px;text-align:center;background:linear-gradient(90deg,transparent,#c8200e 15%,#c8200e 85%,transparent);font:700 italic 22px "Noto Serif",serif;color:#ffe9b0}
-.grow2{margin:4px 8px;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:4px;background:linear-gradient(90deg,#ffb07a,#f08a4a);color:#3a1000;font:700 12px "Noto Serif",serif}
-.grow2 .tg{background:#c8200e;color:#fff;border-radius:3px;padding:0 5px;font-size:10.5px}.scene{height:40vh}.grow2{box-shadow:0 2px 4px #0004}</style></head><body>
+<title>Nhất Mộng Hoa Lục · Bang hội & Bang Chiến</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#bh{position:absolute;inset:0;background:linear-gradient(#2a4a5a,#0a1a22 60%,#1a0f08);overflow-y:auto}
+.grow2{margin:4px 0;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:4px;background:linear-gradient(90deg,#ffb07a,#f08a4a);color:#3a1000;font:700 12px "Noto Serif",serif}
+.grow2 .tg{background:#c8200e;color:#fff;border-radius:3px;padding:0 5px;font-size:10.5px;white-space:nowrap}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
 import { mountShell, $, fmt, toast, paper, rewardPopup, refreshTop } from "./js/shell.js";
-import { load, save, grant, addGold, teamPower } from "./js/state.js";
-import { GUILDS, GUILD_SKILLS, BOTS } from "./js/data.js";
-import { templeScene } from "./js/paint.js";
-const scr = mountShell({ nav: "bhoi" }); const S = load(), C = S.char; const day = new Date().toISOString().slice(0, 10);
-scr.innerHTML = `<div id="bh"></div>`; $("#bh").style.backgroundImage = `url(${templeScene(600, 1000).toDataURL("image/jpeg", 0.85)})`;
+import { load, save, grant, addGold, teamPower, dq } from "./js/state.js";
+import { GUILDS, GUILD_SKILLS } from "./js/data.js";
+import { ensureWar, WAR_CSS, WAR_SKILLS, warSkillCost, BANG_MILESTONES, BANG_QUESTS, guildRanking, matchedGuild,
+  guildMembers, memberPts, makeFoes, runWarBattle, buffPct, powAtLv, rewardText, warLog, esc } from "./js/war.js";
+document.head.insertAdjacentHTML("beforeend", `<style>${WAR_CSS}</style>`);
+const scr = mountShell({ nav: "bhoi" }); const S = load(), C = S.char, W = ensureWar(S);
+const day = new Date().toISOString().slice(0, 10);
+let tab = location.hash === "#bangchien" ? "chien" : "tong";
+scr.innerHTML = `<div id="bh"><div class="war" id="war"></div></div>`;
+const totalPts = () => W.bang.pts + memberPts(S);
+const BOSS_STAGES = [0.25, 0.5, 0.75, 1];
+const bossHpMax = () => Math.round(powAtLv(Math.max(20, C.lv)) * 3);
+const bossSimDmg = () => Math.round(bossHpMax() * 0.35);
 function draw() {
-  if (!S.guild) { $("#bh").innerHTML = `<div class="hd">Bang Hội</div><div class="center small" style="color:#3a5a6a">Thành viên: 0/30</div><div class="scene"></div>
-    ${GUILDS.map((g) => `<div class="grow2"><span class="tg">Cấp ${g.lv}</span><span class="grow">${g.name} <small>(${g.members}/${g.max}) · ${g.leader}</small></span><button class="btn sm" data-id="${g.id}">Xin vào</button></div>`).join("")}
-    <div class="row" style="margin:8px"><input id="gn" class="grow" placeholder="Tên bang mới" style="height:30px;border:2px solid #a07a3a;border-radius:4px;padding:0 8px"><button class="btn" id="mk">Lập bang (10.000 ⚪)</button></div>`;
-    $("#bh").querySelectorAll("button[data-id]").forEach((b) => (b.onclick = () => { const g = GUILDS.find((x) => x.id === b.dataset.id); S.guild = { ...g, members: g.members + 1, role: "Thành viên" }; save(); toast("Đã gia nhập " + g.name); draw(); }));
-    $("#mk").onclick = () => { const n = $("#gn").value.trim(); if (n.length < 2) return toast("Nhập tên bang"); if (C.gold < 10000) return toast("Không đủ bạc"); addGold(-10000); S.guild = { id: "me", name: n, lv: 1, members: 1, max: 30, leader: C.name, power: teamPower(), role: "Bang chủ" }; save(); refreshTop(); draw(); }; return; }
+  const el = $("#war");
+  if (!S.guild) {
+    el.innerHTML = `<div class="hd2">🏯 Bang Hội</div>
+    <div class="card"><h3>Chưa có bang — chưa đánh được Bang Chiến / Công Thành</h3>
+    Gia nhập một bang mô phỏng bên dưới (vào ngay) hoặc lập bang riêng tốn 10.000 ⚪. Có bang mới mở tab <b>Bang Chiến</b>,
+    boss bang và kỹ năng chiến bang. Bang địch/thành viên là <b>mô phỏng local</b>, trận của bạn đánh thật bằng đội hình 6 + dự bị 6.</div>
+    ${GUILDS.map((g) => `<div class="grow2"><span class="tg">Cấp ${g.lv}</span><span class="grow">${g.name} <small>(${g.members}/${g.max}) · Bang chủ ${g.leader}</small></span><button class="btn sm" data-join="${g.id}">Xin vào</button></div>`).join("")}
+    <div class="card"><div class="row2"><input id="gn" class="grow" placeholder="Tên bang mới" style="height:32px;border:2px solid #a07a3a;border-radius:4px;padding:0 8px;min-width:120px">
+    <button class="btn" id="mk">Lập bang (10.000 ⚪)</button></div></div>
+    <div class="row2"><a class="btn blue" href="cong-thanh.html">🏰 Công Thành Chiến</a><a class="btn red" href="tong-kim.html">🚩 Tống Kim (không cần bang)</a></div>`;
+    el.querySelectorAll("[data-join]").forEach((b) => (b.onclick = () => { const g = GUILDS.find((x) => x.id === b.dataset.join);
+      S.guild = { ...g, members: g.members + 1, role: "Thành viên" }; save(); toast("Đã gia nhập " + g.name); tab = "chien"; draw(); }));
+    $("#mk").onclick = () => { const n = $("#gn").value.trim(); if (n.length < 2) return toast("Nhập tên bang (ít nhất 2 ký tự)");
+      if (C.gold < 10000) return toast("Không đủ bạc (cần 10.000 ⚪)"); addGold(-10000);
+      S.guild = { id: "me", name: n, lv: 1, members: 1, max: 30, leader: C.name, power: teamPower(), role: "Bang chủ" };
+      save(); refreshTop(); tab = "chien"; draw(); };
+    return;
+  }
   const g = S.guild; S.guildSkills ||= {};
-  $("#bh").innerHTML = `<div class="hd">${g.name}</div><div class="center small" style="color:#3a5a6a">Cấp ${g.lv} · Thành viên ${g.members}/${g.max} · Chức vụ: <b>${g.role}</b> · Cống hiến: <b>${fmt(S.contrib || 0)}</b></div><div class="scene"></div>
-    <div class="row" style="justify-content:center;gap:8px;margin:6px"><button class="btn" id="don" ${S.guildDonate === day ? "disabled" : ""}>Góp 5.000 ⚪</button><button class="btn red" id="boss" ${S.guildBoss === day ? "disabled" : ""}>Boss bang</button><button class="btn blue sm" id="quit">Rời bang</button></div>
-    ${GUILD_SKILLS.map((k) => { const lv = S.guildSkills[k.id] || 0; return `<div class="grow2"><span class="tg">Lv ${lv}</span><span class="grow">${k.name}<br><small>${k.desc}</small></span><button class="btn sm" data-k="${k.id}">Học (${100 * (lv + 1)})</button></div>`; }).join("")}
-    <div class="hd" style="font-size:16px">Thành viên</div>${[{ name: C.name, role: g.role, lv: C.lv }, ...BOTS.slice(3, 3 + Math.min(8, g.members - 1)).map((b, i) => ({ ...b, role: i < 2 ? "Trưởng lão" : "Thành viên" }))].map((m) => `<div class="grow2" style="background:linear-gradient(90deg,#f8e0a8,#e8c080)"><span class="tg">${m.role}</span><span class="grow">${m.name}</span>Cấp ${m.lv}</div>`).join("")}`;
-  $("#don").onclick = () => { if (C.gold < 5000) return toast("Không đủ bạc"); addGold(-5000); S.contrib = (S.contrib || 0) + 50; S.guildDonate = day; save(); refreshTop(); draw(); };
-  $("#boss").onclick = async () => { S.guildBoss = day; S.contrib = (S.contrib || 0) + 80; const gg = grant({ gold: 8000, items: [["stone", 3]] }); save(); await rewardPopup(gg.lines, "Boss bang", `Gây ${fmt(teamPower() * 9)} sát thương lên Thiết Giáp Ma Ngưu`); draw(); };
-  $("#quit").onclick = async () => { if ((await paper(`<div class="center">Rời bang?</div>`, [["Hủy", "", 0], ["Rời", "red", 1]])) === 1) { S.guild = null; save(); draw(); } };
-  $("#bh").querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => { const lv = S.guildSkills[b.dataset.k] || 0, c = 100 * (lv + 1); if ((S.contrib || 0) < c) return toast("Chưa đủ cống hiến"); S.contrib -= c; S.guildSkills[b.dataset.k] = lv + 1; save(); draw(); }));
+  const tabs = [["tong", "🏯 Tổng quan"], ["chien", "⚔️ Bang Chiến"], ["boss", "👹 Boss bang"], ["kynang", "📜 Kỹ năng"]];
+  let body = "";
+  if (tab === "tong") {
+    body = `<div class="card"><h3>${esc(g.name)}</h3>
+      Cấp ${g.lv} · Thành viên ${g.members}/${g.max} · Chức vụ <b>${g.role}</b> · Cống hiến <b>${fmt(S.contrib || 0)}</b><br>
+      <span class="small dim">Thành viên/bang khác là mô phỏng local. Điểm Bang Chiến tuần: <b>${fmt(totalPts())}</b> (bạn ${fmt(W.bang.myPts)} + đồng đội mô phỏng ${fmt(memberPts(S))})</span>
+      <div class="row2 mt"><button class="btn" id="don" ${S.guildDonate === day ? "disabled" : ""}>Góp 5.000 ⚪ (+50 cống hiến)</button>
+      <button class="btn blue sm" id="quit">Rời bang</button></div></div>
+      <div class="row2" style="margin-bottom:8px"><button class="btn red grow" id="goChien">⚔️ Bang Chiến</button>
+      <a class="btn grow" href="cong-thanh.html">🏰 Công Thành</a><a class="btn blue grow" href="tong-kim.html">🚩 Tống Kim</a></div>
+      <div class="card"><h3>Kỹ năng bang hội</h3>
+      ${GUILD_SKILLS.map((k) => { const lv = S.guildSkills[k.id] || 0; return `<div class="grow2"><span class="tg">Lv ${lv}</span><span class="grow">${k.name}<br><small>${k.desc}</small></span><button class="btn sm" data-k="${k.id}">Học (${100 * (lv + 1)} cống hiến)</button></div>`; }).join("")}</div>
+      <div class="card"><h3>Thành viên (mô phỏng)</h3>
+      <div class="rankrow me"><span class="grow">${esc(C.name)} (${g.role})</span>Cấp ${C.lv}</div>
+      ${guildMembers(S).map((m) => `<div class="rankrow"><span class="grow">${m.name}</span>Cấp ${m.lv}</div>`).join("")}</div>`;
+  } else if (tab === "chien") {
+    const opp = matchedGuild(S);
+    body = `<div class="card"><h3>⚔️ Bang Chiến — mùa tuần (mô phỏng local)</h3>
+      Bang địch ghép theo lực chiến/cấp của bạn: <b>${esc(opp.name)}</b> cấp ${opp.lv} · ~${fmt(opp.pow)} lực chiến (đội bạn ${fmt(teamPower())}).<br>
+      Điểm bang tuần <b>${fmt(totalPts())}</b> · cống hiến chiến bang của bạn <b>${fmt(W.bang.myPts)}</b> điểm ·
+      hôm nay ${W.bang.dayFights} trận (${W.bang.dayWins} thắng) · tuần ${W.bang.weekFights} trận (${W.bang.weekWins} thắng) ·
+      tổng ${W.bang.totalWins}/${W.bang.totalFights} thắng.<br>
+      <span class="small dim">Thể thức nhiều trận: mỗi thành viên mô phỏng đánh trận của họ (kết quả bên dưới), bạn đánh trận của mình thật bằng đội 6 + dự bị 6.
+      Thắng +100 điểm bang +60 cống hiến, thua +30 điểm +25 cống hiến. Mùa mới mỗi tuần, giữ 50% điểm.</span>
+      <div class="row2 mt"><button class="btn red" id="fight">⚔️ Đánh trận Bang Chiến</button>
+      <a class="btn" href="cong-thanh.html">🏰 Công Thành</a><a class="btn blue" href="tong-kim.html">🚩 Tống Kim</a></div></div>
+      <div class="card"><h3>Trận của thành viên (mô phỏng)</h3>
+      ${guildMembers(S).map((m) => `<div class="rankrow"><span class="grow">${m.name} · Cấp ${m.lv}</span>${m.done ? (m.win ? "✅ thắng" : "❌ thua") + ` +${m.pts} điểm` : "⏳ chưa đánh"}</div>`).join("")}</div>
+      <div class="card"><h3>🏆 Xếp hạng bang tuần (mô phỏng + bang bạn)</h3>
+      ${guildRanking(S).map((r, i) => `<div class="rankrow ${r.mine ? "me" : ""}"><b>#${i + 1}</b><span class="grow">${esc(r.name)} <small>Cấp ${r.lv} · ${r.members} người</small></span><b>${fmt(r.pts)}</b></div>`).join("")}</div>
+      <div class="card"><h3>🎁 Mốc điểm bang tuần</h3>
+      ${BANG_MILESTONES.map((m) => { const got = W.bang.milestones.includes(m.pts), ok = totalPts() >= m.pts;
+        return `<div class="row2" style="padding:3px 0"><span class="grow"><b>${fmt(m.pts)} điểm</b> — ${rewardText(m.reward)}</span>
+        <button class="btn sm" data-mile="${m.pts}" ${got || !ok ? "disabled" : ""}>${got ? "Đã nhận" : ok ? "Nhận" : fmt(totalPts()) + "/" + fmt(m.pts)}</button></div>`; }).join("")}</div>
+      <div class="card"><h3>📜 Nhiệm vụ Bang Chiến</h3>
+      ${BANG_QUESTS.map((q) => { const cur = W.bang[q.key] || 0, got = W.bang.questsGot.includes(q.id), ok = cur >= q.n;
+        return `<div class="row2" style="padding:3px 0"><span class="grow">${q.scope === "day" ? "Ngày" : "Tuần"}: ${q.name} (${Math.min(cur, q.n)}/${q.n})<br><small>${rewardText(q.reward)}</small></span>
+        <button class="btn sm" data-quest="${q.id}" ${got || !ok ? "disabled" : ""}>${got ? "Đã nhận" : "Nhận"}</button></div>`; }).join("")}</div>
+      ${W.bang.log.length ? `<div class="card"><h3>Chiến báo</h3><div class="log">${W.bang.log.map((l) => `<div>${l}</div>`).join("")}</div></div>` : ""}`;
+  } else if (tab === "boss") {
+    const hpMax = bossHpMax(), dmg = Math.min(hpMax, W.bang.boss.dmg + bossSimDmg()), pct = Math.round(dmg / hpMax * 100);
+    const stage = dmg >= hpMax ? "Đã hạ" : "Giai đoạn " + (1 + BOSS_STAGES.filter((f) => dmg >= hpMax * f).length) + "/4";
+    const dayN = W.bang.boss.day === day ? W.bang.boss.dayN || 0 : 0;
+    body = `<div class="card"><h3>👹 Boss bang tuần: Thiết Giáp Ma Ngưu (${stage})</h3>
+      Máu boss ${fmt(hpMax)} · toàn bang đã gây <b>${fmt(dmg)}</b> (${pct}%) — bạn ${fmt(W.bang.boss.dmg)} + đồng đội mô phỏng ${fmt(bossSimDmg())}.<br>
+      <div class="bar hp"><i style="width:${pct}%"></i></div>
+      <span class="small dim">Đánh thật bằng đội 6 + dự bị 6, sát thương trận tính vào mốc toàn bang. Tối đa 3 lượt/ngày (hôm nay ${dayN}/3). Boss mạnh dần theo giai đoạn.</span>
+      <div class="row2 mt"><button class="btn red" id="bossFight" ${dayN >= 3 || dmg >= hpMax ? "disabled" : ""}>${dmg >= hpMax ? "Boss đã hạ tuần này" : "⚔️ Đánh boss bang"}</button></div></div>
+      <div class="card"><h3>🎁 Mốc sát thương toàn bang</h3>
+      ${BOSS_STAGES.map((f) => { const got = W.bang.boss.got.includes(f), ok = dmg >= hpMax * f;
+        const rw = { gold: Math.round(60000 * f * (1 + C.lv / 50)), items: f >= 1 ? [["ruongbaovat", 1], ["tantrang2", 4]] : f >= 0.75 ? [["ruongvang", 2]] : [["stone", 10]] };
+        return `<div class="row2" style="padding:3px 0"><span class="grow">Gây ${f * 100}% máu boss — ${rewardText(rw)}</span>
+        <button class="btn sm" data-bossmile="${f}" ${got || !ok ? "disabled" : ""}>${got ? "Đã nhận" : ok ? "Nhận" : pct + "%"}</button></div>`; }).join("")}</div>`;
+  } else {
+    body = `<div class="card"><h3>📜 Kỹ năng chiến bang (cống hiến: ${fmt(S.contrib || 0)})</h3>
+      <span class="small dim">Buff riêng từng hệ, áp thật vào chỉ số đội/sát thương phá cổng/chiến công khi đánh trận hệ đó.</span>
+      ${WAR_SKILLS.map((k) => { const lv = W.skills[k.id] || 0; return `<div class="grow2"><span class="tg">Lv ${lv}/10</span><span class="grow">${k.name}<br><small>${k.desc}</small></span>
+        <button class="btn sm" data-wsk="${k.id}" ${lv >= 10 ? "disabled" : ""}>${lv >= 10 ? "Tối đa" : "Nâng (" + warSkillCost(lv) + ")"}</button></div>`; }).join("")}</div>
+      <div class="card"><h3>Cửa hàng chiến công</h3>Đổi đá ngũ hành/Tàn Trang/Đột Phá Đan bằng chiến công Tống Kim ở trang
+      <a href="tong-kim.html">🚩 Tống Kim</a> (chiến công hiện có: <b>${fmt(W.tong.merit)}</b>).</div>`;
+  }
+  el.innerHTML = `<div class="hd2">🏯 ${esc(g.name)}</div>
+    <div class="tabs2">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${n}</button>`).join("")}</div>${body}`;
+  el.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
+  const on = (id, fn) => { const n = $(id); if (n) n.onclick = fn; };
+  on("#goChien", () => { tab = "chien"; draw(); });
+  on("#don", () => { if (C.gold < 5000) return toast("Không đủ bạc"); addGold(-5000); S.contrib = (S.contrib || 0) + 50;
+    S.guildDonate = day; save(); refreshTop(); draw(); });
+  on("#quit", async () => { if ((await paper(`<div class="center">Rời bang? Điểm Bang Chiến tuần của bang sẽ không còn tính cho bạn.</div>`,
+    [["Hủy", "", 0], ["Rời", "red", 1]])) === 1) { S.guild = null; save(); draw(); } });
+  el.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { const lv = S.guildSkills[b.dataset.k] || 0, c = 100 * (lv + 1);
+    if ((S.contrib || 0) < c) return toast("Chưa đủ cống hiến"); S.contrib -= c; S.guildSkills[b.dataset.k] = lv + 1; save(); draw(); }));
+  el.querySelectorAll("[data-wsk]").forEach((b) => (b.onclick = () => { const lv = W.skills[b.dataset.wsk] || 0, c = warSkillCost(lv);
+    if (lv >= 10) return; if ((S.contrib || 0) < c) return toast("Chưa đủ cống hiến (cần " + c + ")");
+    S.contrib -= c; W.skills[b.dataset.wsk] = lv + 1; save(); toast("Đã nâng kỹ năng chiến bang lên Lv " + (lv + 1)); draw(); }));
+  el.querySelectorAll("[data-mile]").forEach((b) => (b.onclick = async () => { const m = BANG_MILESTONES.find((x) => x.pts === +b.dataset.mile);
+    if (!m || W.bang.milestones.includes(m.pts) || totalPts() < m.pts) return; W.bang.milestones.push(m.pts);
+    const gg = grant(m.reward); save(); refreshTop(); await rewardPopup(gg.lines, "Mốc điểm Bang Chiến"); draw(); }));
+  el.querySelectorAll("[data-quest]").forEach((b) => (b.onclick = async () => { const q = BANG_QUESTS.find((x) => x.id === b.dataset.quest);
+    if (!q || W.bang.questsGot.includes(q.id) || (W.bang[q.key] || 0) < q.n) return; W.bang.questsGot.push(q.id);
+    const gg = grant(q.reward); save(); refreshTop(); await rewardPopup(gg.lines, "Nhiệm vụ Bang Chiến"); draw(); }));
+  el.querySelectorAll("[data-bossmile]").forEach((b) => (b.onclick = async () => { const f = +b.dataset.bossmile;
+    const dmg = Math.min(bossHpMax(), W.bang.boss.dmg + bossSimDmg());
+    if (W.bang.boss.got.includes(f) || dmg < bossHpMax() * f) return; W.bang.boss.got.push(f);
+    const rw = { gold: Math.round(60000 * f * (1 + C.lv / 50)), items: f >= 1 ? [["ruongbaovat", 1], ["tantrang2", 4]] : f >= 0.75 ? [["ruongvang", 2]] : [["stone", 10]] };
+    const gg = grant(rw); save(); refreshTop(); await rewardPopup(gg.lines, "Mốc boss bang " + f * 100 + "%"); draw(); }));
+  on("#fight", fightBang);
+  on("#bossFight", fightBoss);
 }
-draw();
+async function fightBang() {
+  const opp = matchedGuild(S);
+  const k = Math.max(0.8, Math.min(1.2, opp.pow / Math.max(1, teamPower())));
+  const foes = makeFoes(S, { k, lv: Math.max(5, C.lv + Math.round((k - 1) * 20)) });
+  const res = await runWarBattle(S, { foeName: opp.name, foes, buff: buffPct(S, "bang"),
+    resultExtra: (r) => r.win ? `Thắng ${esc(opp.name)}: +100 điểm bang, +60 cống hiến` : `Thua ${esc(opp.name)}: +30 điểm bang, +25 cống hiến` });
+  if (!res) return;
+  const pts = res.win ? 100 : 30, contrib = res.win ? 60 : 25;
+  W.bang.pts += pts; W.bang.myPts += pts; S.contrib = (S.contrib || 0) + contrib;
+  W.bang.dayFights++; W.bang.weekFights++; W.bang.totalFights++;
+  if (res.win) { W.bang.dayWins++; W.bang.weekWins++; W.bang.totalWins++; }
+  dq("bangchien");
+  const rw = res.win ? { gold: 40000 + C.lv * 800, ingot: 20, items: [["stone", 8], ["tantrang" + (C.lv >= 100 ? 2 : C.lv >= 50 ? 1 : 0), 2]] }
+    : { gold: 12000 + C.lv * 300, items: [["stone", 3]] };
+  const gg = grant(rw);
+  warLog(W.bang.log, `${res.win ? "✅ Thắng" : "❌ Thua"} ${esc(opp.name)} — +${pts} điểm bang, +${contrib} cống hiến`);
+  save(); refreshTop();
+  await rewardPopup(gg.lines, res.win ? "🏆 Thắng Bang Chiến" : "Bang Chiến — thưởng an ủi",
+    `Điểm bang tuần ${fmt(totalPts())} · cống hiến chiến bang của bạn ${fmt(W.bang.myPts)}`);
+  draw();
+}
+async function fightBoss() {
+  if (W.bang.boss.day !== day) { W.bang.boss.day = day; W.bang.boss.dayN = 0; }
+  if ((W.bang.boss.dayN || 0) >= 3) return toast("Hôm nay đã đánh boss bang đủ 3 lượt");
+  const dmgBefore = Math.min(bossHpMax(), W.bang.boss.dmg + bossSimDmg());
+  const stage = 1 + BOSS_STAGES.filter((f) => dmgBefore >= bossHpMax() * f).length;
+  const foes = makeFoes(S, { k: 0.95 + stage * 0.08, bossName: "Thiết Giáp Ma Ngưu · Giai đoạn " + stage, bossMul: 3 });
+  const res = await runWarBattle(S, { foeName: "Boss bang", foes, buff: buffPct(S, "bang"),
+    resultExtra: (r) => `Gây ${fmt(r.dmgDealt)} sát thương lên boss bang (giai đoạn ${stage})` });
+  if (!res) return;
+  W.bang.boss.dayN++; W.bang.boss.dmg += res.dmgDealt; S.contrib = (S.contrib || 0) + 40; dq("bossbang");
+  const gg = grant({ gold: 30000 + C.lv * 500, items: [["stone", 5]] });
+  save(); refreshTop();
+  await rewardPopup(gg.lines, "Boss bang", `Sát thương của bạn tuần này: ${fmt(W.bang.boss.dmg)} · +40 cống hiến`);
+  tab = "boss"; draw();
+}
+draw(); window.WAR = { S, W, draw };
 </script></body></html>

@@ -5,7 +5,7 @@ import { applyLook } from "./looks.js";
 import { VLVfx, SECT as VSECT } from "./vfx/vl-vfx.js";
 VSECT.magiao ||= { ...VSECT.thiennhan, id: "magiao", name: "Ma Giáo" };
 VSECT.tieudao ||= { ...VSECT.vodang, id: "tieudao", name: "Tiêu Dao", colors: { core: "#f2fffa", main: "#7ff0d0", edge: "#1fa886" }, motif: "taiji", buff: "taiji" };
-import { SECT, SECT_BUFF, SECT_DEBUFF, skillInfo, MOBS, fmtDmg } from "./data.js";
+import { SECT, SECT_BUFF, SECT_DEBUFF, skillInfo, MOBS, fmtDmg, heMul, HE_KHAC, HE_LIST } from "./data.js";
 import { quality, FpsGovernor } from "./perf.js";
 const { Vector3, Vector2, Color } = G;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -103,6 +103,9 @@ export class Actor {
     this.maxHp ??= this.hp; this.maxMp ??= this.mp ?? 0; this.hp ??= this.maxHp; this.mp ??= this.maxMp;
     this.e = w.actorRoot.createChild((this.team || "a") + "_" + this.id);
     this.cd = {}; this.buffs = {}; this.debuffs = {}; this.path = null; this.state = "idle"; this.lock = 0; this.dead = false; this.anim = null;
+    // v1.7: hệ ngũ hành (phái → hệ; quái suy từ fxSect hoặc băm tên) + khiên hấp thụ
+    this.he ||= SECT[this.sect]?.he || SECT[this.fxSect]?.he || HE_LIST[[...String(this.mobId || this.name || "x")].reduce((a, c) => a + c.charCodeAt(0), 0) % 5];
+    this.shield = this.shield || 0;
     this.home = { x: this.x, z: this.z };
     this.setPos(this.x, this.z);
   }
@@ -287,13 +290,20 @@ export class World {
       const atk = src.stat("atk"), def = tgt.stat("def"); crit = Math.random() < src.stat("crit") + (src.buffs.tangtoc?.crit || 0);
       // v1.5 thang damage lớn: hệ số cấp lớn hơn, thủ đỡ ít hơn, kháng giảm trực tiếp
       dmg = atk * mult * (200 + src.lv * 30) / (200 + src.lv * 30 + def * 1.5) * (1 - Math.min(0.45, tgt.resist || 0)) * rand(0.92, 1.08) * (crit ? 1.8 : 1);
+      const hm = heMul(src.he, tgt.he); dmg *= hm; // v1.7 ngũ hành khắc chế +15% / bị khắc -10%
+      if (hm > 1 && src && this.t - (src._khacT || -9) > 4) { src._khacT = this.t; this.floatText(tgt, `${src.he} khắc ${tgt.he}!`, "#ffe14a"); }
     }
-    dmg = Math.max(1, Math.round(dmg)); tgt.hp = Math.max(0, tgt.hp - dmg); tgt.lastHit = this.t; tgt.hitBy = src;
+    dmg = Math.max(1, Math.round(dmg));
+    if (tgt.shield > 0 && !opt.reflected) { const ab = Math.min(tgt.shield, dmg); tgt.shield -= ab; dmg -= ab;
+      if (ab > 0) this.floatText(tgt, "Khiên -" + fmtDmg(ab), "#8ad8ff", false, "miss"); if (dmg <= 0) { this.emit("damage", src, tgt, 0, crit); return 0; } }
+    tgt.hp = Math.max(0, tgt.hp - dmg); tgt.lastHit = this.t; tgt.hitBy = src;
     const mine = tgt.team === "p" || tgt.side === "A";
     this.floatText(tgt, fmtDmg(dmg), opt.color || (mine ? "#ff5a4a" : crit ? "#ffd23a" : "#ffffff"), crit, crit ? "crit" : mine ? "hurt" : "hit");
-    if (src && src.lifesteal && !opt.reflected && !src.dead) { const v = Math.round(dmg * src.lifesteal); if (v > 0) { src.hp = Math.min(src.maxHp, src.hp + v); this.floatText(src, "+" + fmtDmg(v), "#6aff7a", false, "heal"); } }
+    const ls = (src?.lifesteal || 0) + (crit ? (src?.bkFx?.critLifesteal || 0) : 0); // v1.7 bí kíp hút máu khi bạo kích
+    if (src && ls && !opt.reflected && !src.dead) { const v = Math.round(dmg * ls); if (v > 0) { src.hp = Math.min(src.maxHp, src.hp + v); this.floatText(src, "+" + fmtDmg(v), "#6aff7a", false, "heal"); } }
     tgt.hitFlash();
-    if (tgt.buffs.phandon?.reflect && src && !src.dead && !opt.reflected) this.damage(tgt, src, 0, { fixed: Math.round(dmg * tgt.buffs.phandon.reflect), reflected: true, color: "#ff7ab0" });
+    const refl = (tgt.buffs.phandon?.reflect || 0) + (tgt.bkFx?.reflect || 0) + (tgt.buffs.b_guard?.reflect || 0);
+    if (refl && src && !src.dead && !opt.reflected) this.damage(tgt, src, 0, { fixed: Math.round(dmg * refl), reflected: true, color: "#ff7ab0" });
     if (tgt.team === "m" && !tgt.target && src) tgt.target = src;
     if (tgt.hp <= 0) this.kill(tgt, src); else if (!opt.noFx && tgt.mdef?.anims.hit && tgt.state !== "attack" && Math.random() < 0.35 && tgt.lock <= 0) { tgt.play("hit", { speed: 1.6, force: true }); tgt.lock = 0.35; }
     this.emit("damage", src, tgt, dmg, crit);
@@ -345,23 +355,41 @@ export class World {
     if (!["buff", "heal", "guard"].includes(sk.kind) && (!t || t.dead)) return "notarget";
     if (!["buff", "heal", "guard"].includes(sk.kind) && a.dist(t) > sk.range + 0.5) return "range";
     a.mp -= sk.mp; a.cd["s" + slot] = sk.cd; const S = a.sect;
-    if (sk.kind === "buff" || sk.kind === "guard") { this.vfx.play(S, "buff", { caster: a.e }); this.addBuff(a, S, sk.dur || 10); if (sk.kind === "guard") { a.debuffs = {}; this.heal(a, a.maxHp * 0.08); } a.lock = 0.4; this.emit("cast", a, slot); return "ok"; }
-    if (sk.kind === "heal") { this.vfx.play(S, "buff", { caster: a.e }); a.debuffs = {}; this.heal(a, a.maxHp * (0.22 + 0.01 * (sk.lv - 1))); a.mp = Math.min(a.maxMp, a.mp + a.maxMp * 0.25); a.lock = 0.4; this.emit("cast", a, slot); return "ok"; }
+    const fx = sk.evoFx || {}; // v1.7 hiệu ứng tiến hóa mốc 50/100/150/200
+    if (sk.kind === "buff" || sk.kind === "guard") { this.vfx.play(S, "buff", { caster: a.e }); this.addBuff(a, S, sk.dur || 10);
+      if (sk.kind === "guard") { a.debuffs = {}; this.heal(a, a.maxHp * 0.08); }
+      if (fx.heal) this.heal(a, a.maxHp * fx.heal);
+      if (fx.shield) { a.shield = (a.shield || 0) + a.maxHp * fx.shield; this.floatText(a, "Khiên", "#8ad8ff"); }
+      if (fx.reflect) a.buffs.b_guard = { t: sk.dur || 10, reflect: fx.reflect };
+      if (fx.rage) a.mp = Math.min(a.maxMp, a.mp + a.maxMp * 0.2);
+      a.lock = 0.4; this.emit("cast", a, slot); return "ok"; }
+    if (sk.kind === "heal") { this.vfx.play(S, "buff", { caster: a.e }); a.debuffs = {}; this.heal(a, a.maxHp * (0.22 + 0.01 * (sk.lv - 1) + (fx.heal || 0)));
+      if (fx.shield) a.shield = (a.shield || 0) + a.maxHp * fx.shield;
+      if (fx.atkBuff) a.buffs.b_evo = { t: 8, atk: fx.atkBuff };
+      a.mp = Math.min(a.maxMp, a.mp + a.maxMp * (0.25 + (fx.rage ? 0.2 : 0))); a.lock = 0.4; this.emit("cast", a, slot); return "ok"; }
     a.faceTo(t); a.state = "attack";
     const dur = a.play(null, { name: sk.anim, speed: sk.animSpeed, force: true, fade: 0.06 }); a.lock = dur * 0.92; const hitT = dur * sk.hitAt;
     const tp = { x: t.x, z: t.z, y: t.y };
     if (sk.kind === "single" || sk.kind === "stun") {
       this.after(hitT * 0.55, () => { if (!t.dead) this.vfx.play(S, "attack", { caster: a.e, target: t.e, damage: false }); });
-      this.after(hitT + 0.3, () => { if (!t.dead && !a.dead) { this.damage(a, t, sk.mult); if (sk.kind === "stun") { this.addDebuff(t, "choang", a, 2); this.addDebuff(t, SECT_DEBUFF[S], a, 4); } } });
+      this.after(hitT + 0.3, () => { if (!t.dead && !a.dead) { const dealt = this.damage(a, t, sk.mult);
+        if (fx.lifesteal && dealt) this.heal(a, dealt * fx.lifesteal);
+        if (sk.kind === "stun" || fx.stun) { this.addDebuff(t, "choang", a, (sk.kind === "stun" ? 2 : 0) + (fx.stun || 0)); this.addDebuff(t, SECT_DEBUFF[S], a, 4); }
+        if (fx.dot && !t.dead) this.addDebuff(t, "trungdoc", a, fx.dot);
+        if (fx.extra) { const o = this.enemiesOf(a).filter((m) => m !== t && !m.dead).sort((x, y) => x.dist(t) - y.dist(t))[0];
+          if (o && o.dist(t) < 6) { this.damage(a, o, sk.mult * 0.5); if (fx.stun) this.addDebuff(o, "choang", a, 1); } } } });
     } else if (sk.kind === "aoe") {
       const pos = new Vector3(tp.x, tp.y, tp.z);
       this.after(hitT * 0.3, () => this.vfx.play(S, "aoe", { at: pos, targets: this.enemiesOf(a).filter((m) => Math.hypot(m.x - tp.x, m.z - tp.z) < sk.radius).map((m) => m.e), radius: sk.radius * 0.8, damage: false }));
-      this.after(hitT * 0.3 + 1.0, () => { if (a.dead) return; for (const m of this.enemiesOf(a)) if (Math.hypot(m.x - tp.x, m.z - tp.z) < sk.radius) { this.damage(a, m, sk.mult); if (Math.random() < 0.5) this.addDebuff(m, SECT_DEBUFF[S], a, 4); } });
+      this.after(hitT * 0.3 + 1.0, () => { if (a.dead) return; for (const m of this.enemiesOf(a)) if (Math.hypot(m.x - tp.x, m.z - tp.z) < sk.radius) { this.damage(a, m, sk.mult);
+          if (Math.random() < 0.5) this.addDebuff(m, SECT_DEBUFF[S], a, 4); if (fx.dot) this.addDebuff(m, "trungdoc", a, fx.dot); if (fx.stun) this.addDebuff(m, "choang", a, fx.stun); }
+        if (fx.wave) this.after(0.5, () => { if (a.dead) return; for (const m of this.enemiesOf(a)) if (Math.hypot(m.x - tp.x, m.z - tp.z) < sk.radius) this.damage(a, m, sk.mult * fx.wave); }); });
     } else if (sk.kind === "ult") {
       this.vfx.play(S, "circle", { caster: a.e, duration: hitT + 0.2, loop: false, radius: 2.6 });
       this.after(hitT * 0.6, () => { if (!t.dead) this.vfx.play(S, "attack", { caster: a.e, target: t.e, damage: false, shake: 0.25 }); });
       this.after(hitT + 0.35, () => { if (a.dead) return; this.vfx.play(S, "explosion", { at: new Vector3(t.x, t.y, t.z), radius: sk.radius * 0.7, shake: 0.3 });
-        for (const m of this.enemiesOf(a)) if (Math.hypot(m.x - t.x, m.z - t.z) < sk.radius) { this.damage(a, m, m === t ? sk.mult : sk.mult * 0.6); this.addDebuff(m, SECT_DEBUFF[S], a, 3); } });
+        for (const m of this.enemiesOf(a)) if (Math.hypot(m.x - t.x, m.z - t.z) < sk.radius) { this.damage(a, m, m === t ? sk.mult : sk.mult * 0.6); this.addDebuff(m, SECT_DEBUFF[S], a, 3); if (fx.stun) this.addDebuff(m, "choang", a, fx.stun); }
+        if (fx.wave) this.after(0.5, () => { if (a.dead) return; for (const m of this.enemiesOf(a)) if (Math.hypot(m.x - t.x, m.z - t.z) < sk.radius) this.damage(a, m, sk.mult * fx.wave * 0.6); }); });
     }
     this.after(a.lock, () => { if (a.state === "attack") a.state = "idle"; });
     this.emit("cast", a, slot); return "ok";

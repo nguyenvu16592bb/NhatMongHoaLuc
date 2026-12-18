@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nhất Mộng Hoa Lục · Đại Chiến Tống Kim</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#tk{position:absolute;inset:0;background:linear-gradient(#4a2a1a,#1a0a08 60%,#0a1a22);overflow-y:auto}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast, paper, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant, addIngot, dq } from "./js/state.js";
+import { SECT, BOTS, ITEMS } from "./js/data.js";
+import { ensureWar, WAR_CSS, TK_NODES, TK_RANKS, TK_MILESTONES, MERIT_SHOP, tkRankOf, buffPct, makeFoes,
+  runWarBattle, mail, warLog, srand, esc, rewardText } from "./js/war.js";
+import { weekIdx } from "./js/pvp.js";
+document.head.insertAdjacentHTML("beforeend", `<style>${WAR_CSS}</style>`);
+const scr = mountShell({ nav: "hdong", sub: "tong-kim.html" }); const S = load(), C = S.char, W = ensureWar(S);
+scr.innerHTML = `<div id="tk"><div class="war" id="war"></div></div>`;
+const TA_SECTS = ["magiao", "ngudoc", "thiennhan", "minhgiao"];
+const sectSide = TA_SECTS.includes(C.sect) ? "ta" : "chinh";
+if (!W.tong.side) { W.tong.side = sectSide; save(); }
+const sideName = (s) => s === "chinh" ? "🟦 Phe Chính (Tống)" : "🟥 Phe Tà (Kim)";
+const enemySide = () => W.tong.side === "chinh" ? "ta" : "chinh";
+const meritMul = () => 1 + (W.skills.tong || 0) * 0.02;
+function addMerit(n, why) { const m = Math.round(n * meritMul());
+  W.tong.merit += m; W.tong.totalMerit += m; W.tong.weekMerit += m; return m; }
+function meritRanking() { const r = srand(7000 + weekIdx() * 97);
+  const rows = BOTS.slice(0, 9).map((b) => ({ name: b.name, merit: Math.round(400 + r() * 2600), me: false }));
+  rows.push({ name: C.name + " (bạn)", merit: W.tong.weekMerit, me: true });
+  return rows.sort((a, b) => b.merit - a.merit); }
+
+function draw() {
+  const el = $("#war"), ss = W.tong.session, rank = tkRankOf(W.tong.totalMerit);
+  const nextRank = TK_RANKS.find((r) => r.merit > W.tong.totalMerit);
+  const head = `<div class="hd2">🚩 Đại Chiến Tống Kim</div>
+  <div class="card"><b>${sideName(W.tong.side)}</b> (môn phái ${SECT[C.sect].name} thuộc ${sideName(sectSide)}) ·
+    Quân hàm <b style="color:#c8400e">${rank.name}</b> (+${Math.round(rank.buff * 100)}% chỉ số đội trong Tống Kim)
+    ${nextRank ? `· còn ${fmt(nextRank.merit - W.tong.totalMerit)} chiến công tới ${nextRank.name}` : "· quân hàm cao nhất"}<br>
+    Chiến công khả dụng <b>${fmt(W.tong.merit)}</b> · tuần này ${fmt(W.tong.weekMerit)} · tổng ${fmt(W.tong.totalMerit)} ·
+    thắng/thua phiên ${W.tong.wins}/${W.tong.losses} · hạ Nguyên Soái ${W.tong.bossKills} lần.<br>
+    <span class="small dim">Phe đối lập/bảng xếp hạng là <b>mô phỏng local</b>; trận chiếm cứ điểm/đánh địch/Nguyên Soái bạn đánh thật bằng đội 6 + dự bị 6.
+    Đổi phe tốn 200 KNB, hồi chiêu 7 ngày${W.tong.sideCdUntil > Date.now() ? ` (còn ${Math.ceil((W.tong.sideCdUntil - Date.now()) / 864e5)} ngày)` : ""}.</span>
+    <div class="row2 mt"><button class="btn sm blue" id="swapSide" ${W.tong.sideCdUntil > Date.now() || ss ? "disabled" : ""}>Đổi sang ${sideName(enemySide())} (200 KNB)</button>
+    <a class="btn sm" href="bang-hoi.html#bangchien">⚔️ Bang Chiến</a><a class="btn sm" href="cong-thanh.html">🏰 Công Thành</a></div></div>`;
+  let body = "";
+  if (!ss) {
+    body = `<div class="card"><h3>⚔️ Vào chiến trường</h3>
+      Phiên 12 lượt: chạm cứ điểm để đánh chiếm/giữ, cứ điểm thuộc phe nào cho điểm phe đó mỗi lượt.
+      Đạt 300 điểm phe hoặc hết lượt thì kết thúc. Giữa phiên (lượt 6) <b>Nguyên Soái ${W.tong.side === "chinh" ? "Kim" : "Tống"}</b> xuất hiện — hạ được thưởng chiến công lớn.
+      Phiên dở dang lưu save, thoát ra vào lại tiếp tục được.
+      <div class="row2 mt"><button class="btn red grow" id="start">🚩 Xuất chinh Tống Kim</button></div></div>`;
+  } else {
+    const my = ss.pts[W.tong.side], foe = ss.pts[enemySide()];
+    body = `<div class="card"><div class="row2"><span class="grow">Lượt <b>${ss.turn}/${ss.turnsMax}</b> · Điểm phe bạn <b style="color:#1a6ac8">${my}</b> — địch <b style="color:#c8200e">${foe}</b> (mục tiêu 300) · chiến công phiên này <b>${fmt(ss.myMerit)}</b></span>
+      <button class="btn sm blue" id="abandon">Rút lui</button></div>
+      <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, my / 3)}%"></i></div>
+      <span class="small dim">Chạm cứ điểm trên bản đồ để đánh trận thật. Cứ điểm của phe bạn cho điểm mỗi lượt; địch mô phỏng cũng chiếm điểm mỗi lượt.</span></div>
+    <div class="map" style="background:linear-gradient(#7aa8c8 0 12%,#b8a878 12% 88%,#6a9a8a 88% 100%)">
+      <svg width="100%" height="100%" viewBox="0 0 100 105" preserveAspectRatio="none" style="position:absolute;inset:0">
+        <path d="M50 8 L50 46 L50 84 M14 34 L50 46 L86 34" stroke="#8a6a3a" stroke-width="2.5" fill="none" stroke-dasharray="4 3"/>
+      </svg>
+      ${TK_NODES.map((n, i) => { const o = ss.nodes[i];
+        const ic = o === W.tong.side ? "🟦" : o === enemySide() ? "🟥" : "⚪";
+        return `<button class="node" data-node="${i}" style="left:${n.x}%;top:${n.y}%"><span class="ic">${ic === "⚪" ? "🏳️" : "🚩"}</span>${n.name}<br><span>${ic} ${o ? (o === W.tong.side ? "Phe bạn" : "Địch") : "Trung lập"} · +${n.pts}/lượt</span></button>`; }).join("")}
+      ${ss.bossSpawned && !ss.bossDone ? `<button class="node" id="bossNode" style="left:50%;top:64%"><span class="ic">👹</span>Nguyên Soái ${W.tong.side === "chinh" ? "Kim" : "Tống"}<br><span>Thưởng chiến công lớn!</span></button>` : ""}
+    </div>
+    <div class="row2" style="margin:8px 0"><button class="btn red grow" id="patrol">⚔️ Đánh quân địch tuần tra</button>
+    ${ss.bossSpawned && !ss.bossDone ? `<button class="btn grow" id="bossBtn">👹 Đánh Nguyên Soái</button>` : ""}</div>
+    <div class="card"><h3>📜 Chiến báo</h3><div class="log">${ss.log.map((l) => `<div>${l}</div>`).join("") || "<div>Chưa có chiến sự.</div>"}</div></div>`;
+  }
+  body += `<div class="card"><h3>🏆 Xếp hạng chiến công tuần (mô phỏng + bạn)</h3>
+    ${meritRanking().map((r, i) => `<div class="rankrow ${r.me ? "me" : ""}"><b>#${i + 1}</b><span class="grow">${esc(r.name)}</span><b>${fmt(r.merit)}</b></div>`).join("")}</div>
+    <div class="card"><h3>🎁 Mốc chiến công tuần</h3>
+    ${TK_MILESTONES.map((m) => { const got = W.tong.milestones.includes(m.merit), ok = W.tong.weekMerit >= m.merit;
+      return `<div class="row2" style="padding:3px 0"><span class="grow"><b>${fmt(m.merit)} chiến công</b> — ${rewardText(m.reward)}</span>
+      <button class="btn sm" data-mile="${m.merit}" ${got || !ok ? "disabled" : ""}>${got ? "Đã nhận" : ok ? "Nhận" : fmt(W.tong.weekMerit) + "/" + fmt(m.merit)}</button></div>`; }).join("")}</div>
+    <div class="card"><h3>🎖️ Quân hàm (buff chỉ số thật trong Tống Kim)</h3>
+    ${TK_RANKS.map((r) => `<div class="rankrow ${r.name === rank.name ? "me" : ""}"><span class="grow">${r.name}</span>${fmt(r.merit)} chiến công · +${Math.round(r.buff * 100)}%</div>`).join("")}</div>
+    <div class="card"><h3>🛒 Cửa hàng chiến công (khả dụng: ${fmt(W.tong.merit)})</h3>
+    ${MERIT_SHOP.map((it) => `<div class="row2" style="padding:3px 0"><span class="grow">${ITEMS[it.id]?.icon || ""} ${ITEMS[it.id]?.name || it.id} ×${it.n}</span>
+      <button class="btn sm" data-shop="${it.id}" ${W.tong.merit < it.cost ? "disabled" : ""}>Đổi (${it.cost})</button></div>`).join("")}</div>`;
+  el.innerHTML = head + body;
+  const on = (id, fn) => { const n = $(id); if (n) n.onclick = fn; };
+  on("#swapSide", async () => { if (C.ingot < 200) return toast("Không đủ KNB (cần 200)");
+    if ((await paper(`<div class="center">Đổi sang ${sideName(enemySide())} tốn 200 KNB, 7 ngày sau mới đổi lại được?</div>`,
+      [["Hủy", "", 0], ["Đổi phe", "red", 1]])) !== 1) return;
+    addIngot(-200); W.tong.side = enemySide(); W.tong.sideCdUntil = Date.now() + 7 * 864e5;
+    mail(S, "🚩 Đổi phe Tống Kim", "Bạn đã đổi sang " + sideName(W.tong.side) + ". Hồi chiêu đổi phe 7 ngày.");
+    save(); refreshTop(); draw(); });
+  on("#start", () => { const me = W.tong.side, foe = enemySide();
+    W.tong.session = { turn: 0, turnsMax: 12, pts: { chinh: 0, ta: 0 }, myMerit: 0,
+      nodes: [foe, me, null, foe, me], bossSpawned: false, bossDone: false,
+      log: [`🚩 ${sideName(me)} xuất chinh! Chiếm cứ điểm để ghi điểm phe.`] };
+    save(); draw(); });
+  on("#abandon", async () => { if ((await paper(`<div class="center">Rút lui? Phiên kết thúc ngay theo điểm hiện tại.</div>`,
+    [["Ở lại", "", 0], ["Rút lui", "red", 1]])) === 1) endSession(); });
+  on("#patrol", () => fightTurn("patrol"));
+  on("#bossBtn", () => fightTurn("boss"));
+  on("#bossNode", () => fightTurn("boss"));
+  el.querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => fightTurn("node", +b.dataset.node)));
+  el.querySelectorAll("[data-mile]").forEach((b) => (b.onclick = async () => { const m = TK_MILESTONES.find((x) => x.merit === +b.dataset.merit);
+    if (!m || W.tong.milestones.includes(m.merit) || W.tong.weekMerit < m.merit) return; W.tong.milestones.push(m.merit);
+    const gg = grant(m.reward); save(); refreshTop(); await rewardPopup(gg.lines, "Mốc chiến công tuần"); draw(); }));
+  el.querySelectorAll("[data-shop]").forEach((b) => (b.onclick = async () => { const it = MERIT_SHOP.find((x) => x.id === b.dataset.shop);
+    if (!it || W.tong.merit < it.cost) return; W.tong.merit -= it.cost;
+    const gg = grant({ items: [[it.id, it.n]] }); save(); refreshTop();
+    await rewardPopup(gg.lines, "Cửa hàng chiến công", "Chiến công còn " + fmt(W.tong.merit)); draw(); }));
+}
+function tick(ss) {
+  // điểm phe theo cứ điểm đang giữ + địch mô phỏng phản chiếm
+  TK_NODES.forEach((n, i) => { if (ss.nodes[i]) ss.pts[ss.nodes[i]] += n.pts; });
+  if (ss.turn % 2 === 0) { const mine = ss.nodes.map((o, i) => o === W.tong.side ? i : -1).filter((i) => i >= 0);
+    if (mine.length > 1 && Math.random() < 0.45) { const i = mine[Math.floor(Math.random() * mine.length)];
+      ss.nodes[i] = enemySide(); warLog(ss.log, `🟥 Địch mô phỏng chiếm lại ${TK_NODES[i].name}!`); } }
+  if (ss.turn >= 6 && !ss.bossSpawned) { ss.bossSpawned = true;
+    warLog(ss.log, `👹 Nguyên Soái ${W.tong.side === "chinh" ? "Kim" : "Tống"} xuất hiện giữa chiến trường!`); }
+}
+async function fightTurn(kind, nodeIdx = -1) {
+  const ss = W.tong.session; if (!ss) return;
+  const node = nodeIdx >= 0 ? TK_NODES[nodeIdx] : null;
+  const defending = node && ss.nodes[nodeIdx] === W.tong.side;
+  const isBoss = kind === "boss";
+  const foes = makeFoes(S, { k: isBoss ? 1.15 : defending ? 0.95 : 1.0,
+    bossName: isBoss ? "Nguyên Soái " + (W.tong.side === "chinh" ? "Kim" : "Tống") : null, bossMul: 3 });
+  const foeName = isBoss ? "Nguyên Soái địch" : node ? (defending ? "Quân địch đánh " + node.name : "Quân giữ " + node.name) : "Quân địch tuần tra";
+  const res = await runWarBattle(S, { foeName, foes, buff: buffPct(S, "tong"),
+    theme: { sand: "#b8a878", sand2: "#8a7a50", cloth: W.tong.side === "chinh" ? "#2a4a8a" : "#8a2a2a" },
+    resultExtra: (r) => r.win ? "Thắng trận Tống Kim!" : "Thua trận, vẫn có chiến công đóng góp" });
+  if (!res) return;
+  ss.turn++; W.tong.totalFights++; dq("tongkim");
+  let merit = res.win ? 60 : 20;
+  if (node && res.win && !defending) { ss.nodes[nodeIdx] = W.tong.side; merit += 40 + node.pts * 4;
+    warLog(ss.log, `🚩 Chiếm ${node.name} (+${node.pts} điểm phe/lượt)`); }
+  else if (node && defending) { merit += res.win ? 30 : 0;
+    if (!res.win) { ss.nodes[nodeIdx] = enemySide(); warLog(ss.log, `🟥 Mất ${node.name} vào tay địch!`); }
+    else warLog(ss.log, `🛡️ Giữ vững ${node.name}`); }
+  else if (isBoss) { if (res.win) { ss.bossDone = true; W.tong.bossKills++; merit += 300;
+      ss.pts[W.tong.side] += 60; warLog(ss.log, "👹 Hạ Nguyên Soái địch! Phe bạn +60 điểm."); }
+    else warLog(ss.log, "👹 Chưa hạ được Nguyên Soái địch."); }
+  const got = addMerit(merit); ss.myMerit += got;
+  warLog(ss.log, `${res.win ? "✅ Thắng" : "❌ Thua"} ${foeName} — +${got} chiến công`);
+  tick(ss); save(); refreshTop();
+  if (ss.turn >= ss.turnsMax || ss.pts[W.tong.side] >= 300 || ss.pts[enemySide()] >= 300) return endSession();
+  draw();
+}
+async function endSession() {
+  const ss = W.tong.session; if (!ss) return;
+  const my = ss.pts[W.tong.side], foe = ss.pts[enemySide()], win = my > foe;
+  W.tong.session = null; win ? W.tong.wins++ : W.tong.losses++;
+  const bonus = addMerit(win ? 150 : 50);
+  const rw = win ? { gold: 150000 + C.lv * 2000, ingot: 60, items: [["tantrang" + (C.lv >= 100 ? 2 : 1), 4], ["ruongvang", 1]] }
+    : { gold: 50000 + C.lv * 800, items: [["stone", 10]] };
+  const gg = grant(rw);
+  mail(S, win ? "🏆 Tống Kim thắng trận" : "🚩 Tống Kim kết thúc",
+    `${sideName(W.tong.side)} ${my} — ${foe} địch (mô phỏng local). Chiến công phiên này ${fmt(ss.myMerit + bonus)}, quân hàm ${tkRankOf(W.tong.totalMerit).name}.`);
+  save(); refreshTop();
+  await rewardPopup(gg.lines, win ? "🏆 Thắng Đại Chiến Tống Kim" : "Tống Kim — thưởng đóng góp",
+    `Điểm phe ${my} — ${foe} · chiến công phiên ${fmt(ss.myMerit + bonus)} · quân hàm ${tkRankOf(W.tong.totalMerit).name}`);
+  draw();
+}
+draw(); window.WAR = { S, W, draw };
+</script></body></html>

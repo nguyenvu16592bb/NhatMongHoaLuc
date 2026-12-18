@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nhất Mộng Hoa Lục · Công Thành Chiến</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#ct{position:absolute;inset:0;background:linear-gradient(#3a2a4a,#120a1a 60%,#1a0f08);overflow-y:auto}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast, paper, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant, addGold, teamPower, dq } from "./js/state.js";
+import { ensureWar, WAR_CSS, CITIES, ENGINES, gateHpMax, flagHpMax, gateMul, buffPct, makeFoes, runWarBattle,
+  mail, warLog, esc } from "./js/war.js";
+import { quality } from "./js/perf.js";
+document.head.insertAdjacentHTML("beforeend", `<style>${WAR_CSS}</style>`);
+const scr = mountShell({ nav: "bhoi", sub: "cong-thanh.html" }); const S = load(), C = S.char, W = ensureWar(S);
+scr.innerHTML = `<div id="ct"><div class="war" id="war"></div></div>`;
+const cityOf = (id) => CITIES.find((c) => c.id === id);
+const taxDays = (o) => Math.min(7, Math.floor((Date.now() - (o.lastTax || Date.now())) / 864e5));
+const kOf = (city, extra = 0) => Math.max(0.5, Math.min(1.35, 0.92 + (city.lv - C.lv) / 160 + extra));
+function progressPct(ss) { const city = cityOf(ss.city);
+  const gate = 1 - Math.min(...ss.gates) / gateHpMax(city);
+  const inside = ((ss.tower <= 0 ? 1 : 0) + (ss.kho <= 0 ? 1 : 0)) / 2;
+  const flag = 1 - ss.flag / flagHpMax(city);
+  return Math.round((gate * 0.4 + inside * 0.3 + flag * 0.3) * 100); }
+
+function draw() {
+  const el = $("#war"), ss = W.cong.session;
+  if (!S.guild) {
+    el.innerHTML = `<div class="hd2">🏰 Công Thành Chiến</div><div class="card"><h3>Cần có bang hội trước</h3>
+    Công thành là hoạt động bang: gia nhập hoặc lập bang ở trang Bang hội rồi quay lại chiếm thành, nhận thuế mỗi ngày.
+    Phe thủ thành là <b>mô phỏng local</b>, mọi trận phá cổng/chiếm tháp/đánh soái kỳ bạn đánh thật bằng đội 6 + dự bị 6.
+    <div class="row2 mt"><a class="btn red" href="bang-hoi.html">🏯 Vào Bang hội</a><a class="btn blue" href="tong-kim.html">🚩 Tống Kim</a></div></div>`;
+    return;
+  }
+  if (!ss) {
+    el.innerHTML = `<div class="hd2">🏰 Công Thành Chiến</div>
+    <div class="card">Chiếm thành nhận <b>thuế theo ngày thật</b> (trần tích lũy 7 ngày), thành bị vây định kỳ sẽ báo qua thư —
+    thua trận thủ thành là mất thành. Phe thủ <b>mô phỏng local</b>. Đã chiếm tổng ${W.cong.totalCaptured} lần · thủ thành công ${W.cong.totalDefended} · mất thành ${W.cong.totalLost}.
+    <div class="row2 mt"><a class="btn" href="bang-hoi.html#bangchien">⚔️ Bang Chiến</a><a class="btn blue" href="tong-kim.html">🚩 Tống Kim</a></div></div>
+    ${CITIES.map((city) => { const o = W.cong.owned[city.id], locked = C.lv < city.lv, days = o ? taxDays(o) : 0;
+      return `<div class="card"><div class="row2"><span style="font-size:30px">${o ? "🚩" : locked ? "🔒" : "🏰"}</span>
+      <span class="grow"><h3 style="margin:0">${city.name} <small>· mở cấp ${city.lv}</small></h3>
+      <span class="small">HP cổng ${fmt(gateHpMax(city))} · HP soái kỳ ${fmt(flagHpMax(city))} · thủ tướng: ${city.boss}<br>
+      Thuế/ngày: ⚪ ${fmt(city.taxGold)} · 🔶 ${city.taxKnb} KNB · vật phẩm ×${city.taxItem[1]}
+      ${o ? `<br><b style="color:#1a7a2a">Thành của bang bạn</b> · thuế tích lũy ${days}/7 ngày${o.pendingDefend ? ` · <b style="color:#c8200e">🚨 ĐANG BỊ VÂY — đánh thủ thành ngay!</b>` : ` · thủ thành kế tiếp: ${new Date(o.defendAt).toLocaleDateString("vi-VN")}`}` : ""}</span></span></div>
+      <div class="row2 mt">
+      ${locked ? `<button class="btn" disabled>Cần cấp ${city.lv} (bạn cấp ${C.lv})</button>`
+        : o ? `${o.pendingDefend ? `<button class="btn red" data-defend="${city.id}">🚨 Đánh thủ thành</button>` : ""}
+               <button class="btn" data-tax="${city.id}" ${days < 1 ? "disabled" : ""}>Nhận thuế (${days} ngày)</button>`
+        : `<button class="btn red" data-siege="${city.id}">🏰 Công thành</button>`}
+      </div></div>`; }).join("")}`;
+    el.querySelectorAll("[data-siege]").forEach((b) => (b.onclick = () => startSiege(b.dataset.siege)));
+    el.querySelectorAll("[data-tax]").forEach((b) => (b.onclick = () => claimTax(b.dataset.tax)));
+    el.querySelectorAll("[data-defend]").forEach((b) => (b.onclick = () => defend(b.dataset.defend)));
+    return;
+  }
+  // ---- phiên công thành đang dở (lưu save, vào lại tiếp tục)
+  const city = cityOf(ss.city), low = quality().tier === "low";
+  const gateBroken = Math.min(...ss.gates) <= 0;
+  const flagOpen = gateBroken && (ss.tower <= 0 || ss.kho <= 0);
+  const node = (id, ic, name, x, y, hp, hpMax, dis) => `<button class="node" data-node="${id}" ${dis ? "disabled" : ""}
+    style="left:${x}%;top:${y}%${dis ? ";opacity:.45" : ""}"><span class="ic">${ic}</span>${name}
+    <span class="hpbar"><i style="width:${Math.max(0, Math.min(100, hp / hpMax * 100))}%"></i></span>
+    <span>${hp <= 0 ? "ĐÃ PHÁ/CHIẾM" : fmt(hp) + " HP"}</span></button>`;
+  el.innerHTML = `<div class="hd2">🏰 Công ${city.name}</div>
+  <div class="card"><div class="row2"><span class="grow">Giai đoạn: <b>${{ prep: "🛠️ Chuẩn bị", gate: "🚪 Phá cổng", inside: "🏯 Trong thành", flag: "🚩 Soái kỳ" }[ss.phase]}</b>
+    · Lượt còn <b>${ss.turns}</b> · Điểm chuẩn bị <b>${ss.prep}</b> · Sức đội <b>${Math.round(ss.teamHp)}%</b></span>
+    <button class="btn sm blue" id="abandon">Rút lui</button></div>
+    <div class="bar" style="margin-top:4px"><i style="width:${progressPct(ss)}%"></i></div>
+    <span class="small dim">Phá thành ${progressPct(ss)}% · sát thương phá cổng ×${gateMul(S, ss.engines).toFixed(2)} (xe/thang/máy bắn đá + kỹ năng Phá Thành Quyết Lv ${W.skills.cong || 0}) · chạm mục tiêu trên bản đồ để đánh trận thật</span></div>
+  <div class="map" style="background:linear-gradient(#8ab8d8 0 18%,#c8b088 18% 100%)">
+    <svg width="100%" height="100%" viewBox="0 0 100 105" preserveAspectRatio="none" style="position:absolute;inset:0">
+      <rect x="6" y="16" width="88" height="62" fill="#a89070" stroke="#6a4a2a" stroke-width="2"/>
+      <rect x="6" y="16" width="88" height="7" fill="#8a6a4a"/>
+      ${low ? "" : Array.from({ length: 14 }, (_, i) => `<circle cx="${12 + (i * 37) % 78}" cy="${30 + (i * 23) % 42}" r="1.6" fill="#7a9a5a"/>`).join("")}
+      <path d="M50 105 L50 78 M14 105 L20 78 M86 105 L80 78" stroke="#8a6a3a" stroke-width="3" fill="none"/>
+    </svg>
+    ${node("flag", "🚩", "Soái kỳ", 50, 30, ss.flag, flagHpMax(city), !flagOpen)}
+    ${node("tower", "🗼", "Tháp canh", 18, 40, ss.tower, 100, !gateBroken)}
+    ${node("kho", "🌾", "Kho lương", 82, 40, ss.kho, 100, !gateBroken)}
+    ${ss.gates.map((hp, i) => node("gate" + i, "🚪", ["Cổng Tây", "Cổng Chính", "Cổng Đông"][i], [20, 50, 80][i], 76, hp, gateHpMax(city), ss.phase === "prep")).join("")}
+  </div>
+  ${ss.phase === "prep" ? `<div class="card"><h3>🛠️ Chuẩn bị công thành (điểm chuẩn bị: ${ss.prep})</h3>
+    ${ENGINES.map((e) => `<div class="row2" style="padding:3px 0"><span class="grow"><b>${e.name}</b> ×${ss.engines[e.id] || 0}/3<br><small>${e.desc} · tốn 20 điểm chuẩn bị + ⚪ ${fmt(e.gold)} + ${e.contrib} cống hiến</small></span>
+      <button class="btn sm" data-eng="${e.id}" ${(ss.engines[e.id] || 0) >= 3 || ss.prep < 20 ? "disabled" : ""}>Xây</button></div>`).join("")}
+    <div class="row2 mt"><button class="btn" id="heal" ${ss.prep < 15 || ss.teamHp >= 100 ? "disabled" : ""}>🍗 Hồi sức đội +30% (15 điểm)</button>
+    <button class="btn red grow" id="startAtk">⚔️ Bắt đầu phá cổng</button></div></div>`
+  : `<div class="card"><span class="small">${!gateBroken ? "Chạm 1 trong 3 cổng để đánh quân giữ cổng — sát thương trận trừ thẳng HP cổng."
+      : !flagOpen ? "Cổng đã phá! Chiếm tháp canh (giảm phản công) hoặc kho lương (hồi sức đội) để mở đường tới soái kỳ."
+      : "Đường tới soái kỳ đã mở — chạm 🚩 đánh boss thủ thành, phá soái kỳ là chiếm thành!"}
+      Phe thủ phản công sau mỗi trận, trừ sức đội thật${ss.tower > 0 ? " (tháp canh còn nguyên: phản công mạnh)" : " (tháp đã chiếm: phản công giảm nửa)"}.</span>
+    <div class="row2 mt"><button class="btn" id="heal2" ${ss.prep < 15 || ss.teamHp >= 100 ? "disabled" : ""}>🍗 Hồi sức +30% (15 điểm chuẩn bị)</button></div></div>`}
+  <div class="card"><h3>📜 Log chiến sự</h3><div class="log">${ss.log.map((l) => `<div>${l}</div>`).join("") || "<div>Chưa có chiến sự.</div>"}</div></div>`;
+  el.querySelectorAll("[data-eng]").forEach((b) => (b.onclick = () => buildEngine(b.dataset.eng)));
+  el.querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => attackNode(b.dataset.node)));
+  const on = (id, fn) => { const n = $(id); if (n) n.onclick = fn; };
+  on("#startAtk", () => { ss.phase = "gate"; warLog(ss.log, "⚔️ Quân bang bắt đầu phá cổng " + city.name + "!"); save(); draw(); });
+  on("#heal", healTeam); on("#heal2", healTeam);
+  on("#abandon", async () => { if ((await paper(`<div class="center">Rút lui khỏi ${city.name}? Phiên công thành dở dang sẽ mất, không nhận thưởng.</div>`,
+    [["Ở lại", "", 0], ["Rút lui", "red", 1]])) === 1) { W.cong.session = null; save(); draw(); } });
+}
+function healTeam() { const ss = W.cong.session; if (!ss || ss.prep < 15) return;
+  ss.prep -= 15; ss.teamHp = Math.min(100, ss.teamHp + 30); warLog(ss.log, "🍗 Hồi sức đội +30% → " + Math.round(ss.teamHp) + "%"); save(); draw(); }
+function buildEngine(id) { const ss = W.cong.session, e = ENGINES.find((x) => x.id === id);
+  if (!ss || (ss.engines[id] || 0) >= 3 || ss.prep < 20) return;
+  if (C.gold < e.gold) return toast("Không đủ bạc (cần " + fmt(e.gold) + " ⚪)");
+  if ((S.contrib || 0) < e.contrib) return toast("Không đủ cống hiến (cần " + e.contrib + ") — góp bang/đánh Bang Chiến để kiếm");
+  addGold(-e.gold); S.contrib -= e.contrib; ss.prep -= 20; ss.engines[id] = (ss.engines[id] || 0) + 1;
+  warLog(ss.log, `🛠️ Xây ${e.name} (×${ss.engines[id]}) — sát thương phá cổng ×${gateMul(S, ss.engines).toFixed(2)}`);
+  save(); refreshTop(); draw(); }
+function startSiege(cityId) { const city = cityOf(cityId);
+  W.cong.session = { city: cityId, phase: "prep", turns: 14, prep: 100, engines: {},
+    gates: [gateHpMax(city), gateHpMax(city), gateHpMax(city)], tower: 100, kho: 100,
+    flag: flagHpMax(city), teamHp: 100, started: Date.now(), log: [`🏰 Bang ${esc(S.guild.name)} kéo quân tới ${city.name}. Chuẩn bị xe công thành trước khi phá cổng!`] };
+  save(); draw(); }
+async function endSession(win, city) {
+  const ss = W.cong.session; W.cong.session = null;
+  if (win) { W.cong.owned[city.id] = { since: Date.now(), lastTax: Date.now(), defendAt: Date.now() + 3 * 864e5, pendingDefend: false };
+    W.cong.totalCaptured++; dq("congthanh");
+    const rw = { gold: city.taxGold * 2, ingot: city.taxKnb * 3, items: [city.taxItem, ["ruongbaovat", 1]] };
+    const gg = grant(rw); S.contrib = (S.contrib || 0) + 150;
+    mail(S, "🚩 Chiếm thành " + city.name, `Bang của bạn đã chiếm ${city.name}! Thuế tích lũy theo ngày thật (trần 7 ngày), nhận ở trang Công Thành. Quân địch mô phỏng sẽ vây thành sau khoảng 3 ngày.`);
+    save(); refreshTop();
+    await rewardPopup(gg.lines, "🚩 CHIẾM THÀNH " + city.name, "Nhận thuế mỗi ngày ở trang Công Thành · +150 cống hiến");
+  } else { dq("congthanh");
+    const rw = { gold: Math.round(city.taxGold * 0.4), items: [["stone", 8]] };
+    const gg = grant(rw); save(); refreshTop();
+    await rewardPopup(gg.lines, "Công thành thất bại — thưởng an ủi", ss && ss.teamHp <= 0 ? "Sức đội cạn kiệt trước phản công của phe thủ." : "Hết lượt công thành.");
+  }
+  draw();
+}
+function counterattack(ss, city) {
+  let dmg = 6 + Math.random() * 8;
+  if (ss.tower <= 0) dmg *= 0.5;
+  dmg *= Math.max(0.4, 1 - (ss.engines.thang || 0) * 0.15);
+  ss.teamHp -= dmg;
+  const prepLoss = Math.min(ss.prep, Math.round(dmg));
+  ss.prep -= prepLoss;
+  warLog(ss.log, `🏹 Phe thủ phản công: sức đội -${dmg.toFixed(0)}% → ${Math.max(0, Math.round(ss.teamHp))}%, điểm chuẩn bị -${prepLoss}`);
+}
+async function attackNode(id) {
+  const ss = W.cong.session; if (!ss || ss.phase === "prep") return;
+  const city = cityOf(ss.city);
+  const gateBroken = Math.min(...ss.gates) <= 0;
+  if (id.startsWith("gate") && ss.gates[+id.slice(4)] <= 0) return toast("Cổng này đã phá");
+  if ((id === "tower" || id === "kho") && !gateBroken) return toast("Phá 1 cổng trước đã");
+  if ((id === "tower" && ss.tower <= 0) || (id === "kho" && ss.kho <= 0)) return toast("Đã chiếm mục tiêu này");
+  if (id === "flag" && !(gateBroken && (ss.tower <= 0 || ss.kho <= 0))) return toast("Chiếm tháp canh hoặc kho lương trước để mở soái kỳ");
+  const isFlag = id === "flag";
+  const foes = makeFoes(S, { k: kOf(city, isFlag ? 0.12 : 0), lv: city.lv,
+    bossName: isFlag ? city.boss : null, bossMul: 2.8 });
+  const names = { tower: "Quân giữ tháp canh", kho: "Quân giữ kho lương", flag: city.boss };
+  const res = await runWarBattle(S, { foeName: names[id] || "Quân giữ cổng", foes, buff: buffPct(S, "cong"),
+    theme: { sand: "#a89070", sand2: "#7a6248", cloth: "#5a2a6a" },
+    resultExtra: (r) => id.startsWith("gate") ? `Sát thương phá cổng: ${fmt(Math.round(r.dmgDealt * gateMul(S, ss.engines) * (r.win ? 1.2 : 1)))}`
+      : isFlag ? `Sát thương lên soái kỳ: ${fmt(Math.round(r.dmgDealt * (r.win ? 1.2 : 1)))}` : (r.win ? "Đã chiếm mục tiêu!" : "Chưa chiếm được mục tiêu") });
+  if (!res) return;
+  ss.turns--;
+  if (id.startsWith("gate")) { const gi = +id.slice(4);
+    const dmg = Math.round(res.dmgDealt * gateMul(S, ss.engines) * (res.win ? 1.2 : 1));
+    ss.gates[gi] = Math.max(0, ss.gates[gi] - dmg);
+    warLog(ss.log, `🚪 ${["Cổng Tây", "Cổng Chính", "Cổng Đông"][gi]}: -${fmt(dmg)} HP → còn ${fmt(ss.gates[gi])}${ss.gates[gi] <= 0 ? " — CỔNG ĐÃ PHÁ!" : ""}`);
+    if (ss.gates[gi] <= 0 && ss.phase === "gate") ss.phase = "inside";
+  } else if (id === "tower" || id === "kho") {
+    if (res.win) { ss[id] = 0;
+      if (id === "tower") warLog(ss.log, "🗼 Đã chiếm tháp canh — phản công phe thủ giảm một nửa.");
+      else { ss.teamHp = Math.min(100, ss.teamHp + 25); ss.prep += 20;
+        warLog(ss.log, "🌾 Đã chiếm kho lương — sức đội +25%, điểm chuẩn bị +20."); }
+      if (ss.phase === "inside") ss.phase = "flag";
+    } else { ss[id] = Math.max(20, ss[id] - 40); warLog(ss.log, `❌ Chưa chiếm được ${id === "tower" ? "tháp canh" : "kho lương"} (còn ${ss[id]}% quân giữ).`); }
+  } else if (isFlag) {
+    const dmg = Math.round(res.dmgDealt * (res.win ? 1.2 : 1));
+    ss.flag = Math.max(0, ss.flag - dmg);
+    warLog(ss.log, `🚩 Soái kỳ: -${fmt(dmg)} HP → còn ${fmt(ss.flag)}${ss.flag <= 0 ? " — SOÁI KỲ ĐÃ ĐỔ!" : ""}`);
+    if (ss.flag <= 0 || res.win) { save(); return endSession(true, city); }
+  }
+  counterattack(ss, city);
+  save();
+  if (ss.teamHp <= 0 || ss.turns <= 0) return endSession(false, city);
+  draw();
+}
+async function claimTax(cityId) { const city = cityOf(cityId), o = W.cong.owned[cityId]; if (!o) return;
+  const days = taxDays(o); if (days < 1) return toast("Chưa đủ 1 ngày thuế");
+  const rw = { gold: city.taxGold * days, ingot: city.taxKnb * days, items: [[city.taxItem[0], city.taxItem[1] * days]] };
+  o.lastTax = days >= 7 ? Date.now() : o.lastTax + days * 864e5;
+  const gg = grant(rw); save(); refreshTop();
+  await rewardPopup(gg.lines, "Thuế " + city.name, days + " ngày thuế (trần tích lũy 7 ngày)"); draw(); }
+async function defend(cityId) { const city = cityOf(cityId), o = W.cong.owned[cityId]; if (!o?.pendingDefend) return;
+  const foes = makeFoes(S, { k: kOf(city, 0.1), lv: city.lv, bossName: "Tướng vây thành " + city.name, bossMul: 2.8 });
+  const res = await runWarBattle(S, { foeName: "Quân vây thành (mô phỏng)", foes, buff: buffPct(S, "cong"),
+    theme: { sand: "#a89070", sand2: "#7a6248", cloth: "#5a2a6a" },
+    resultExtra: (r) => r.win ? "Giữ được " + city.name + "!" : "Mất " + city.name + " vào tay quân địch mô phỏng" });
+  if (!res) return;
+  dq("thuthanh");
+  if (res.win) { o.pendingDefend = false; o.defendAt = Date.now() + 3 * 864e5; W.cong.totalDefended++;
+    const gg = grant({ gold: city.taxGold, ingot: city.taxKnb, items: [city.taxItem] }); S.contrib = (S.contrib || 0) + 80;
+    mail(S, "✅ Thủ thành " + city.name + " thành công", "Quân vây thành mô phỏng đã rút lui. Đợt vây kế tiếp sau khoảng 3 ngày.");
+    save(); refreshTop(); await rewardPopup(gg.lines, "Thủ thành thành công", "+80 cống hiến");
+  } else { delete W.cong.owned[cityId]; W.cong.totalLost++;
+    mail(S, "💔 Mất thành " + city.name, city.name + " đã rơi vào tay quân địch mô phỏng. Công lại thành để chiếm về và nhận thuế tiếp.");
+    save(); refreshTop(); await paper(`<div class="center">💔 <b>Mất ${city.name}!</b><br>Thuế dừng tích lũy. Công lại thành bất cứ lúc nào.</div>`, [["Đóng", "red", 1]], "Thủ thành thất bại");
+  }
+  draw();
+}
+draw(); window.WAR = { S, W, draw };
+</script></body></html>

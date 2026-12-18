@@ -11,8 +11,8 @@
 </style></head><body>
 <script type="module">
 import { mountShell, $, fmt, toast, rewardPopup, refreshTop } from "./js/shell.js";
-import { load, save, grant, teamPower, titlesOwned } from "./js/state.js";
-import { ITEMS, LOCATIONS, HERO } from "./js/data.js";
+import { load, save, grant, teamPower, titlesOwned, allEquips } from "./js/state.js";
+import { ITEMS, LOCATIONS, HERO, RANKS, QUALITY, mainQuests200, KY_DUYEN, kdRankRoll, kdReward, BK } from "./js/data.js";
 const scr = mountShell({ nav: "hdong", sub: "nhiem-vu.html" }); const S = load(), C = S.char, d = new Date().toISOString().slice(0, 10);
 if (!S.dq || S.dq.day !== d) S.dq = { day: d, got: [] }; S.mq ||= []; S.dq.box ||= [];
 /* nhiệm vụ chính tuyến (theo mốc tiến trình), hằng ngày (theo việc làm trong ngày) */
@@ -28,30 +28,56 @@ const MAIN = [
   ["m9", "Lan Cốc u tịch", "Vượt qua Lan Cốc", () => [S.trip.li, 3], { gold: 50000, items: [["boiduong", 50]] }, "gameplay.html"],
   ["m10", "Thái Yên Nhai", "Vượt qua Thái Yên Nhai", () => [S.trip.li, 4], { ingot: 300, items: [["ruongbaovat", 1]] }, "gameplay.html"],
   ["m11", "Thần Mộc Đỉnh", "Hạ boss Thần Mộc Đỉnh", () => [S.trip.li > 4 || (S.trip.stars[LOCATIONS[4].id + "-5"] || 0) > 0 ? 1 : 0, 1], { ingot: 500, items: [["ruongbaovat", 2]] }, "gameplay.html"]];
+/* v1.6: chính tuyến nối dài tới cấp 200, chia 4 hồi theo phẩm B / A / S / SS */
+const cleared = () => LOCATIONS.filter((L) => (S.trip.stars[`${L.id}-${L.stages.length - 1}`] || 0) > 0).length;
+const prog = (q) => { switch (q.kind) {
+  case "lv": return C.lv; case "loc": return cleared(); case "bklv": return Math.max(0, ...(S.bk || []).map((b) => b.lv));
+  case "eqlv": return Math.max(0, ...allEquips().map((e) => e.lv)); case "sklv": return Math.max(0, ...Object.values(S.heroes).map((h) => h.sk || 1));
+  case "eqq": return allEquips().some((e) => e.q >= q.goal && e.lv >= (q.arg || 0)) ? q.goal : 0; case "bkr": return (S.bk || []).some((b) => BK[b.id].r >= q.goal) ? q.goal : 0; } return 0; };
+const M200 = mainQuests200().map((q) => [q.id, q.nm, q.ds, () => [prog(q), q.goal], q.rw, q.go, q.rank]);
+MAIN.push(...M200);
 const DAILY = [["trip", "Hành tẩu giang hồ", "Thắng 10 trận hành tẩu (kể cả Auto)", 10, 20, { gold: 3000 }, "gameplay.html"], ["arena", "Luận kiếm", "Luận kiếm 3 trận", 3, 20, { items: [["linhdan", 10]] }, "loi-dai.html"],
   ["dungeon", "Hắc Mộc Nhai", "Đánh boss 1 lần", 1, 20, { items: [["gaquay", 1]] }, "pho-ban.html"], ["recruit", "Phục Hổ Lâu", "Thu nhận đệ tử 1 lần", 1, 15, { gold: 2000 }, "chieu-mo.html"],
-  ["visit", "Thăm bái cao thủ", "Thăm bái cao thủ 1 lần", 1, 15, { gold: 3000 }, "su-kien.html#thambai"], ["thantai", "Đón Thần tài", "Quay Thần tài 1 lần", 1, 10, { gold: 1000 }, "su-kien.html#thantai"], ["kyngo", "Kỳ Ngộ", "Gặp Kỳ Ngộ khi hành tẩu", 1, 15, { items: [["boiduong", 5]] }, "gameplay.html"]];
+  ["visit", "Thăm bái cao thủ", "Thăm bái cao thủ 1 lần", 1, 15, { gold: 3000 }, "su-kien.html#thambai"], ["thantai", "Đón Thần tài", "Quay Thần tài 1 lần", 1, 10, { gold: 1000 }, "su-kien.html#thantai"], ["kyngo", "Kỳ Ngộ", "Gặp Kỳ Ngộ khi hành tẩu", 1, 15, { items: [["boiduong", 5]] }, "gameplay.html"],
+  ["bangchien", "Bang Chiến", "Đánh 1 trận Bang Chiến", 1, 20, { items: [["stone", 8]] }, "bang-hoi.html#bangchien"],
+  ["tongkim", "Tống Kim", "Đánh 2 trận Tống Kim (cứ điểm/tuần tra)", 2, 20, { items: [["tantrang1", 2]] }, "tong-kim.html"]];
 const BOX = [[30, "📦", { gold: 3000 }], [60, "🧰", { items: [["linhdan", 20]] }], [100, "🎁", { ingot: 30, items: [["bitich", 1]] }]];
+const lvK = 1 + C.lv / 20; for (const d of DAILY) { const r = d[5]; if (r.gold) r.gold = Math.round(r.gold * lvK); } // v1.6: thưởng hằng ngày theo cấp
+for (const b of BOX) if (b[2].gold) b[2].gold = Math.round(b[2].gold * lvK);
 const rwTxt = (r) => [r.gold && `⚪${fmt(r.gold)}`, r.ingot && `🔶${r.ingot}`, ...(r.items || []).map(([i, n]) => `${ITEMS[i].icon}${ITEMS[i].name}×${n}`)].filter(Boolean).join(" · ");
-scr.innerHTML = `<div id="bg"></div><div id="wrap"><div class="tabs" id="tabs" style="padding:0"><button data-t="main" class="on">Chính tuyến</button><button data-t="daily">Hằng ngày</button></div><div id="act" class="paper"></div><div id="list"></div></div>`;
+scr.innerHTML = `<div id="bg"></div><div id="wrap"><div class="tabs" id="tabs" style="padding:0"><button data-t="main" class="on">Chính tuyến</button><button data-t="daily">Hằng ngày</button><button data-t="kd">Kỳ Duyên</button></div><div id="act" class="paper"></div><div id="list"></div></div>`;
 let tab = "main";
 const pts = () => DAILY.filter(([k]) => S.dq.got.includes(k)).reduce((a, x) => a + x[4], 0);
 function draw() {
   const act = $("#act"); act.style.display = tab === "daily" ? "flex" : "none";
   act.innerHTML = `<b>Năng động<br><span style="color:#c8200e;font-size:16px">${pts()}</span></b><div class="bx">${BOX.map(([n, ic], i) => `<div data-b="${i}" class="${pts() >= n && !S.dq.box.includes(i) ? "" : "off"}">${S.dq.box.includes(i) ? "✅" : ic}<small>${n}</small></div>`).join("")}</div>`;
-  if (tab === "main") { const cur = MAIN.findIndex(([id]) => !S.mq.includes(id));
-    $("#list").innerHTML = MAIN.map(([id, nm, ds, fn, rw, go], i) => { const [v, n] = fn(), got = S.mq.includes(id), ok = v >= n;
-      if (i > cur + 2 && !got) return ""; return `<div class="goldrow q ${got ? "done" : ""}"><div class="grow"><h4>${i + 1}. ${nm}</h4><div class="ds">${ds} (${fmt(Math.min(v, n))}/${fmt(n)})</div><div class="bar"><i style="width:${Math.min(100, v / n * 100)}%"></i></div><div class="ds">${rwTxt(rw)}</div></div>
+  if (tab === "main") { const open = MAIN.filter(([id]) => !S.mq.includes(id)), shown = new Set(open.slice(0, 6).map((x) => x[0])), doneN = MAIN.length - open.length; let lastRank = -2;
+    $("#list").innerHTML = `<div class="paper" style="padding:6px 8px;margin:4px 0;font-size:12px">Chính tuyến: <b>${doneN}/${MAIN.length}</b> · Hồi ${RANKS.map((r) => `<span style="color:${r.color};font-weight:800">${r.name}</span>`).join(" → ")} (cấp 1–50 / 51–100 / 101–150 / 151–200)</div>` + MAIN.map(([id, nm, ds, fn, rw, go, rank], i) => { const got = S.mq.includes(id);
+      if (!shown.has(id)) return ""; const [v, n] = fn(), ok = v >= n; const rr = rank ?? -1;
+      const hdr = rr !== lastRank ? ((lastRank = rr), `<div style="margin:8px 2px 2px;font:900 italic 14px 'Noto Serif',serif;color:${rr < 0 ? "#cfe" : RANKS[rr].color};text-shadow:0 1px 2px #000">${rr < 0 ? "Hồi Tân Thủ" : `Hồi ${RANKS[rr].name} · cấp ${[1, 51, 101, 151][rr]}–${[50, 100, 150, 200][rr]}`}</div>`) : "";
+      return hdr + `<div class="goldrow q ${got ? "done" : ""}"><div class="grow"><h4>${i + 1}. ${nm}${rr >= 0 ? ` <span style="background:${RANKS[rr].color};color:#fff;border-radius:3px;padding:0 4px;font-size:10px">${RANKS[rr].name}</span>` : ""}</h4><div class="ds">${ds} (${fmt(Math.min(v, n))}/${fmt(n)})</div><div class="bar"><i style="width:${Math.min(100, v / n * 100)}%"></i></div><div class="ds">${rwTxt(rw)}</div></div>
         ${got ? "✅" : ok ? `<button class="btn sm" data-m="${id}">Nhận</button>` : `<a class="bdanh" style="width:52px;height:30px;display:flex;align-items:center;justify-content:center;text-decoration:none" href="${go}">Đi</a>`}</div>`; }).join(""); }
   else $("#list").innerHTML = DAILY.map(([k, nm, ds, n, p, rw, go]) => { const v = S.dq[k] || 0, got = S.dq.got.includes(k), ok = v >= n;
     return `<div class="goldrow q ${got ? "done" : ""}"><div class="grow"><h4>${nm} <span style="font-size:11px">+${p} năng động</span></h4><div class="ds">${ds} (${Math.min(v, n)}/${n})</div><div class="bar"><i style="width:${Math.min(100, v / n * 100)}%"></i></div><div class="ds">${rwTxt(rw)}</div></div>
       ${got ? "✅" : ok ? `<button class="btn sm" data-d="${k}">Nhận</button>` : `<a class="bdanh" style="width:52px;height:30px;display:flex;align-items:center;justify-content:center;text-decoration:none" href="${go}">Đi</a>`}</div>`; }).join("") + `<div class="center small" style="color:#cfe">Làm mới lúc 0h mỗi ngày.</div>`;
+  if (tab === "kd") drawKd();
   refreshTop();
 }
+/* v1.6 Kỳ Duyên: 4 nhiệm vụ phẩm B/A/S/SS, đếm từ lúc nhận; làm mới miễn phí 1 lần/ngày, sau đó 20 KNB */
+function newKd() { const r = kdRankRoll(C.lv), t = KY_DUYEN[Math.floor(Math.random() * KY_DUYEN.length)]; return { k: t[0], r, n: t[3][r], base: S.cnt?.[t[0]] || 0, rw: kdReward(r, C.lv) }; }
+function drawKd() { S.kd ||= { list: [], day: "", free: 1 }; if (S.kd.day !== d) { S.kd.day = d; S.kd.free = 1; } while (S.kd.list.length < 4) S.kd.list.push(newKd()); save();
+  $("#list").innerHTML = `<div class="paper" style="padding:6px 8px;margin:4px 0;font-size:12px;display:flex;align-items:center;gap:6px"><span class="grow">Kỳ Duyên: phẩm càng cao thưởng càng lớn (S có Rương Bí Kíp, SS thêm Đột Phá Đan). Tỉ lệ phẩm tăng theo cấp chưởng môn.</span><button class="btn sm" id="kdRf">${S.kd.free ? "Làm mới (miễn phí)" : "Làm mới 🔶20"}</button></div>` +
+    S.kd.list.map((q, i) => { const t = KY_DUYEN.find((x) => x[0] === q.k), v = Math.max(0, (S.cnt?.[q.k] || 0) - q.base), ok = v >= q.n, R = RANKS[q.r];
+      return `<div class="goldrow q" style="border-left:5px solid ${R.color}"><div class="grow"><h4><span style="background:${R.color};color:#fff;border-radius:3px;padding:0 5px">${R.name}</span> ${t[1]}</h4><div class="ds">${t[2].replace("{n}", q.n)} (${Math.min(v, q.n)}/${q.n})</div><div class="bar"><i style="width:${Math.min(100, v / q.n * 100)}%"></i></div><div class="ds">${rwTxt(q.rw)}</div></div>
+        ${ok ? `<button class="btn sm" data-kd="${i}">Nhận</button>` : `<a class="bdanh" style="width:52px;height:30px;display:flex;align-items:center;justify-content:center;text-decoration:none" href="${{ trip: "gameplay.html", arena: "loi-dai.html", dungeon: "pho-ban.html", recruit: "chieu-mo.html", tuluyen: "bi-kip.html#bikip", renluyen: "luyen-khi.html", thamngo: "bi-kip.html", tower: "thap-cong-pha.html" }[q.k]}">Đi</a>`}</div>`; }).join("");
+  $("#kdRf").onclick = () => { if (!S.kd.free) { if (C.ingot < 20) return toast("Không đủ KNB"); C.ingot -= 20; S.vipSpent = (S.vipSpent || 0) + 20; } else S.kd.free = 0;
+    S.kd.list = S.kd.list.map((q) => ((S.cnt?.[q.k] || 0) - q.base >= q.n ? q : newKd())); save(); draw(); };
+}
 $("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t; document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
-document.body.addEventListener("click", async (e) => { const t = e.target.closest("[data-m],[data-d],[data-b]"); if (!t) return; let g;
+document.body.addEventListener("click", async (e) => { const t = e.target.closest("[data-m],[data-d],[data-b],[data-kd]"); if (!t) return; let g;
   if (t.dataset.m) { const q = MAIN.find((x) => x[0] === t.dataset.m); S.mq.push(q[0]); g = grant(q[4]); }
   if (t.dataset.d) { const q = DAILY.find((x) => x[0] === t.dataset.d); S.dq.got.push(q[0]); g = grant(q[5]); }
+  if (t.dataset.kd) { const i = +t.dataset.kd, q = S.kd.list[i]; if ((S.cnt?.[q.k] || 0) - q.base < q.n) return; g = grant(q.rw); S.kd.list[i] = newKd(); S.kd.done = (S.kd.done || 0) + 1; }
   if (t.dataset.b) { const i = +t.dataset.b; if (t.classList.contains("off")) return toast(S.dq.box.includes(i) ? "Đã nhận" : `Cần ${BOX[i][0]} năng động`); S.dq.box.push(i); g = grant(BOX[i][2]); }
   save(); draw(); if (g) await rewardPopup(g.lines); });
 draw();

@@ -15,8 +15,9 @@
 </style></head><body>
 <script type="module">
 import { mountShell, $, fmt, por, qColor, paper, toast, refreshTop } from "./js/shell.js";
-import { load, save, heroStats, unitPower, count, nurture, nurtureCost, swapHeroes, fatesOf } from "./js/state.js";
-import { HERO, HQ, ROLES, SECT, FATES, heroBio, expNeed, heroBaseStats, heroStatsAt, HERO_VARIANTS, RANK_STATS, fmtDmg } from "./js/data.js";
+import { load, save, heroStats, unitPower, count, nurture, nurtureCost, swapHeroes, fatesOf, heroAutoEquip, equipScore, ultPathSet, ultPathCost, bkByUid, HERO_SLOTS } from "./js/state.js";
+import { HERO, HQ, ROLES, SECT, FATES, heroBio, expNeed, heroBaseStats, heroStatsAt, HERO_VARIANTS, RANK_STATS, fmtDmg, HE_ICON, equipHe, ensureEquip, subLineTxt, bonusTxt, EQ_SET, QUALITY, ITEMS, BK, RANKS, bkSlotLv, bkFxTxt, ULT_PATH } from "./js/data.js";
+import { aoeBuffHtml, bindAoeBuff } from "./js/war.js";
 const scr = mountShell({ nav: "mphai", sub: "de-tu.html" }); const S = load();
 const ids = Object.keys(S.heroes).sort((a, b) => HERO[b].q - HERO[a].q || S.heroes[b].lv - S.heroes[a].lv);
 let sel = new URLSearchParams(location.search).get("h"); if (!S.heroes[sel]) sel = S.team.find(Boolean) || ids[0];
@@ -40,13 +41,32 @@ function draw() {
         + row("🎯 Bạo", u.crit, avg.crit, 1) + row("🌀 Né", u.dodge, avg.dodge, 1) + row("🩸 Hút máu", u.lifesteal, avg.lifesteal, 1) + row("🛡️ Kháng", u.resist, avg.resist, 1)
         + `<div class="small">Biến thể <b>${u.varName}</b> ×${HERO_VARIANTS[u.var].mul} (chiêu mộ roll: Thường 70% · Tốt 22% · Cực phẩm 8%). Ở Lv200 dự kiến: ❤️ ${fmt(heroStatsAt(h, 200, my.star, u.var).hp)} · ⚔️ ${fmt(heroStatsAt(h, 200, my.star, u.var).atk)} · damage tuyệt kỹ ~${fmtDmg(heroStatsAt(h, 200, my.star, u.var).atk * 2.5)}.</div>`; })()}</div>
     <div class="sec">${heroBio(sel)}</div>
-    <div class="sec"><h5>Tuyệt kỹ</h5><br><b>${h.skill.name}</b> (Lv ${my.sk || 1}) – ${KIND[h.skill.kind]}${h.skill.mult ? `, ${Math.round(u.skill.mult * 100)}% công` : ""}.</div>
+    <div class="sec"><h5>Tuyệt kỹ</h5><br><b>${h.skill.name}</b> (Lv ${my.sk || 1}) – ${KIND[u.skill.kind]}${u.skill.mult ? `, ${Math.round(u.skill.mult * 100)}% công` : ""} · hệ ${HE_ICON[u.he]} ${u.he}.
+      ${[100, 200].map((tier) => { const cur = my.ultPath?.[tier], lock = (my.sk || 1) < tier, c = ultPathCost(tier);
+        return `<div class="fate">Tầng ${tier}: ${lock ? `🔒 đạt tầng ${tier} để chọn hướng` : cur ? `đang theo <b>${ULT_PATH[cur].name}</b> (đổi tốn ⚪${fmt(c.gold)} + ${ITEMS[c.page.id].icon}×${c.page.n})` : "chưa chọn hướng (lần đầu miễn phí)"}
+        ${lock ? "" : `<span class="row" style="gap:4px;margin-top:3px">${["A", "B"].map((k) => `<button class="btn sm ${cur === k ? "green" : "blue"}" data-ult="${tier}:${k}">${ULT_PATH[k].name}</button>`).join("")}</span><span class="small">${ULT_PATH.A.desc} · ${ULT_PATH.B.desc}</span>`}</div>`; }).join("")}
+      <a class="btn sm blue" href="bi-kip.html?h=${sel}">Tham ngộ / bí kíp</a></div>
+    <div class="sec"><h5>Skill AOE + Buff (v1.8)</h5><br>${aoeBuffHtml(S, sel)}</div>
+    <div class="sec"><h5>Trang bị + bí kíp</h5> <button class="btn sm green" id="bAutoEq" style="float:right">Mặc nhanh bộ mạnh nhất</button><br>
+      ${HERO_SLOTS.map(([k, n, ic]) => { const it = my.eq?.[k]; if (!it) return `<div class="fate off">${ic} ${n}: chưa mặc</div>`; ensureEquip(it);
+        return `<div class="fate">${ic} <b style="color:${QUALITY[it.q].color}">${it.name}${it.plus ? " +" + it.plus : ""}</b> Lv${it.lv} · ${HE_ICON[equipHe(it)]}${equipHe(it)}${it.set && EQ_SET[it.set] ? " · Bộ " + EQ_SET[it.set].name : ""} · điểm ${fmt(equipScore(it))}${it.subLines.length ? `<br>✦ ${it.subLines.map(subLineTxt).join(" · ")}` : ""}${it.gems.some(Boolean) ? `<br>💎 ${it.gems.filter(Boolean).map((g) => ITEMS[g].name).join(" · ")}` : ""}</div>`; }).join("")}
+      ${bonusTxt(u.eqBonus) ? `<div class="fate">Tổng bonus bộ/dòng phụ/đá: <b>${bonusTxt(u.eqBonus)}</b>${u.eqBonus.lines.length ? ` (${u.eqBonus.lines.map((l) => `${l.name} ${l.n} món${l.got.length ? " ✔" + l.got.join("/") : ""}`).join(" · ")})` : ""}</div>` : ""}
+      <div class="fate">📚 Bí kíp: ${[0, 1, 2, 3].map((i) => { const b = my.bks?.[i] && bkByUid(my.bks[i]);
+        return my.lv < bkSlotLv[i] ? `🔒 ô ${i + 1} (cấp ${bkSlotLv[i]})` : b ? `${BK[b.id].icon} ${BK[b.id].name} [${RANKS[BK[b.id].r].name}] Lv${b.lv}${bkFxTxt(b) ? " ✨" + bkFxTxt(b) : ""}` : `ô ${i + 1} trống`; }).join(" · ")}</div></div>
     <div class="sec"><h5>Duyên phận</h5> <a class="btn sm blue" href="doi-hinh.html" style="float:right">Đội hình</a><br>${fates.length ? fates.map((f) => { const o = f.a === sel ? f.b : f.a, on = inT && S.team.includes(o);
       return `<div class="fate ${on ? "on" : "off"}">◆ <b>${f.name}</b>: cùng ra trận với ${HERO[o].name}${S.heroes[o] ? "" : " (chưa có)"} → công, sinh lực +15% ${on ? "✔" : ""}</div>`; }).join("") : `<div class="fate off">Đệ tử này chưa có duyên phận.</div>`}</div>
     <div class="sec"><h5>Bồi dưỡng</h5> <span class="small">bậc ${bd}/20 · mỗi bậc +2% mọi chỉ số</span><div class="nur">${Array.from({ length: 20 }, (_, i) => `<i class="${i < bd ? "on" : ""}"></i>`).join("")}</div>
       <span class="small">Cần 🔴 Bồi Dưỡng Đan ×${nurtureCost(bd)} (có ${count("boiduong")})</span></div>
     <div class="row mt" style="justify-content:center;gap:12px"><button class="btn red" id="bBd">Bồi dưỡng</button><button class="btn" id="bSw">Đổi đệ tử</button></div>`;
+  bindAoeBuff($("#card"), S, () => { refreshTop(); draw(); });
   $("#row").querySelectorAll(".por").forEach((e) => (e.onclick = () => { sel = e.dataset.id; history.replaceState(0, "", "?h=" + sel); draw(); }));
+  $("#card").querySelectorAll("[data-ult]").forEach((b) => (b.onclick = async () => { const [tier, k] = b.dataset.ult.split(":");
+    if (my.ultPath?.[tier] && my.ultPath[tier] !== k && (await paper(`<div class="center">Đổi hướng tuyệt kỹ tầng ${tier} sang <b>${ULT_PATH[k].name}</b>?<br><span class="small">Tốn ⚪${fmt(ultPathCost(+tier).gold)} + ${ITEMS[ultPathCost(+tier).page.id].name} ×${ultPathCost(+tier).page.n}</span></div>`, [["Hủy", "red", 0], ["Đổi hướng", "", 1]])) !== 1) return;
+    const r = ultPathSet(sel, +tier, k);
+    toast({ ok: `✨ Tuyệt kỹ tầng ${tier}: ${ULT_PATH[k].name}`, same: "Đang theo hướng này", lock: "Chưa đạt tầng yêu cầu", gold: "Không đủ bạc", page: "Thiếu Tàn Trang" }[r] || r);
+    save(); refreshTop(); draw(); }));
+  $("#bAutoEq").onclick = () => { const n = heroAutoEquip(sel); save(); draw();
+    toast(n ? `⚔️ Đã mặc nhanh ${n} món mạnh nhất từ túi` : "Đang mặc bộ mạnh nhất trong túi rồi"); };
   $("#bBd").onclick = () => { const r = nurture(sel); toast({ ok: `${h.name} bồi dưỡng thành công!`, item: "Thiếu Bồi Dưỡng Đan (mua ở Chợ / Mộng Minh Chủ)", max: "Đã bồi dưỡng tối đa" }[r]); save(); draw(); };
   $("#bSw").onclick = async () => { const others = ids.filter((x) => x !== sel); if (!others.length) return toast("Cần ít nhất 2 đệ tử");
     const pick = await paper(`<div class="small center">Đổi đệ tử: hoán đổi <b>cấp, kinh nghiệm, bồi dưỡng, bí kíp</b> giữa ${h.name} và đệ tử được chọn. Tốn 🔶 50 KNB.</div>` + others.map((id) => `<div class="itemrow"><div class="por" style="background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].lv}</span></div><div class="grow"><b>${HERO[id].name}</b><br><span class="small">bồi dưỡng ${S.heroes[id].bd || 0} · bí kíp ${S.heroes[id].sk || 1}</span></div></div>`).join(""),

@@ -12,7 +12,7 @@
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
 import { mountShell, $, fmt, toast, showLoading, rewardPopup } from "./js/shell.js";
-import { load, save, grant, questProgress, heroStats, teamPower, dq, addEquip, vipPerks } from "./js/state.js";
+import { load, save, grant, questProgress, heroStats, teamPower, dq, addEquip, vipPerks, dropV17, reserveIds, reserveData, heroExp } from "./js/state.js";
 import { HERO, DUNGEONS, makeEquip, QUALITY, expNeed } from "./js/data.js";
 import { DIFFS, ensurePve, weeklyBoss, WEEKLY_TIERS, dailyChallenge, challengeOk } from "./js/pvp.js";
 const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char;
@@ -59,7 +59,8 @@ async function sweep(d) {
   const rw = rewardOf(d), tier = Math.min(200, Math.max(20, Math.floor(d.lv / 20) * 20));
   const g = grant({ gold: rw.gold, exp: rw.exp, items: [["linhdan", 3], ["stone", 3], ["danhd" + tier, 1]] });
   const e = makeEquip(null, d.lv, PV.diff === "acmong" ? 4 : d.lv >= 100 ? 3 : 2); addEquip(e);
-  save(); await rewardPopup([...g.lines, `Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> (quét ${d.name})`], "Quét phụ bản"); draw();
+  const d17 = dropV17(d.lv, true);
+  save(); await rewardPopup([...g.lines, ...d17, `Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> (quét ${d.name})`], "Quét phụ bản"); draw();
 }
 async function fight(d, opt = {}) {
   if ((D2.tries[d.id] || 0) >= TRIES) return toast("Hết lượt hôm nay cho phụ bản này");
@@ -68,7 +69,7 @@ async function fight(d, opt = {}) {
   const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]);
   document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`);
   const W = await World.create({ shadow: S.settings.shadow !== false }); CM.buildForest(W);
-  const need = [...new Set([...S.team.filter(Boolean).map((id) => HERO[id].model), d.model, "ngua"])].filter((k) => !W.res[k]);
+  const need = [...new Set([...[...S.team.filter(Boolean), ...reserveIds(S)].map((id) => HERO[id].model), d.model, "ngua"])].filter((k) => !W.res[k]);
   const ld = showLoading("Đang vào " + d.name + "…", () => { $("#bw").style.display = "none"; });
   await W.loadModels(need, (k) => ld.set(k, `Tải model ${Math.round(k * need.length)}/${need.length} (lần sau có cache)`)); ld.done();
   HM.battleCamera(W, "forest"); W.run();
@@ -78,7 +79,7 @@ async function fight(d, opt = {}) {
   const boss = { name: d.boss, lv: d.lv, model: d.model, tint: d.tint, h: d.h, minions: d.minions, lines: d.lines, melee: true, role: d.role, slot: 1, boss: true,
     hp: Math.round(17000 * k * (d.lv >= 200 ? 1.35 : 1) * dm), atk: Math.round(120 * k * Math.sqrt(dm)), def: Math.round(34 * k * Math.sqrt(dm)), spd: 92, crit: 0.1, skill: d.skill, vfx: d.vfx };
   H.bind(b, C.name, d.boss);
-  b.setup(S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean), [boss]);
+  b.setup(S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean), [boss], reserveData(S));
   const B = b.units.find((u) => u.side === "B"); $("#bossBar").style.display = "block"; $("#bn").textContent = ""; $("#bossBar .b").style.display = "none";
   let dealt = 0; W.on("damage", (s, t, dmg) => { if (t === B) dealt += dmg; $("#bb").style.width = (B.hp / B.maxHp * 100) + "%"; $("#dmg").textContent = "Sát thương của bạn: " + fmt(dealt); });
   const res = await b.run(); b.setSpeed(1); H.show(false); $("#bossBar").style.display = "none";
@@ -91,19 +92,20 @@ async function fight(d, opt = {}) {
   if (B.dead) { D2.cleared[d.id] = true; PV.diffCleared[d.id + ":" + PV.diff] = true;
     if (PV.diff === "acmong") PV.acmongClears++;
     const e = makeEquip(null, d.lv, PV.diff === "acmong" ? 4 : d.lv >= 100 ? 3 : 2); addEquip(e);
-    extra.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> · mở Quét ${DIFFS[PV.diff].name}`);
+    extra.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> · mở Quét ${DIFFS[PV.diff].name}`, ...dropV17(d.lv, true));
     if (!PV.challenge.done && !challengeOk(S, CH)) { PV.challenge.done = true; PV.challengesDone++;
       const g = grant(CH.reward); extra.push(`🎯 Hoàn thành thử thách "${CH.name}": ${g.lines.join(" · ")}`); } }
   if (opt.weekly) { PV.weekly.dmg = Math.max(PV.weekly.dmg, dealt);
     WEEKLY_TIERS.forEach((t, i) => { if (frac >= t.frac && !PV.weekly.claimed.includes(i)) { PV.weekly.claimed.push(i);
       const g = grant(t.reward); extra.push(`👑 Mốc boss tuần "${t.name}": ${g.lines.join(" · ")}`); } }); }
   const tier = Math.min(200, Math.max(20, Math.floor(d.lv / 20) * 20));
+  heroExp(res.fielded?.length ? res.fielded : S.team.filter(Boolean), Math.round(exp * 3));
   grant({ gold: silver, exp, items: [["linhdan", 2 + Math.floor(frac * 4)], ["danhd" + tier, 1],
     ...(B.dead ? [["ruongbaovat", 1], ["linhqua", Math.max(2, Math.floor(d.lv / 20))],
       ...(Math.random() < 0.5 ? [["ruong" + tier, 1]] : []), ...(Math.random() < 0.3 ? [["chiakhoa" + tier, 1]] : [])] : [])] });
   save();
-  await HM.resultScreen({ win: B.dead, stars: B.dead ? 3 : 1, silver, exp, heroes: S.team.filter(Boolean).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })),
-    extra: (res?.combo ? `Liên kích x${res.combo.best} · chuỗi ${res.combo.chains} · phản ứng ${res.combo.reactions}. ` : "") + `Tổng sát thương ${fmt(dealt)} (${(frac * 100).toFixed(1)}% máu boss)${extra.length ? " · " + extra.join(" · ") : ""}` });
+  await HM.resultScreen({ win: B.dead, stars: B.dead ? 3 : 1, silver, exp, heroes: (res.fielded?.length ? res.fielded : S.team.filter(Boolean)).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: Math.round(exp * 3) })),
+    extra: (res?.subs ? `🔄 Dự bị ra thay ${res.subs} lần (còn ${res.reserveLeft}). ` : "") + (res?.combo ? `Liên kích x${res.combo.best} · chuỗi ${res.combo.chains} · phản ứng ${res.combo.reactions}. ` : "") + `Tổng sát thương ${fmt(dealt)} (${(frac * 100).toFixed(1)}% máu boss)${extra.length ? " · " + extra.join(" · ") : ""}` });
   location.reload();
 }
 $("#app").insertAdjacentHTML("beforeend", `<div id="bw"><canvas id="c"></canvas><div id="ov"></div><div id="bossBar"><b id="bn"></b><div class="b"><i id="bb"></i></div><span id="dmg"></span></div></div>`);

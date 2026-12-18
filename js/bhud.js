@@ -2,7 +2,7 @@
 import { SECT as VS } from "./vfx/vl-vfx.js";
 import { toast } from "./ui.js";
 import { Audio } from "./audio.js";
-import { HERO, SKILL_KIT, skillInfo, TITLES } from "./data.js";
+import { HERO, SKILL_KIT, skillInfo, TITLES, SECT_BUFF2 } from "./data.js";
 import { tierOf } from "./combo.js";
 export function mountBattleHUD(S, o = {}) {
   if (!document.getElementById("bt")) (document.getElementById("app") || document.body).insertAdjacentHTML("beforeend", `<div id="dim"></div><div id="bt"><div id="bTime"></div><div id="bBtns"><button id="autoB">Tự động</button><button id="skipB" class="ghost">Bỏ qua</button></div>
@@ -35,7 +35,7 @@ export function mountBattleHUD(S, o = {}) {
 </style>`);
   const $ = (id) => document.getElementById(id);
   let battle = null, names = { A: "", B: "" };
-  const sum = (side, k) => battle.units.filter((u) => u.side === side).reduce((a, u) => a + Math.max(0, u[k]), 0);
+  const sum = (side, k) => battle.units.filter((u) => u.side === side && !u.dead).reduce((a, u) => a + Math.max(0, u[k]), 0);
   const H = {
     show(v) { $("bt").style.display = v ? "block" : "none"; if (!v) { $("dim").classList.remove("on"); H.inspect(null); ["bossBar2", "comboN", "jointB"].forEach((k) => ($(k).style.display = "none")); } },
     bind(b, nA, nB) { battle = b; window.__battle = b; names = { A: nA, B: nB }; Audio.bgm("battle"); if (!b.w._sndHook) { b.w._sndHook = 1; let last = 0, lastDie = 0, lastHeal = 0;
@@ -70,12 +70,18 @@ export function mountBattleHUD(S, o = {}) {
       const slots = SKILL_KIT.filter((k) => lv >= k.unlock), key = sect + ":" + slots.map((k) => k.slot).join(",");
       if (bar.dataset.key !== key) { bar.dataset.key = key;
         bar.innerHTML = slots.map((k) => { const info = skillInfo(sect, k.slot, S.skills?.[k.slot] || 1);
-          return `<button data-slot="${k.slot}" title="${info.name}">${k.slot + 1}<small>${info.baseName.slice(0, 7)}</small><span class="cdt"></span></button>`; }).join("");
-        bar.querySelectorAll("button").forEach((btn) => (btn.onpointerdown = () => { const slot = +btn.dataset.slot;
+          return `<button data-slot="${k.slot}" title="${info.name}">${k.slot + 1}<small>${info.baseName.slice(0, 7)}</small><span class="cdt"></span></button>`; }).join("")
+          + `<button data-sectbuff="1" title="${SECT_BUFF2[sect]?.name || "Buff phái"} Lv${S.sectBuffLv || 1}">🛡️<small>Buff phái</small><span class="cdt"></span></button>`;
+        const sbBtn = bar.querySelector("[data-sectbuff]");
+        if (sbBtn) sbBtn.onpointerdown = () => { if ((battle.sectBuffCd || 0) > 0) return toast("Buff phái đang hồi " + Math.ceil(battle.sectBuffCd) + "s");
+          if (!battle.castSectBuff(true)) toast("Chưa tung được buff phái"); H.skBar(); };
+        bar.querySelectorAll("button[data-slot]").forEach((btn) => (btn.onpointerdown = () => { const slot = +btn.dataset.slot;
           if ((battle.skillCd?.[slot] || 0) > 0) return toast("Chiêu đang hồi");
           battle.auto = false; $("autoB").classList.remove("on"); S.settings.auto = false;
           if (!battle.castSectSkill(slot, true)) toast("Chưa tung được chiêu"); H.skBar(); })); }
-      bar.querySelectorAll("button").forEach((btn) => { const slot = +btn.dataset.slot, cd = battle.skillCd?.[slot] || 0;
+      bar.querySelectorAll("button[data-sectbuff]").forEach((btn) => { const cd = battle.sectBuffCd || 0;
+        btn.classList.toggle("cd", cd > 0); btn.querySelector(".cdt").textContent = cd > 0 ? Math.ceil(cd) : ""; });
+      bar.querySelectorAll("button[data-slot]").forEach((btn) => { const slot = +btn.dataset.slot, cd = battle.skillCd?.[slot] || 0;
         btn.classList.toggle("cd", cd > 0); btn.classList.toggle("hint", !!battle.hints?.includes(slot));
         btn.querySelector(".cdt").textContent = cd > 0 ? Math.ceil(cd) : ""; }); },
     joint(u, p, name) { Audio.joint("fate"); const el = $("jointB"); el.innerHTML = `<div class="t">HỢP KÍCH</div><div class="n">${name}</div><div class="p">${u.name} ✦ ${p.name}</div>`; el.style.display = "block";
@@ -101,13 +107,15 @@ export function mountBattleHUD(S, o = {}) {
       $("hpA").style.width = (ap / am * 100) + "%"; $("hpB").style.width = (bp / bm * 100) + "%";
       $("ktA").style.width = battle.kt.A + "%"; $("ktB").style.width = battle.kt.B + "%";
       const _tt = TITLES.find((t) => t.id === S.title);
-      $("tnA").innerHTML = `${_tt ? `<span style="color:${_tt.color};font-weight:800">「${_tt.name}」</span> ` : ""}${names.A}<small>${Math.round(ap).toLocaleString("vi-VN")}</small>`; $("tnB").innerHTML = `<small>${Math.round(bp).toLocaleString("vi-VN")}</small>${names.B}`;
+      const rsv = battle.reserveLeft ? battle.reserveLeft("A") : 0, rsvB = battle.reserveLeft ? battle.reserveLeft("B") : 0;
+      $("tnA").innerHTML = `${_tt ? `<span style="color:${_tt.color};font-weight:800">「${_tt.name}」</span> ` : ""}${names.A}${rsv ? ` <small style="color:#7affd4">🔄 dự bị ${rsv}</small>` : ""}<small>${Math.round(ap).toLocaleString("vi-VN")}</small>`; $("tnB").innerHTML = `<small>${Math.round(bp).toLocaleString("vi-VN")}</small>${names.B}${rsvB ? ` <small style="color:#ffb03a">🔄 dự bị ${rsvB}</small>` : ""}`;
       $("apche").style.visibility = ap / am > bp / bm + 0.15 ? "visible" : "hidden";
-      const A = battle.units.filter((u) => u.side === "A");
+      const A = battle.units.filter((u) => u.side === "A" && !u.dead); // người chết được dự bị thay, chân dung hiện người đang trên sân
       $("por").innerHTML = A.map((u) => { const i = battle.units.indexOf(u), V = VS[u.vs]?.colors || VS.vodang.colors, C = 2 * Math.PI * 24;
         return `<div class="pt ${u.dead ? "dead" : ""} ${u.rage >= 100 && !u.dead ? "full" : ""} ${u.queued ? "q" : ""}" data-i="${i}" style="background:radial-gradient(${V.main},${V.edge})" title="${u.name}">
           <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="none" stroke="#000a" stroke-width="3"/><circle cx="26" cy="26" r="24" fill="none" stroke="#ffc23a" stroke-width="3" stroke-dasharray="${C * u.rage / 100} ${C}"/></svg>${u.name.split(" ").slice(-1)[0].slice(0, 3)}</div>`; }).join("");
-      $("por").querySelectorAll(".pt").forEach((p) => (p.onpointerdown = () => { const u = battle.units[+p.dataset.i]; if (u.dead) return; if (u.rage < 100) return toast("Chưa đủ nộ"); u.queued = true; H.por(); }));
+      if (rsv) $("por").insertAdjacentHTML("beforeend", `<div class="pt" title="Dự bị còn ${rsv} đệ tử, tự ra thay khi người trên sân chết" style="background:radial-gradient(#2a7a5a,#0a3a2a);font-size:11px">🔄×${rsv}</div>`);
+      $("por").querySelectorAll(".pt[data-i]").forEach((p) => (p.onpointerdown = () => { const u = battle.units[+p.dataset.i]; if (u.dead) return; if (u.rage < 100) return toast("Chưa đủ nộ"); u.queued = true; H.por(); }));
     }
   };
   $("autoB").onclick = () => { battle.auto = !battle.auto; S.settings.auto = battle.auto; $("autoB").classList.toggle("on", battle.auto); };

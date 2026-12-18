@@ -2,7 +2,7 @@
 // mỗi người có tốc đánh riêng, đánh trúng/bị đánh tích nộ, đủ 100 nộ tung tuyệt kỹ (tối màn hình + tên chiêu chữ tím + hiệu ứng lớn).
 // Tự động hoặc chạm chân dung để tung. Dựng trên World (js/world.js) + MFX (js/fx-mvl.js).
 import { Vector3 } from "@galacean/engine";
-import { ROLES, HQ, FATES, FOES } from "./data.js";
+import { ROLES, HQ, FATES, FOES, SKILL_KIT, skillInfo } from "./data.js";
 import { hitReact, fall, leap, hover, spin, cheer, enrage, tweens } from "./anim.js";
 import { MODELS } from "./world.js";
 import { PET, buildPet, petLvMul } from "./pets.js";
@@ -15,9 +15,9 @@ export const TIME_LIMIT = 90;
 
 /** chỉ số kẻ địch theo cấp (cùng công thức với đệ tử) */
 export function foeStats(f, ch = 1) {
-  const R = ROLES[f.role], q = f.boss ? 2.2 : 0.8 + ch * 0.05, k = q * (1 + 0.09 * (f.lv - 1));
+  const R = ROLES[f.role], q = f.boss ? 2.2 : f.elite ? 1.35 : 0.8 + ch * 0.05, k = q * (1 + 0.09 * (f.lv - 1));
   return { key: f.key, monster: f.monster, minions: f.minions, lines: f.lines, name: f.name, lv: f.lv, model: f.model, tint: f.tint, h: f.h, melee: f.melee, role: f.role, slot: f.slot, boss: f.boss, q: f.boss ? 3 : 0,
-    hp: Math.round(R.hp * k * (f.boss ? 3.2 : 1)), atk: Math.round(R.atk * k), def: Math.round(R.def * k), spd: R.spd - 4, crit: 0.06,
+    hp: Math.round(R.hp * k * (f.boss ? 3.2 : f.elite ? 1.8 : 1)), atk: Math.round(R.atk * k), def: Math.round(R.def * k), spd: R.spd - 4, crit: 0.06,
     skill: { name: f.boss ? "Tuyệt chiêu" : "Liều mạng", kind: f.skill || (f.role === "heal" ? "heal" : f.role === "ctrl" ? "stun" : f.role === "tank" ? "row" : "single"), mult: 1.6 } };
 }
 
@@ -59,7 +59,7 @@ export class Battle {
   /** bong bóng lời thoại trên đầu nhân vật (như boss nói trong video) */
   say(u, text, dur = 2.6) { const W = this.w, d = document.createElement("div"); d.className = "bubble"; d.innerHTML = `<b>${u.name}:</b>${text}`; W.ov.appendChild(d);
     const t0 = W.t, f = () => { if (!d.isConnected) return; if (W.t - t0 > dur || u.gone) return d.remove(); const p = W.project(u.x, u.y + u.h + 0.6, u.z); d.style.left = p.x + "px"; d.style.top = p.y + "px"; requestAnimationFrame(f); }; f(); }
-  run() { this.over = false; this.t = 0; this.o.onLog?.("Khai chiến!"); return new Promise((res) => (this._done = res)); }
+  run() { this.over = false; this.t = 0; this.sectT = 6; this.sectIdx = 0; this.o.onLog?.("Khai chiến!"); return new Promise((res) => (this._done = res)); }
   finish() { if (this.over) return; this.over = true; const win = this.alive("A").length > 0 && !this.alive("B").length;
     for (const u of this.units) if (!u.dead) { u.play("idle", { force: true }); if (u.side === (win ? "A" : "B")) this.w.after(Math.random() * 0.3, () => cheer(u)); }
     this.combo = 0; this.o.onCombo?.(0);
@@ -69,6 +69,7 @@ export class Battle {
     if (!this.alive("A").length || !this.alive("B").length || this.t >= this.limit) return this.finish();
     if (this.combo && (this.comboT -= dt) <= 0) { this.combo = 0; this.o.onCombo?.(0); }
     if (this.boss && !this.boss.dead) this.bossAI(this.boss, dt);
+    this.sectSkillTick(dt);
     if (this.pet) this.petTick(dt);
     for (const u of this.units) {
       if (u.dead) continue; u.cdA -= dt;
@@ -102,6 +103,27 @@ export class Battle {
       const hit = () => { if (t.dead) return; this.w.damage(u, t, this.cm(u)); this.fx.spark(t, col, t.boss ? 1.6 : 1); u.rage = Math.min(100, u.rage + 20); this.o.onUpdate?.(); };
       if (u.melee) hit(); else this.fx.bolt({ x: u.x, z: u.z }, { x: t.x, z: t.z }, col, 0.28, hit); });
     this.w.after(0.5, () => { if (u.state === "attack") u.state = "idle"; });
+  }
+  /** v1.2: kỹ năng phái mở rộng (slot 5-9) tự tung trong trận theo cấp chưởng môn, xoay vòng chiêu đã mở */
+  sectSkillTick(dt) {
+    if ((this.sectT -= dt) > 0) return; this.sectT = 12;
+    let S = null; try { S = JSON.parse(localStorage.getItem("mvl_save_v1")); } catch {}
+    const sect = S?.char?.sect, lv = S?.char?.lv || 1; if (!sect) return;
+    const slots = SKILL_KIT.filter((k) => k.slot >= 4 && lv >= k.unlock).map((k) => k.slot);
+    if (!slots.length) return;
+    const slot = slots[this.sectIdx++ % slots.length], sk = skillInfo(sect, slot, S.skills?.[slot] || 1);
+    const allies = this.alive("A"), foes = this.alive("B"); if (!allies.length || !foes.length) return;
+    const caster = allies[0], W = this.w, V = (VS[sect] || VS.vodang).colors;
+    W.floatText(caster, sk.name + "!", "#d68aff", true); this.o.onLog?.(`<b>Kỹ năng phái</b>: <b style="color:#d68aff">${sk.name}</b>`);
+    this.fx.runeCircle(caster, V.main, 2.2, 1.2); this.fx.pillar(caster, V.main, 1.0);
+    const atkBase = allies.reduce((a, u) => a + u.atk, 0) / allies.length;
+    if (sk.kind === "heal") { for (const a of allies) { a.stun = 0; a.dot = 0; W.heal(a, a.maxHp * 0.18); } }
+    else if (sk.kind === "guard") { for (const a of allies) { a.br = a.br || {}; a.br.sect = 10; a.buffs["b_sect"] = { def: 0.35, atk: 0.12 }; W.heal(a, a.maxHp * 0.06); } }
+    else if (sk.kind === "stun") { const t = foes[0]; W.damage(caster, t, sk.mult * 0.7); if (!t.dead && !t.boss) t.stun = 2; }
+    else { const c = foes.reduce((a, e) => ({ x: a.x + e.x / foes.length, z: a.z + e.z / foes.length }), { x: 0, z: 0 });
+      W.vfx.play(sect, "explosion", { at: new Vector3(c.x, 0, c.z), radius: 2.4, shake: 0.3 });
+      for (const e of foes) W.damage(caster, e, (sk.mult * 0.45) * (atkBase / Math.max(1, caster.atk))); }
+    this.o.onUpdate?.();
   }
   /** boss: đòn Chấn Địa báo trước bằng vòng đỏ, nổi giận dưới 50% máu, gọi thủ hạ dưới 30% */
   bossAI(b, dt) {

@@ -26,6 +26,7 @@
 import { World, HUD3D_CSS } from "./js/world.js";
 import { requireChar, save, stats, addGold, addExp, questProgress, questTurnIn, curQuest, count, useItem, addItem, addEquip, grant, power } from "./js/state.js";
 import { SECT, SKILL_KIT, skillInfo, MOBS, ZONES, NPCS, SPAWN, ITEMS, makeEquip, QUALITY, expNeed, MAIN_QUESTS } from "./js/data.js";
+import { quality } from "./js/perf.js";
 import { toast, fmt, PAGES } from "./js/ui.js";
 const $ = (id) => document.getElementById(id);
 document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}</style>`);
@@ -57,7 +58,7 @@ for (const n of NPCS) { const p = w.nav.nearest(n.x, n.z); const a = w.spawn(n.m
 /* ---------- quái theo vùng */
 const zoneMobs = ZONES.map(() => []);
 function spawnZone(i) { const z = ZONES[i]; const p = w.nav.randomNear(z.x, z.z, z.r); if (!p) return; const m = w.spawnMob(z.mob, p.x, p.z, { zone: z, zi: i }); m.home = { x: z.x, z: z.z }; zoneMobs[i].push(m); }
-ZONES.forEach((z, i) => { for (let k = 0; k < z.n; k++) spawnZone(i); });
+ZONES.forEach((z, i) => { if ((MOBS[z.mob]?.lv || 1) > C.lv + 30) return; const n = quality().tier === "low" ? Math.min(2, z.n) : z.n; for (let k = 0; k < n; k++) spawnZone(i); }); // v1.2: khu quái cấp cao mở theo cấp, mức Thấp ít quái hơn
 
 /* ---------- HUD tĩnh */
 $("ava").style.background = `radial-gradient(#fff3, ${(await import("./js/vfx/vl-vfx.js")).SECT[C.sect].colors.edge})`;
@@ -69,7 +70,11 @@ $("shadowB").textContent = "Bóng: " + (S.settings.shadow !== false ? "bật" : 
 $("shadowB").onclick = () => { S.settings.shadow = S.settings.shadow === false; w.setShadow(S.settings.shadow); $("shadowB").textContent = "Bóng: " + (S.settings.shadow ? "bật" : "tắt"); save(); };
 const VF = (await import("./js/vfx/vl-vfx.js")).SECT[C.sect].colors;
 function drawSkills() {
-  for (let i = 0; i < 4; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i); el.style.display = "";
+  if (!$("s4")) { const row = document.createElement("div"); row.id = "skills2";
+    row.style.cssText = "position:absolute;right:10px;bottom:228px;display:flex;gap:5px;z-index:20";
+    row.innerHTML = [4,5,6,7,8].map((i) => `<div class="sk" id="s${i}" style="position:relative;width:44px;height:44px;font-size:8px"></div>`).join("");
+    document.body.appendChild(row); for (let i = 4; i < 9; i++) $("s" + i).addEventListener("pointerdown", (e) => { e.preventDefault(); useSkill(i); }); }
+  for (let i = 0; i < 9; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i); el.style.display = "";
     el.style.background = `radial-gradient(${VF.main}, ${VF.edge} 70%, #1a0c06)`;
     el.innerHTML = `${k.name}<span class="lv">${C.lv < k.unlock ? "Cấp " + k.unlock : "Lv" + S.skills[i]}</span><div class="cd"></div>`; el.classList.toggle("lock", C.lv < k.unlock); }
 }
@@ -188,7 +193,7 @@ w.on("tick", (dt) => {
   $("expB").firstChild.style.width = (C.exp / expNeed(C.lv) * 100) + "%";
   $("buffs").innerHTML = Object.entries(P.buffs).map(([k, b]) => `<span>${k} ${b.t.toFixed(0)}s</span>`).join("") + Object.entries(P.debuffs).map(([k, b]) => `<span style="border-color:#c33">${k} ${b.t.toFixed(0)}s</span>`).join("");
   $("hpN").textContent = count("hp1"); $("mpN").textContent = count("mp1"); $("cur").innerHTML = `🪙 ${fmt(C.gold)} · 🔶 ${fmt(C.ingot)} · ⚔ ${fmt(power())}`;
-  for (let i = 0; i < 4; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i), cd = P.cd["s" + i] || 0; const c = el.querySelector(".cd");
+  for (let i = 0; i < 9; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i); if (!el) continue; const cd = P.cd["s" + i] || 0; const c = el.querySelector(".cd");
     c.style.setProperty("--p", (cd / k.cd * 100) + "%"); c.textContent = cd > 0 ? Math.ceil(cd) : ""; el.classList.toggle("nomp", P.mp < k.mp); }
   if (w.target && P.dist(w.target) > 30) w.setTarget(null);
   const t = w.target; if (t && !t.dead && t.team !== "n") { $("tgt").style.display = "block"; $("tgtN").innerHTML = `${t.name} <span class="small dim">Cấp ${t.lv}</span> · ${fmt(t.hp)}/${fmt(t.maxHp)}`; $("tgtB").style.width = (t.hp / t.maxHp * 100) + "%"; } else $("tgt").style.display = "none";

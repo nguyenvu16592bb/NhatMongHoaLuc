@@ -18,13 +18,13 @@ export function combatHUD(w, P, S, o = {}) {
   <div class="H" id="log"></div><div class="H" id="joy"><i></i></div>
   <div class="H" id="pots"><button id="hpP">🧪<small id="hpN">0</small></button><button id="mpP">💧<small id="mpN">0</small></button><a class="btn" id="exitB" href="${o.exit || "gameplay.html"}" style="width:52px;height:46px;padding:0;font-size:12px">Thoát</a></div>
   <button class="H" id="autoB">⚔ Tự đánh</button>
-  <div class="H" id="skills"><div class="sk" id="atk">Đánh</div><div class="sk" id="s0"></div><div class="sk" id="s1"></div><div class="sk" id="s2"></div><div class="sk" id="s3"></div></div>`);
-  for (let i = 0; i < 4; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i); el.style.background = `radial-gradient(${V.main}, ${V.edge} 70%, #1a0c06)`;
+  <div class="H" id="skills"><div class="sk" id="atk">Đánh</div><div class="sk" id="s0"></div><div class="sk" id="s1"></div><div class="sk" id="s2"></div><div class="sk" id="s3"></div></div><div class="H" id="skills2" style="right:10px;bottom:228px;display:flex;gap:5px"><div class="sk" id="s4" style="position:relative;width:44px;height:44px;font-size:8px"></div><div class="sk" id="s5" style="position:relative;width:44px;height:44px;font-size:8px"></div><div class="sk" id="s6" style="position:relative;width:44px;height:44px;font-size:8px"></div><div class="sk" id="s7" style="position:relative;width:44px;height:44px;font-size:8px"></div><div class="sk" id="s8" style="position:relative;width:44px;height:44px;font-size:8px"></div></div>`);
+  for (let i = 0; i < 9; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i); el.style.background = `radial-gradient(${V.main}, ${V.edge} 70%, #1a0c06)`;
     el.innerHTML = `${k.name}<span class="lv">${C.lv < k.unlock ? "Cấp " + k.unlock : "Lv" + S.skills[i]}</span><div class="cd"></div>`; el.classList.toggle("lock", C.lv < k.unlock); }
   w.joystick($("joy"));
   const press = (el, fn) => el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
   const use = (i) => { const k = skillInfo(C.sect, i, S.skills[i]); if (C.lv < k.unlock) return toast(`Đạt cấp ${k.unlock} để mở`); w.order("skill", i); };
-  press($("atk"), () => w.order("attack")); for (let i = 0; i < 4; i++) press($("s" + i), () => use(i));
+  press($("atk"), () => w.order("attack")); for (let i = 0; i < 9; i++) press($("s" + i), () => use(i));
   w.on("castResult", (i, r) => { const m = { mp: "Không đủ nội lực", notarget: "Không có mục tiêu" }[r]; if (m) toast(m); });
   w.on("tapGround", (p) => w.goTo(p.x, p.z)); w.on("tapActor", () => w.order("attack"));
   let potCd = 0; const pot = (id) => { if (P.dead || potCd > 0) return; if (!useItem(id)) return toast(`Hết ${ITEMS[id].name}`); potCd = 2;
@@ -40,7 +40,7 @@ export function combatHUD(w, P, S, o = {}) {
     $("mpB").firstElementChild.style.width = (P.mp / P.maxMp * 100) + "%"; $("mpB").lastElementChild.textContent = `${fmt(P.mp)} / ${fmt(P.maxMp)}`;
     $("buffs").innerHTML = Object.entries(P.buffs).map(([k, b]) => `<span>${k} ${b.t.toFixed(0)}s</span>`).join("") + Object.entries(P.debuffs).map(([k, b]) => `<span style="border-color:#c33">${k} ${b.t.toFixed(0)}s</span>`).join("");
     $("hpN").textContent = count("hp1"); $("mpN").textContent = count("mp1");
-    for (let i = 0; i < 4; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i), cd = P.cd["s" + i] || 0, c = el.querySelector(".cd"); c.style.setProperty("--p", (cd / k.cd * 100) + "%"); c.textContent = cd > 0 ? Math.ceil(cd) : ""; el.classList.toggle("nomp", P.mp < k.mp); }
+    for (let i = 0; i < 9; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i), cd = P.cd["s" + i] || 0, c = el.querySelector(".cd"); c.style.setProperty("--p", (cd / k.cd * 100) + "%"); c.textContent = cd > 0 ? Math.ceil(cd) : ""; el.classList.toggle("nomp", P.mp < k.mp); }
     const t = w.target; if (t && !t.dead) { $("tgt").style.display = "block"; $("tgtN").innerHTML = `${t.name} <span class="small dim">Cấp ${t.lv}</span> · ${fmt(t.hp)}/${fmt(t.maxHp)}`; $("tgtB").style.width = (t.hp / t.maxHp * 100) + "%"; } else $("tgt").style.display = "none";
   });
   return {

@@ -341,16 +341,17 @@ export class World {
     if (a.dead || a.lock > 0 || (a.cd["s" + slot] || 0) > 0) return "cd";
     if (a.lv < sk.unlock) return "lock";
     if (a.mp < sk.mp) return "mp";
-    if (sk.kind !== "buff" && (!t || t.dead)) return "notarget";
-    if (sk.kind !== "buff" && a.dist(t) > sk.range + 0.5) return "range";
+    if (!["buff", "heal", "guard"].includes(sk.kind) && (!t || t.dead)) return "notarget";
+    if (!["buff", "heal", "guard"].includes(sk.kind) && a.dist(t) > sk.range + 0.5) return "range";
     a.mp -= sk.mp; a.cd["s" + slot] = sk.cd; const S = a.sect;
-    if (sk.kind === "buff") { this.vfx.play(S, "buff", { caster: a.e }); this.addBuff(a, S, sk.dur); a.lock = 0.4; this.emit("cast", a, slot); return "ok"; }
+    if (sk.kind === "buff" || sk.kind === "guard") { this.vfx.play(S, "buff", { caster: a.e }); this.addBuff(a, S, sk.dur || 10); if (sk.kind === "guard") { a.debuffs = {}; this.heal(a, a.maxHp * 0.08); } a.lock = 0.4; this.emit("cast", a, slot); return "ok"; }
+    if (sk.kind === "heal") { this.vfx.play(S, "buff", { caster: a.e }); a.debuffs = {}; this.heal(a, a.maxHp * (0.22 + 0.01 * (sk.lv - 1))); a.mp = Math.min(a.maxMp, a.mp + a.maxMp * 0.25); a.lock = 0.4; this.emit("cast", a, slot); return "ok"; }
     a.faceTo(t); a.state = "attack";
     const dur = a.play(null, { name: sk.anim, speed: sk.animSpeed, force: true, fade: 0.06 }); a.lock = dur * 0.92; const hitT = dur * sk.hitAt;
     const tp = { x: t.x, z: t.z, y: t.y };
-    if (sk.kind === "single") {
+    if (sk.kind === "single" || sk.kind === "stun") {
       this.after(hitT * 0.55, () => { if (!t.dead) this.vfx.play(S, "attack", { caster: a.e, target: t.e, damage: false }); });
-      this.after(hitT + 0.3, () => { if (!t.dead && !a.dead) this.damage(a, t, sk.mult); });
+      this.after(hitT + 0.3, () => { if (!t.dead && !a.dead) { this.damage(a, t, sk.mult); if (sk.kind === "stun") { this.addDebuff(t, "choang", a, 2); this.addDebuff(t, SECT_DEBUFF[S], a, 4); } } });
     } else if (sk.kind === "aoe") {
       const pos = new Vector3(tp.x, tp.y, tp.z);
       this.after(hitT * 0.3, () => this.vfx.play(S, "aoe", { at: pos, targets: this.enemiesOf(a).filter((m) => Math.hypot(m.x - tp.x, m.z - tp.z) < sk.radius).map((m) => m.e), radius: sk.radius * 0.8, damage: false }));

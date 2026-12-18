@@ -2,6 +2,7 @@
 import { SECT as VS } from "./vfx/vl-vfx.js";
 import { toast } from "./ui.js";
 import { Audio } from "./audio.js";
+import { HERO } from "./data.js";
 export function mountBattleHUD(S, o = {}) {
   if (!document.getElementById("bt")) (document.getElementById("app") || document.body).insertAdjacentHTML("beforeend", `<div id="dim"></div><div id="bt"><div id="bTime"></div><div id="bBtns"><button id="autoB">Tự động</button><button id="skipB" class="ghost">Bỏ qua</button></div>
     <div id="por"></div><button id="spdB">X1</button><div id="bLog"></div>
@@ -83,7 +84,7 @@ export function resultScreen({ win, stars = 0, silver = 0, exp = 0, heroes = [],
   return new Promise((res) => { const app = document.getElementById("app") || document.body, d = document.createElement("div"); d.className = "result" + (win ? "" : " lose");
     d.innerHTML = `<div class="ban"><h1>${win ? "Đại Thắng" : "Thất Bại"}</h1><div><div class="stars" style="font-size:26px">${"★".repeat(stars)}<i>${"★".repeat(3 - stars)}</i></div>
       <div style="font:700 13px sans-serif;text-shadow:0 1px 2px #000">⚪ +${silver} &nbsp; ✨ +${exp}</div></div></div>
-      <div class="heroes">${heroes.map((h) => `<div class="h"><div class="por" style="background-image:url(assets/portraits/${h.id}.png)"><span class="lv">${h.lv}</span></div><div class="small"><b style="color:#ffd66a">✨ +${h.exp}</b><br>${h.name}</div></div>`).join("")}</div>
+      <div class="heroes">${heroes.map((h) => `<div class="h"><div class="por" style="background-image:url(assets/portraits/${h.por || HERO[h.id]?.por || h.id}.png)"><span class="lv">${h.lv}</span></div><div class="small"><b style="color:#ffd66a">✨ +${h.exp}</b><br>${h.name}</div></div>`).join("")}</div>
       <div style="margin:0 12px;font-size:12px;color:#ffe9b0">${extra}</div>
       <div style="margin-top:auto;margin-bottom:14%;display:flex;justify-content:space-around"><button class="btn" data-v="again">Đánh lại</button><button class="btn" data-v="ok">Đồng ý</button></div>`;
     d.onclick = (e) => { const b = e.target.closest("button"); if (b) { d.remove(); res(b.dataset.v); } }; app.appendChild(d); });

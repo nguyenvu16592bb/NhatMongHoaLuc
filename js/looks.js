@@ -19,7 +19,13 @@ function M(E) { let c = meshCache.get(E); if (!c) { c = { sph: G.PrimitiveMesh.c
 function findBone(e, name) { if (e.name === name) return e; for (const c of e.children) { const r = findBone(c, name); if (r) return r; } return null; }
 /** gắn ngoại hình cho actor (sau attachModel). Trả về entity phụ kiện hoặc null */
 export function applyLook(actor, id) {
-  const L = LOOKS[id]; if (!L) return null; const root = (actor._lookRoot ||= actor.model); if (!root || typeof root === "string") return null; const E = actor.w.engine, mesh = M(E);
+  let L = LOOKS[id];
+  if (!L) { // v1.2: đệ tử phái mới chưa có ngoại hình riêng — suy ra phụ kiện cố định theo id để vẫn khác nhau
+    let hsh = 0; for (const ch of String(id)) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+    const cols = ["#c83a1a", "#2a6ac8", "#2a9a5a", "#c8a02a", "#7a3ac8", "#1a9ab0", "#d04a8a", "#5a6a7a"];
+    const c = cols[hsh % cols.length];
+    L = [{ band: c }, { kimquan: c }, { band: c }, { band: c, beard: "#2a2018" }, { hair: "long", hairC: "#14100e", pin: c }][hsh % 5];
+  } const root = (actor._lookRoot ||= actor.model); if (!root || typeof root === "string") return null; const E = actor.w.engine, mesh = M(E);
   const bone = findBone(root, "mixamorig:Head"); if (!bone) return null;
   if (!actor._lookReady) { actor._lookReady = 1; const go = () => { if (!actor.gone) applyLook(actor, id); }; actor.w.after ? actor.w.after(0.08, go) : setTimeout(go, 120); return null; }
   const ls = bone.transform.lossyWorldScale, by = bone.transform.worldPosition.y - actor.e.transform.worldPosition.y;

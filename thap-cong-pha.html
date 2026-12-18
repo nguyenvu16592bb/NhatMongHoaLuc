@@ -32,7 +32,7 @@ const T = S.tower; T.team = T.team.filter((id) => S.heroes[id]);
 const npcPool = (f) => HEROES.filter((h) => h.q <= (f < 3 ? 1 : f < 6 ? 2 : 3));
 const npcCount = (f) => Math.min(4, 1 + f); // tầng 1: 2 NPC, tầng 2: 3, từ tầng 3: 4 (người mới 2 đệ tử thắng được)
 const npcOf = (f) => { let s = f * 7919; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); const pool = npcPool(f), team = []; while (team.length < npcCount(f)) { const h = pool[Math.floor(r() * pool.length)]; if (!team.includes(h)) team.push(h); } return team; };
-const npcLv = (f) => 1 + Math.round(f * 1.4);
+const npcLv = (f) => Math.min(200, 1 + Math.round(f * 1.4));
 function towerStats(id) { const u = heroStats(id), eff = { atk: 0, hp: 0, def: 0, crit: 0, dodge: 0, spd: 0, lifesteal: 0 };
   for (const k of T.sk[id] || []) if (TOWER_SKILL[k]) for (const [a, v] of Object.entries(TOWER_SKILL[k].eff)) eff[a] += v;
   return { ...u, hp: Math.round(u.hp * (1 + eff.hp)), atk: Math.round(u.atk * (1 + eff.atk)), def: Math.round(u.def * (1 + eff.def)), crit: u.crit + eff.crit, spd: u.spd + eff.spd, dodge: 0.04 + eff.dodge, lifesteal: eff.lifesteal }; }

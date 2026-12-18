@@ -8,7 +8,9 @@
 .flag .bn{width:92px;height:110px;margin:auto;clip-path:polygon(0 0,100% 0,100% 82%,50% 100%,0 82%);display:flex;align-items:center;justify-content:center;font:900 40px "Noto Serif",serif;color:#ffe14a;text-shadow:0 2px 0 #000;border-top:8px solid #ffd66a}
 .flag.c .bn{background:linear-gradient(#e8401a,#8a0a00)}.flag.t .bn{background:linear-gradient(#2a8a3a,#0a3a14)}
 .flag b{display:block;margin-top:6px;font:700 italic 20px "Brush Script MT","Noto Serif",serif;color:#fff}
-#step2{position:absolute;inset:0;display:none;flex-direction:column;padding:10px 0;gap:12px}
+#step2{position:absolute;inset:0;display:none;flex-direction:column;padding:10px 0;gap:8px}
+#cards{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:8px}
+#cards .sc{height:104px}#cards .sc .ph{height:104px;width:96px}
 #step2 .top{display:flex;justify-content:space-around}#step2 .top .flag .bn{width:54px;height:64px;font-size:22px}.flag.dim{opacity:.4}
 .sc{position:relative;margin:0 6px;height:120px;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);cursor:pointer;display:flex;align-items:center;transition:transform .15s}
 .sc:active{transform:scale(.98)}.sc.sel{outline:3px solid #fff;filter:brightness(1.15)}
@@ -42,10 +44,10 @@ const S = load(); if (!S.account) location.href = "dang-nhap.html"; const $ = (s
 let fac = null, sect = null;
 const pick = (f) => { fac = f; $("#step1").style.display = "none"; $("#step2").style.display = "flex"; document.querySelectorAll("#step2 .flag").forEach((x) => x.classList.toggle("dim", x.dataset.f !== f)); draw(); };
 document.querySelectorAll(".flag").forEach((x) => (x.onclick = () => pick(x.dataset.f)));
-const BG = ["linear-gradient(90deg,#0a5a8a,#1a9ad0 60%,#7ad8ff)", "linear-gradient(90deg,#a84a0a,#f08a1a 60%,#ffc85a)", "linear-gradient(90deg,#3a6a0a,#7ab02a 60%,#c8e86a)"];
+const BG = ["linear-gradient(90deg,#0a5a8a,#1a9ad0 60%,#7ad8ff)", "linear-gradient(90deg,#a84a0a,#f08a1a 60%,#ffc85a)", "linear-gradient(90deg,#3a6a0a,#7ab02a 60%,#c8e86a)", "linear-gradient(90deg,#5a2a8a,#9a4ad0 60%,#d8a8ff)", "linear-gradient(90deg,#8a0a2a,#d01a4a 60%,#ff8aa8)", "linear-gradient(90deg,#0a6a5a,#1ab09a 60%,#7ae8d8)", "linear-gradient(90deg,#6a5a0a,#b09a2a 60%,#e8d87a)", "linear-gradient(90deg,#2a3a8a,#4a6ad0 60%,#9ab8ff)", "linear-gradient(90deg,#8a3a0a,#d06a1a 60%,#ffb87a)"];
 function draw() {
   $("#cards").innerHTML = FACTIONS[fac].sects.map((id, i) => { const L = SECT_LEADER[id], h = HERO[L.hero];
-    return `<div class="sc ${sect === id ? "sel" : ""}" data-id="${id}" style="background:${BG[i]};margin-top:${i ? 6 : 0}px"><div class="ph" style="background-image:url(assets/portraits/${L.hero}.png)"></div><div class="tx"><b>${SECT[id].name}</b><em>${h.name}</em> - ${L.text.split(" - ")[1]}</div></div>`; }).join("");
+    return `<div class="sc ${sect === id ? "sel" : ""}" data-id="${id}" style="background:${BG[i % BG.length]};margin-top:${i ? 6 : 0}px"><div class="ph" style="background-image:url(assets/portraits/${h.por || L.hero}.png)"></div><div class="tx"><b>${SECT[id].name}</b><em>${h.name}</em> - ${L.text.split(" - ")[1]}</div></div>`; }).join("");
   document.querySelectorAll(".sc").forEach((c) => (c.onclick = () => { sect = c.dataset.id; draw(); reveal(sect); }));
 }
 /* màn ra mắt chưởng môn trên nền tinh vân (giống video) */

@@ -16,10 +16,10 @@
 </style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
-import { mountShell, $, fmt, toast, paper, guide, clearGuide, por, showLoading } from "./js/shell.js";
+import { mountShell, $, fmt, toast, paper, guide, clearGuide, por, showLoading, rewardPopup } from "./js/shell.js";
 import { quality } from "./js/perf.js";
-import { load, save } from "./js/state.js";
-import { HERO, SECT_LEADER, BOTS, TITLES } from "./js/data.js";
+import { load, save, grant } from "./js/state.js";
+import { HERO, SECT_LEADER, BOTS, TITLES, CITY_NPCS } from "./js/data.js";
 import { World, HUD3D_CSS } from "./js/world.js";
 import { MOUNT, MOUNTS, mountActor } from "./js/mount.js";
 import { PET, petFollow } from "./js/pets.js";
@@ -27,7 +27,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}</style>`);
 const scr = mountShell({ nav: "hthanh", inCity: true }); const S = load(), C = S.char;
 scr.innerHTML = `<canvas id="c"></canvas><div id="ov"></div>
   <div id="rightIcons"><a href="xep-hang.html" title="Xếp hạng">🏆</a><a href="hoat-dong.html" title="Hoạt động">⚔️</a><a href="cai-dat.html" title="Cài đặt">⚙️</a><a href="thu.html" title="Thư">✉️${(S.mail||[]).length?`<span class="badge">${S.mail.length}</span>`:""}</a><a href="#" id="chatB" title="Chat">💬</a><a href="mong-minh-chu.html" title="Mộng Minh Chủ">👑</a><a href="top-mon-phai.html" title="Top Môn Phái">🏯</a><a href="danh-hieu.html" title="Danh hiệu">🎖️</a></div>
-  <div id="chatTip"></div><div id="chat"><div class="paper"><div class="tabs"><button class="on" data-ch="Thế giới">Thế giới</button><button data-ch="Liên server">Liên server</button><span class="small" style="align-self:center;color:#8a6a4a">mô phỏng</span><button id="chatX" style="margin-left:auto">✕</button></div><div id="chatL"></div><div class="row" style="padding:4px"><input id="chatI" class="grow" placeholder="Nhập nội dung…" style="height:26px;border:1px solid #a07a3a;border-radius:4px;padding:0 6px"><button class="btn sm" id="chatS">Gửi</button></div></div></div>`;
+  <button class="btn blue sm" id="npcListBtn" style="position:absolute;left:8px;top:48px;z-index:25">🧑 NPC (36)</button><div id="chatTip"></div><div id="chat"><div class="paper"><div class="tabs"><button class="on" data-ch="Thế giới">Thế giới</button><button data-ch="Liên server">Liên server</button><span class="small" style="align-self:center;color:#8a6a4a">mô phỏng</span><button id="chatX" style="margin-left:auto">✕</button></div><div id="chatL"></div><div class="row" style="padding:4px"><input id="chatI" class="grow" placeholder="Nhập nội dung…" style="height:26px;border:1px solid #a07a3a;border-radius:4px;padding:0 6px"><button class="btn sm" id="chatS">Gửi</button></div></div></div>`;
 const ld = showLoading("Đang vào thành chính…", () => { location.href = "gameplay.html"; });
 const w = await World.create({ shadow: S.settings.shadow !== false, dpr: 1.25 });
 let pr = [0, 0]; const lb = () => ld.set(pr[0] * 0.65 + pr[1] * 0.35, pr[0] < 1 ? "Tải bản đồ thành (lần đầu hơi lâu, lần sau có cache)…" : "Tải nhân vật…");
@@ -43,9 +43,10 @@ const TT = TITLES.find((t) => t.id === S.title); if (TT) P.ui.insertAdjacentHTML
 if (TT && sessionStorage.ttShown !== TT.id) { sessionStorage.ttShown = TT.id; const bn = document.createElement("div"); bn.className = "ttBan"; bn.innerHTML = `<div style="color:${TT.color}">${TT.name}</div><span>${C.name}</span>`; scr.appendChild(bn); setTimeout(() => bn.remove(), 4200); }
 document.head.insertAdjacentHTML("beforeend", `<style>.ttBan{position:absolute;left:0;right:0;top:46px;z-index:26;text-align:center;pointer-events:none;animation:ttb 4.2s forwards}.ttBan div{font:900 italic 30px "Noto Serif",serif;text-shadow:0 0 10px currentColor,0 3px 0 #000;background:linear-gradient(90deg,transparent,#0009 20%,#0009 80%,transparent)}.ttBan span{font:700 16px "Noto Serif",serif;color:#fff;text-shadow:0 1px 3px #000}@keyframes ttb{0%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}85%{opacity:1}100%{opacity:0}}.hud3d .ttl{font:900 italic 13px "Noto Serif",serif;text-shadow:0 0 6px currentColor,0 1px 0 #000,0 0 2px #000;white-space:nowrap;text-align:center}</style>`);
 // NPC chức năng (tên hồng như video)
-const NPCS = [["Phục Hổ Lâu", "chieu-mo.html", "hoathuong", -10, -6, "Thu nhận đệ tử"], ["Thiểm Điện Điêu", "cua-hang.html", "kiemkhach", -22, -8, "Chợ"], ["Kim Cương Phong", "loi-dai.html", "vosu", -2, -10, "Luận kiếm"],
-  ["Tây Hải Vệ", "pho-ban.html", "vosu", -15, 3, "Hắc Mộc Nhai"], ["Chu Sinh", "nhiem-vu.html", "hoathuong", 2, 2, "Nhiệm vụ"], ["Mai Hoa Viện", "bang-hoi.html", "kiemkhach", -26, 2, "Bang hội"]];
-const npcs = NPCS.map(([name, href, model, x, z, title]) => { const p = w.nav.nearest(x, z); const a = w.spawn(model, { team: "n", name, title, h: 1.9, x: p.x, z: p.z, maxHp: 1, href }); a.faceTo(P); return a; });
+// v1.2: 36 NPC — mức Thấp hiện 12 NPC cốt lõi (prio 1), Vừa 24, Cao đủ 36; NPC đứng yên, model chung sẵn có
+const npcShow = quality().cityNpc || 36;
+const npcs = CITY_NPCS.filter((n) => n.prio <= (npcShow >= 36 ? 3 : npcShow >= 24 ? 2 : 1)).map((n) => { const p = w.nav.nearest(n.x, n.z);
+  const a = w.spawn(n.model, { team: "n", name: n.name, title: n.title, h: 1.9, x: p.x, z: p.z, maxHp: 1, href: n.href, tint: n.tint }); a.npc = n; a.faceTo(P); return a; });
 // người chơi khác đi lại (tên + [V3] như video)
 const models = cityModels.filter((m) => m !== "ngua"), tints = [[1.2, 0.7, 0.9], [0.8, 0.9, 1.2], [1.1, 1, 0.7], [0.9, 0.7, 1.2], [1, 1, 1], [1.2, 0.6, 0.6]];
 const others = BOTS.slice(0, quality().npc).map((b, i) => { const p = w.nav.randomNear(-8, -2, 14); const a = w.spawn(models[i % models.length], { team: "n", name: b.name, h: 1.7 + Math.random() * 0.15, x: p.x, z: p.z, maxHp: 1, speed: 2 + Math.random() * 1.5, tint: tints[i % tints.length] });
@@ -57,10 +58,30 @@ if (S.pet && PET[S.pet]) riders.push(petFollow(w, P, PET[S.pet]));
 w.on("tick", (dt) => { for (const r of riders) r(dt); });
 w.on("tick", (dt) => { for (const a of others) { if (a.path?.length) { a.moveAlong(dt, false); continue; } a.play("idle"); if ((a.wander -= dt) <= 0) { a.wander = 3 + Math.random() * 6; const p = w.nav.randomNear(a.x, a.z, 8); if (p) a.path = w.nav.path(a.x, a.z, p.x, p.z) || null; } } });
 w.on("tapGround", (p) => { P.order = null; w.goTo(p.x, p.z); });
-w.on("tapActor", (a) => { if (a.href) w.goTo(a.x, a.z, () => { P.faceTo(a); openNpc(a); }); });
+// đi tới NPC rồi mở thoại; nếu không tìm được đường hoặc đi quá lâu (kẹt vật cản) thì mở thoại luôn, không để chạm mà không có gì xảy ra
+function goNpc(a) { let done = false; const open = () => { if (done) return; done = true; P.faceTo(a); openNpc(a); };
+  if (!w.goTo(a.x, a.z, open)) { open(); return; } setTimeout(open, 15000); }
+w.on("tapActor", (a) => { if (a.href) goNpc(a); });
 w.joy = { x: 0, y: 0 }; w.keys = w.keys || {};
-async function openNpc(a) { const r = await paper(`<div class="row"><div class="por" style="width:64px;height:64px;background-image:url(${por(a === npcs[0] ? "phuongchan" : a.mdef?.url?.includes("kiem") ? "lientinh" : "hongthat")})"></div><div class="grow"><b style="color:#c8200e">${a.name}</b><br><span class="small">${a.title}: ${{ "Thu nhận đệ tử": "Chiêu mộ đệ tử mới ngay!", "Chợ": "Rương vàng, chìa khóa, gà quay… muốn gì có nấy.", "Luận kiếm": "Muốn thử tài cao thấp với cao thủ thiên hạ?", "Hắc Mộc Nhai": "Hắc Phong Lão Quái đang tác loạn trên Hắc Mộc Nhai.", "Nhiệm vụ": "Giang hồ hiểm ác, có việc cần nhờ chưởng môn.", "Bang hội": "Đồng tâm hiệp lực, lập bang lập hội." }[a.title]}</span></div></div>`, [["Đóng", "red", 0], [a.title, "", 1]], a.name);
+async function openNpc(a) { const n = a.npc || {}, day = new Date().toISOString().slice(0, 10), gift = S.npcGiftDay !== day;
+  const line = (n.line || "Chưởng môn ghé thăm, mời vào xem.").replaceAll("{lv}", C.lv);
+  const r = await paper(`<div class="row"><div class="por" style="width:64px;height:64px;background-image:url(${por(n.por || "phuongchan")})"></div><div class="grow"><b style="color:#c8200e">${a.name}</b><br><span class="small"><b>${a.title}</b><br>${line}</span></div></div>`,
+    [["Đóng", "red", 0], ...(gift ? [["🎁 Quà hôm nay", "blue", 2]] : []), [a.title, "", 1]], a.name);
+  if (r === 2) { S.npcGiftDay = day; const g = grant({ gold: 1000 + C.lv * 200, items: [["linhdan", 2]] }); save(); await rewardPopup(g.lines, "Quà NPC", `${a.name} tặng chưởng môn:`); }
   if (r === 1) location.href = a.href; }
+// danh sách tìm NPC: chạm tên → tự đi tới NPC (nếu đang hiện) hoặc mở thẳng chức năng
+$("#npcListBtn").onclick = async () => {
+  const groups = { phai: "🏯 Đại diện môn phái", cho: "🛒 Khu chợ · chức năng", dau: "⚔️ Khu đấu · hoạt động" };
+  const html = `<input id="npcQ" placeholder="Tìm NPC…" style="width:100%;height:30px;border:1px solid #a07a3a;border-radius:6px;padding:0 8px;margin-bottom:6px"><div id="npcRows" style="max-height:52vh;overflow:auto">` +
+    Object.entries(groups).map(([g, label]) => `<div class="small" style="font-weight:800;color:#8a3a00;margin:6px 0 2px">${label}</div>` +
+      CITY_NPCS.filter((n) => n.group === g).map((n) => `<div class="itemrow npcRow" data-id="${n.id}" data-s="${n.name} ${n.title}" style="cursor:pointer"><div class="por" style="background-image:url(${por(n.por)})"></div><div class="grow"><b>${n.name}</b><br><span class="small">${n.title}</span></div></div>`).join("")).join("") + `</div>`;
+  const p = paper(html, [["Đóng", "red", 0]], "36 NPC trong thành");
+  setTimeout(() => { const q = document.querySelector("#npcQ");
+    if (q) q.oninput = () => document.querySelectorAll(".npcRow").forEach((r) => (r.style.display = r.dataset.s.toLowerCase().includes(q.value.toLowerCase()) ? "" : "none"));
+    document.querySelectorAll(".npcRow").forEach((r) => (r.onclick = () => { const n = CITY_NPCS.find((x) => x.id === r.dataset.id), a = npcs.find((x) => x.npc?.id === n.id);
+      document.querySelector(".mvmodal .btn")?.click();
+      if (a) goNpc(a); else location.href = n.href; })); }, 60);
+  await p; };
 // chat giả lập
 const msgs = [["Hư Lão Ma", "up lv nhanh thế nào vậy"], ["Kiều Phong", "nhập code vào lấy quà tân thủ nha: MONGVOLAM"], ["Cửu Chuy TOP", "mẹo nhỏ cho ae Tiên đan đừng ăn nhiều 1 lúc"], ["Thiên Ma Tiên Phật", "tối ưu nhất là cấp càng cao ăn càng ngon"], ["Tiểu Long Nữ", "ai đi Hắc Mộc Nhai không?"], ["Hoàng Dung", "bang Đào Hoa Đảo tuyển thành viên"]];
 let mi = 0; const pushMsg = (n, t) => { const d = document.createElement("div"); d.innerHTML = `<b>${n}</b> <small>${new Date().toLocaleTimeString("vi-VN").slice(0, 5)}</small><br>${t}`; $("#chatL").appendChild(d); $("#chatL").scrollTop = 1e9; $("#chatTip").innerHTML = `<b style="color:#1a6ab0">${n}:</b> ${t}`; };

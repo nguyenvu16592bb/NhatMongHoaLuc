@@ -12,14 +12,15 @@
 .plus.f{background:radial-gradient(#ff9a3a,#8a1a00);font-size:24px}</style></head><body>
 <script type="module">
 import { mountShell, $, por, qColor, toast, paper, itemIco } from "./js/shell.js";
-import { load, save, count, useItem } from "./js/state.js";
-import { HERO, SECT, ITEMS, BOOK_ITEMS } from "./js/data.js";
+import { load, save, count, useItem, addGold } from "./js/state.js";
+import { HERO, SECT, ITEMS, BOOK_ITEMS, SKILL_KIT, skillInfo, skillUpCost, SKILL_MAX } from "./js/data.js";
 const scr = mountShell({ nav: "mphai" }); const S = load();
 let sel = new URLSearchParams(location.search).get("h") || S.team.find(Boolean); let fill = [];
 scr.innerHTML = `<div id="bk"><div id="row"></div><div class="bt">Thông Tin Bí Kíp</div><div class="small" style="color:#5a2a00" id="hint"></div>
   <div class="row mt" style="gap:20px"><div class="skI" id="s1"></div><span style="font-size:34px;color:#e8a01a">➜</span><div class="skI" id="s2"></div></div><div class="skn" id="skn"></div>
   <div class="cost"><h3>Cần Tiêu Hao</h3><div id="slots"></div><div class="mt" style="font:700 13px 'Noto Serif',serif;color:#c8200e" id="rate"></div></div>
-  <div class="row mt" style="gap:16px"><button class="btn green" id="go">Tham Ngộ</button><button class="btn blue sm" id="info">Chi tiết</button></div></div>`;
+  <div class="row mt" style="gap:16px"><button class="btn green" id="go">Tham Ngộ</button><button class="btn blue sm" id="info">Chi tiết</button></div>
+  <div class="cost mt" style="max-height:34vh;overflow-y:auto;text-align:left"><h3>Kỹ năng môn phái ${SECT[S.char.sect].name} (9 chiêu)</h3><div id="sectSkills"></div></div></div>`;
 function draw() {
   $("#row").innerHTML = S.team.filter(Boolean).concat(Object.keys(S.heroes).filter((x) => !S.team.includes(x))).map((id) => `<div class="por ${id === sel ? "sel" : ""}" data-id="${id}" style="background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].sk || 1}</span></div>`).join("");
   $("#row").querySelectorAll(".por").forEach((e) => (e.onclick = () => { sel = e.dataset.id; fill = []; draw(); }));
@@ -42,5 +43,17 @@ $("#go").onclick = () => { const my = S.heroes[sel]; if ((my.sk || 1) >= 10) ret
   if (ok) { my.sk = (my.sk || 1) + 1; toast(`✨ Tham ngộ thành công! ${HERO[sel].skill.name} tầng ${my.sk}`); } else toast("Tham ngộ thất bại, tàn chương đã tiêu hao"); save(); draw(); };
 $("#info").onclick = () => { const h = HERO[sel]; paper(`<div class="row"><div class="ico">💥</div><div><b>${h.skill.name}</b><br><span class="small">Chiêu thức: ${{ single: "Đơn thể", stun: "Đơn thể", drain: "Đơn thể", row: "Hàng", col: "Cột", all: "Toàn thể", poison: "Toàn thể", heal: "Hỗ trợ", buff: "Hỗ trợ", guard: "Hỗ trợ" }[h.skill.kind]}</span></div></div>
   <div class="paper mt small" style="padding:6px;background:#e8cc94">${h.skill.name}, tuyệt kĩ của phái ${SECT[h.sect].name}. Mỗi tầng tham ngộ tăng 15% uy lực.</div><div class="paper mt small" style="padding:6px;background:#e8cc94">${{ stun: "Khiến kẻ địch bị choáng 2 giây.", poison: "Trúng độc mất máu trong 4 giây.", drain: "Hút 60% sát thương thành máu.", heal: "Hồi máu toàn đội.", buff: "Tăng 35% công toàn đội trong 8 giây.", guard: "Tăng 60% phòng thủ toàn đội trong 8 giây." }[h.skill.kind] || "Gây sát thương lớn lên kẻ địch."}</div>`, [["Đóng", "red"]]); };
-draw();
+function drawSectSkills() {
+  S.skills = Array.from({ length: 9 }, (_, i) => S.skills?.[i] || 1);
+  $("#sectSkills").innerHTML = SKILL_KIT.map((k) => { const info = skillInfo(S.char.sect, k.slot, S.skills[k.slot]), cost = skillUpCost(S.skills[k.slot]);
+    const lock = S.char.lv < k.unlock, max = S.skills[k.slot] >= SKILL_MAX;
+    return `<div class="itemrow"><div class="grow"><b>${info.name}</b> <span class="small">Lv${S.skills[k.slot]}${info.mult ? " · hệ số " + info.mult : ""} · hồi ${k.cd}s · ${k.mp} nội lực</span><br><span class="small">${lock ? "🔒 Mở ở cấp " + k.unlock : k.desc}</span></div>
+    <button class="btn sm" data-up="${k.slot}" ${lock || max ? "disabled" : ""}>${max ? "MAX" : "Nâng ⚪" + cost.gold.toLocaleString("vi-VN") + (cost.book ? " +📗" + cost.book : "")}</button></div>`; }).join("");
+  $("#sectSkills").querySelectorAll("[data-up]").forEach((b) => (b.onclick = () => { const i = +b.dataset.up, cost = skillUpCost(S.skills[i]);
+    if (S.char.gold < cost.gold) return toast("Không đủ bạc");
+    if (cost.book && count("bitich") < cost.book) return toast("Không đủ Bí Tịch Phong Vân");
+    addGold(-cost.gold); for (let j = 0; j < cost.book; j++) useItem("bitich");
+    S.skills[i]++; save(); toast(`✨ ${skillInfo(S.char.sect, i, S.skills[i]).name} lên cấp ${S.skills[i]}`); drawSectSkills(); }));
+}
+draw(); drawSectSkills();
 </script></body></html>

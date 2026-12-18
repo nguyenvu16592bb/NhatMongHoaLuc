@@ -28,8 +28,8 @@
 <script type="module">
 import { HERO, SECT, HQ, ROLES, heroBio } from "./js/data.js";
 import { heroViewer } from "./js/hero3d.js";
-const $ = (s) => document.querySelector(s), por = (id) => `assets/portraits/${id}.png`;
-const LIST = ["taodia", "phuongchan", "chichiNhuoc", "hongthat", "nhamnga", "lamphuong", "lythuthuy", "kieuphong", "dongphuong", "hutruc"];
+const $ = (s) => document.querySelector(s), por = (id) => `assets/portraits/${HERO[id]?.por || id}.png`;
+const LIST = ["taodia", "phuongchan", "chichiNhuoc", "hongthat", "nhamnga", "lamphuong", "lythuthuy", "kieuphong", "dongphuong", "hutruc", "duongdienchieu", "duongngaothien", "lamtrieuanh", "hoannhanhongliet", "truongvoky", "hatucdao", "duongdinhtien", "doantrihung"];
 const V = await heroViewer("v3", "ov2", 6.2); let i = 0;
 function show() { const id = LIST[i], h = HERO[id];
   $("#nm").innerHTML = `<div class="n">${h.name}</div><span class="tag">${SECT[h.sect].name} · ${ROLES[h.role].name}</span>`;

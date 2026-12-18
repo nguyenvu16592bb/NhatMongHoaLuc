@@ -3,9 +3,9 @@
 // Cài đặt lưu trong save.settings.quality: "auto" | "low" | "med" | "high".
 const KEY = "mvl_save_v1";
 export const PRESETS = {
-  low:  { id: "low",  name: "Thấp", dpr: 1,    shadow: false, shadowRes: "Low",    shadowDist: 26, aa: false, particles: 0.4,  npc: 6,  hudMs: 100, treeMs: 300, far: 26, chatMs: 9000, animFar: 18 },
-  med:  { id: "med",  name: "Vừa",  dpr: 1.25, shadow: true,  shadowRes: "Low",    shadowDist: 36, aa: true,  particles: 0.7,  npc: 10, hudMs: 50,  treeMs: 150, far: 34, chatMs: 6000, animFar: 26 },
-  high: { id: "high", name: "Cao",  dpr: 1.5,  shadow: true,  shadowRes: "Medium", shadowDist: 45, aa: true,  particles: 1,    npc: 14, hudMs: 33,  treeMs: 60,  far: 42, chatMs: 4500, animFar: 40 },
+  low:  { id: "low",  name: "Thấp", dpr: 1,    shadow: false, shadowRes: "Low",    shadowDist: 26, aa: false, particles: 0.4,  npc: 3, cityNpc: 12,  hudMs: 100, treeMs: 300, far: 26, chatMs: 9000, animFar: 18 },
+  med:  { id: "med",  name: "Vừa",  dpr: 1.25, shadow: true,  shadowRes: "Low",    shadowDist: 36, aa: true,  particles: 0.7,  npc: 6, cityNpc: 24, hudMs: 50,  treeMs: 150, far: 34, chatMs: 6000, animFar: 26 },
+  high: { id: "high", name: "Cao",  dpr: 1.5,  shadow: true,  shadowRes: "Medium", shadowDist: 45, aa: true,  particles: 1,    npc: 10, cityNpc: 36, hudMs: 33,  treeMs: 60,  far: 42, chatMs: 4500, animFar: 40 },
 };
 const ORDER = ["low", "med", "high"];
 export function readSettings() {

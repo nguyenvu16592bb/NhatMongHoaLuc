@@ -2,11 +2,11 @@
 import { load, save, stamina, fakeNews, count } from "./state.js";
 import { Audio } from "./audio.js";
 export { Audio };
-import { SECT, ITEMS, QUALITY, expNeed, STAMINA_MAX, SECT_LEADER } from "./data.js";
+import { SECT, ITEMS, QUALITY, expNeed, STAMINA_MAX, SECT_LEADER, HERO } from "./data.js";
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const fmt = (n) => Math.round(n).toLocaleString("vi-VN");
-export const por = (id) => `assets/portraits/${id}.png`;
+export const por = (id) => `assets/portraits/${HERO[id]?.por || id}.png`;
 const NAV = [
   ["hthanh", "🏯", "H.Thành", "thanh-chinh.html"], ["mphai", "🧑‍🦯", "M.Phái", "doi-hinh.html"], ["hdong", "🚩", "H.Động", "hoat-dong.html"],
   ["skien", "🪭", "S.Kiện", "su-kien.html"], ["cho", "🏮", "Chợ", "cua-hang.html"], ["bhoi", "📜", "B.Hội", "bang-hoi.html"]

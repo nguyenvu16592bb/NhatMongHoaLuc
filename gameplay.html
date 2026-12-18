@@ -41,16 +41,18 @@ import { LOCATIONS, makeLocStage, HERO, FOES, makeEquip, QUALITY, ITEMS, STAMINA
 import { inkMap } from "./js/inkmap.js";
 const scr = mountShell({ nav: "hthanh", subs: [["Đội hình", "👥", "doi-hinh.html"], ["Chiến thuật", "🔥", "chien-thuat.html"], ["Túi nải", "🎒", "tui-do.html"], ["Đệ tử", "🎴", "chieu-mo.html"]] });
 const S = load(), C = S.char, T = S.trip;
-scr.innerHTML = `<div id="map"><canvas id="trail"></canvas></div><div id="kyngo">Kỳ Ngộ</div><button class="btn blue sm" id="autoHT">Auto hành tẩu</button><div id="stages"><div class="paper"></div></div>`;
+scr.innerHTML = `<div id="map"><canvas id="trail"></canvas></div><select id="lvFilter" style="position:absolute;left:8px;top:8px;z-index:6;font:700 12px sans-serif;padding:5px;border-radius:8px;border:2px solid #c89a3a;background:#fff6e8;color:#5a2a00"><option value="0">Tất cả địa danh</option><option value="1">Cấp 1–50</option><option value="51">Cấp 51–100</option><option value="101">Cấp 101–150</option><option value="151">Cấp 151–200</option></select><div id="kyngo">Kỳ Ngộ</div><button class="btn blue sm" id="autoHT">Auto hành tẩu</button><div id="stages"><div class="paper"></div></div>`;
 $("#app").insertAdjacentHTML("beforeend", `<div id="bwrap"><canvas id="c"></canvas><div id="ov"></div></div><div id="load">Đang vào trận…</div>`);
 $("#map").style.backgroundImage = `url(${inkMap(600, 1000).toDataURL("image/jpeg", 0.85)})`;
 
 /* ---------- bản đồ: bảng gỗ đen dọc ghi tên địa danh */
 function drawMap() {
   $("#map").querySelectorAll(".plaque").forEach((e) => e.remove());
-  LOCATIONS.forEach((L, i) => { const p = document.createElement("div"); const done = i < T.li, cur = i === T.li, lock = i > T.li;
-    p.className = "plaque" + (cur ? " cur" : done ? " done" : " lock"); p.style.left = L.x + "%"; p.style.top = L.y + "%"; p.textContent = L.name; p.dataset.i = i;
-    p.onclick = () => (lock ? toast("Hãy vượt qua " + LOCATIONS[T.li].name + " trước") : openLoc(i)); $("#map").appendChild(p); });
+  const band = +($("#lvFilter")?.value || 0);
+  LOCATIONS.forEach((L, i) => { const req = L.reqLv || L.stages[0].lv; if (band && (req < band || req > band + 49)) return;
+    const p = document.createElement("div"); const done = i < T.li, cur = i === T.li, lock = i > T.li;
+    p.className = "plaque" + (cur ? " cur" : done ? " done" : " lock"); p.style.left = Math.min(92, Math.max(8, L.x)) + "%"; p.style.top = Math.min(90, Math.max(12, L.y)) + "%"; p.style.fontSize = LOCATIONS.length > 14 ? "11px" : ""; p.style.width = LOCATIONS.length > 14 ? "24px" : ""; p.textContent = L.name; p.title = `${L.name} · yêu cầu cấp ${req} · boss ${L.stages[L.stages.length-1].name}`; p.dataset.i = i;
+    p.onclick = () => (lock ? toast("Hãy vượt qua " + LOCATIONS[T.li].name + " trước") : C.lv < req ? toast(`Địa danh yêu cầu chưởng môn cấp ${req} (hiện cấp ${C.lv})`) : openLoc(i)); $("#map").appendChild(p); });
   const cv = $("#trail"), R = $("#map").getBoundingClientRect(); cv.width = R.width; cv.height = R.height; const g = cv.getContext("2d"); g.setLineDash([3, 7]); g.lineWidth = 3; g.strokeStyle = "rgba(160,30,10,.75)";
   const P = (L) => [L.x / 100 * R.width, L.y / 100 * R.height], seen = S.mapSeen ?? T.li, anim = T.li > seen;
   g.beginPath(); LOCATIONS.slice(0, (anim ? seen : T.li) + 1).forEach((L, i) => { const [x, y] = P(L); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
@@ -63,7 +65,7 @@ function drawMap() {
     requestAnimationFrame(step); } else if (S.mapSeen !== T.li) { S.mapSeen = T.li; save(); }
   refreshTop();
 }
-addEventListener("resize", drawMap);
+addEventListener("resize", drawMap); $("#lvFilter").onchange = drawMap;
 
 /* ---------- bảng ải của 1 địa danh */
 let curLi = T.li;
@@ -71,7 +73,7 @@ function openLoc(li) {
   curLi = li; clearGuide(); const L = LOCATIONS[li], wins = T.wins[L.id] || 0, got = T.claimed?.[L.id];
   const all3 = L.stages.every((_, si) => (T.stars[`${L.id}-${si}`] || 0) >= 3);
   const rows = L.stages.map((s, si) => ({ s, si })).filter(({ si }) => tripUnlocked(li, si)).reverse();
-  $("#stages .paper").innerHTML = `<div class="shead"><div><div class="nm">${L.name}</div><div class="q">Đánh thắng ${L.need} lần sẽ được nhận ( ${Math.min(wins, L.need)}/${L.need} )</div></div>
+  $("#stages .paper").innerHTML = `<div class="shead"><div><div class="nm">${L.name}</div><div class="q">Yêu cầu cấp ${L.reqLv || L.stages[0].lv} · Boss: ${L.stages[L.stages.length-1].name} (cấp ${L.stages[L.stages.length-1].lv})<br>Đánh thắng ${L.need} lần sẽ được nhận ( ${Math.min(wins, L.need)}/${L.need} )</div></div>
       <div class="chest ${wins >= L.need && !got ? "ready" : ""}" id="chest">${got ? "✅" : "🧰"}</div></div>
     <div class="sbonus">Đạt được tất cả 3 sao có thưởng 🍗 ${all3 ? (T.claimed?.[L.id + "_3"] ? "(đã nhận)" : `<button class="btn sm" id="b3">Nhận</button>`) : ""}</div>
     <div id="slist">${rows.map(({ s, si }) => { const st = T.stars[`${L.id}-${si}`] || 0, cur = li === T.li && si === T.si, sg = makeLocStage(li, si);
@@ -84,7 +86,7 @@ function openLoc(li) {
   $("#nextLoc").onclick = () => { if (li + 1 <= T.li) openLoc(li + 1); else toast("Chưa mở địa danh tiếp theo"); };
   $("#slist").querySelectorAll(".bdanh").forEach((b) => (b.onclick = () => fight(li, +b.dataset.si)));
   $("#chest").onclick = async () => { if (got) return toast("Đã nhận thưởng"); if (wins < L.need) return toast(`Cần thắng ${L.need} lần tại ${L.name}`);
-    (T.claimed ||= {})[L.id] = true; const g = grant({ gold: 3000 * (li + 1), ingot: 20, items: [["ruongbac", 1], ["linhdan", 5]] }); save(); await rewardPopup(g.lines, "Phần thưởng giang hồ", "Chúc mừng chưởng môn đã tích cực lịch duyệt giang hồ nhận được:"); openLoc(li); };
+    (T.claimed ||= {})[L.id] = true; const g = grant({ gold: 3000 * (li + 1) * (1 + (L.reqLv || 0) / 10), ingot: 20 + li * 2, items: [["ruongbac", 1], ["linhdan", 5]] }); save(); await rewardPopup(g.lines, "Phần thưởng giang hồ", "Chúc mừng chưởng môn đã tích cực lịch duyệt giang hồ nhận được:"); openLoc(li); };
   const b3 = $("#b3"); if (b3) b3.onclick = async () => { (T.claimed ||= {})[L.id + "_3"] = true; const g = grant({ items: [["gaquay", 3]], ingot: 30 }); save(); await rewardPopup(g.lines); openLoc(li); };
   if (S.guide < 3) { const cur = $("#slist .srow.cur .bdanh"); if (cur) guide("Chặng đường phía trước vẫn còn dài, bấm <b>Đánh</b> để xuất chiến!", cur); }
 }
@@ -110,7 +112,7 @@ async function fight(li, si) {
   const allies = S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean);
   B.setup(allies, sg.foes.map((f) => ({ ...M.BM.foeStats(f, sg.ch), vfx: ["thiennhan", "ngudoc", "minhgiao", "vodang"][sg.ch - 1] })));
   const boss = B.units.find((u) => u.side === "B");
-  if (sg.boss && boss) { W.after(0.4, () => B.say(boss, "Hừ! cuối cùng cũng bị các ngươi phát hiện ra!")); W.after(3.4, () => B.say(B.units[0], "Các ngươi đừng mong chạy thoát!")); }
+  if (sg.boss && boss) { const lines = FOES[sg.foeKey]?.lines?.length ? FOES[sg.foeKey].lines : ["Hừ! cuối cùng cũng bị các ngươi phát hiện ra!"]; W.after(0.4, () => B.say(boss, lines[0])); W.after(3.4, () => B.say(B.units[0], lines[1] || "Các ngươi đừng mong chạy thoát!")); }
   else if (boss) W.after(0.5, () => B.say(boss, ["Để lại tiền mãi lộ!", "Muốn qua đây? Bước qua xác ta!", "Ngươi là kẻ nào?"][si % 3], 2));
   const res = await B.run(); B.setSpeed(1); H.show(false);
   const stars = res.win ? (res.deaths === 0 ? 3 : res.deaths <= 1 ? 2 : 1) : 0;
@@ -136,7 +138,8 @@ $("#kyngo").onclick = async () => { const day = new Date().toISOString().slice(0
   S.kyngo = day; dq("kyngo"); const pick = [{ gold: 5000 }, { items: [["gaquay", 2]] }, { ingot: 20 }, { items: [["ruongbac", 1]] }][Math.floor(Math.random() * 4)]; const g = grant(pick); save();
   await rewardPopup(g.lines, "Kỳ Ngộ", "Trên đường hành tẩu, chưởng môn gặp được kỳ duyên:"); refreshTop(); };
 $("#autoHT").onclick = async function autoRun(skipAsk) {
-  const L = []; LOCATIONS.forEach((loc, li) => loc.stages.forEach((_, si) => { if ((T.stars[`${loc.id}-${si}`] || 0) >= 3) L.push([li, si]); }));
+  const L = []; LOCATIONS.forEach((loc, li) => loc.stages.forEach((s, si) => { if ((T.stars[`${loc.id}-${si}`] || 0) >= 3) L.push([li, si, s.lv]); }));
+  L.sort((a, b) => b[2] - a[2]); L.splice(6); // v1.2: auto quét 6 ải cấp cao nhất đã 3 sao để EXP/bạc theo kịp lộ trình 200
   if (!L.length) return paper(`<div class="center">Chỉ ải đạt <b>3 sao</b> mới được Auto hành tẩu.</div>`);
   const n = Math.min(stamina(), 30); if (!n) return paper(`<div class="center">Không đủ thể lực. Dùng <b>Gà quay</b> trong Túi nải hoặc nhận ở Sự kiện › Thể lực.</div>`, [["Đóng", "red", 0]]);
   if (skipAsk !== true && (await paper(`<div class="small">Auto Hành Tẩu: dùng ${n} thể lực, tự đánh ${n} trận ở các ải đã 3 sao.<br>Ải: ${[...new Set(L.map(([li]) => LOCATIONS[li].name))].join(", ")}</div>`, [["Đóng", "red", 0], ["Auto Hành Tẩu", "blue", 1]], "Auto Hành Tẩu")) !== 1) return;

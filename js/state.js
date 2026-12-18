@@ -7,7 +7,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function blank() {
   return { v: 1, account: null, server: null, char: null, created: Date.now(), playMs: 0, onlineDay: today(), onlineMin: 0, onlineClaimed: [],
-    bag: [], equip: {}, skills: [1, 1, 1, 1], quest: { main: 0, prog: 0, done: false }, daily: { day: today(), prog: {}, claimed: [] },
+    bag: [], equip: {}, skills: [1, 1, 1, 1, 1, 1, 1, 1, 1], quest: { main: 0, prog: 0, done: false }, daily: { day: today(), prog: {}, claimed: [] },
     unlock: {}, guild: null, guildSkills: { atk: 0, hp: 0, def: 0 }, contrib: 0, arena: { pts: 1000, win: 0, lose: 0, today: 0 },
     dungeon: { best: 0, clears: 0 }, checkin: { last: "", n: 0 }, codes: [], vipSpent: 0, kills: 0, mail: [], pos: { ...SPAWN }, settings: { shadow: true, auto: false, speed: 1 },
     heroes: null, team: null, camp: { ch: 1, st: 1, stars: {} }, stamina: { v: 30, t: Date.now() }, trip: { li: 0, si: 0, stars: {}, wins: {} }, tactics: {}, guide: 0, news: [], title: null, mmc: { topup: 0, got: [], spentGot: [], card: {}, cardDay: {} }, chat: [], topVisit: { day: "", n: [] } };
@@ -31,7 +31,7 @@ export function load() {
     if (Object.keys(S.heroes).length < 2) { const disc = HEROES.filter((h) => h.sect === S.char.sect && !S.heroes[h.id]).sort((a, b) => a.q - b.q)[0];
       if (disc) { S.heroes[disc.id] = { lv: 1, exp: 0, star: 1, shards: 0 }; const i = (S.team || []).indexOf(null); if (i >= 0) S.team[i] = disc.id; } } }
   S.settings = { shadow: true, auto: false, speed: 1, quality: "auto", ...(S.settings || {}) };
-  S.achv ||= {}; S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 }; S.vantieu ||= { day: "", n: 0, total: 0 };
+  S.skills = Array.from({ length: 9 }, (_, i) => S.skills?.[i] || 1); S.achv ||= {}; S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 }; S.vantieu ||= { day: "", n: 0, total: 0 };
   if (S.trip?.li === 4 && S.trip.stars?.["thanmoc-5"] && LOCATIONS.length > 5) { S.trip.li = 5; S.trip.si = 0; }
   if (S.team && S.team.includes("leader") && S.char) { const L = SECT_LEADER[S.char.sect]?.hero; if (L) { if (!S.heroes[L]) S.heroes[L] = { lv: S.char.lv, exp: 0, star: 1, shards: 0 }; const i = S.team.indexOf("leader"); if (S.team.includes(L)) S.team[i] = null; else S.team[i] = L; } else S.team[S.team.indexOf("leader")] = null; }
   if (S.stamina && S.stamina.v > STAMINA_MAX) S.stamina.v = STAMINA_MAX;
@@ -45,7 +45,7 @@ export const st = () => load();
 export function newChar(name, sect) {
   const s = load();
   s.char = { name, sect, lv: 1, exp: 0, gold: 500, ingot: 50, hp: null, mp: null };
-  s.bag = []; s.equip = {}; s.skills = [1, 1, 1, 1]; s.quest = { main: 0, prog: 0, done: false }; s.pos = { ...SPAWN };
+  s.bag = []; s.equip = {}; s.skills = [1, 1, 1, 1, 1, 1, 1, 1, 1]; s.quest = { main: 0, prog: 0, done: false }; s.pos = { ...SPAWN };
   s.equip.vukhi = makeEquip("vukhi", 1, 0); s.equip.ao = makeEquip("ao", 1, 0);
   addItem("hp1", 10); addItem("mp1", 5); addItem("tp", 2);
   s.camp = { ch: 1, st: 1, stars: {} }; s.trip = { li: 0, si: 0, stars: {}, wins: {} }; s.tactics = {}; s.guide = 0; s.stamina = { v: STAMINA_MAX, t: Date.now() }; s.char.gold = 10000; s.char.ingot = 200; initHeroes();
@@ -72,6 +72,7 @@ export function stats(s = load()) {
   o.hp = Math.round(o.hp); o.mp = Math.round(o.mp); o.atk = Math.round(o.atk); o.def = Math.round(o.def); o.crit = Math.min(0.75, o.crit);
   return o;
 }
+export function padSkills(s) { s.skills = Array.from({ length: 9 }, (_, i) => s.skills?.[i] || 1); return s; }
 export const power = (s = load()) => { const o = stats(s); return Math.round(o.hp * 0.6 + o.mp * 0.2 + o.atk * 9 + o.def * 7 + o.crit * 3000 + s.skills.reduce((a, b) => a + b, 0) * 120); };
 export const vipLv = (s = load()) => VIP.reduce((v, need, i) => (s.vipSpent >= need ? i : v), 0);
 

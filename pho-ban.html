@@ -71,7 +71,7 @@ async function fight(d) {
   grant({ gold: silver, exp, items: [["linhdan", 2 + Math.floor(frac * 4)], ...(B.dead ? [["ruongbaovat", 1], ["linhqua", Math.max(2, Math.floor(d.lv / 20))]] : [])] });
   save();
   await HM.resultScreen({ win: B.dead, stars: B.dead ? 3 : 1, silver, exp, heroes: S.team.filter(Boolean).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })),
-    extra: `Tổng sát thương ${fmt(dealt)} (${(frac * 100).toFixed(1)}% máu boss)${extra.length ? " · " + extra.join(" · ") : ""}` });
+    extra: (res?.combo ? `Liên kích x${res.combo.best} · chuỗi ${res.combo.chains} · phản ứng ${res.combo.reactions}. ` : "") + `Tổng sát thương ${fmt(dealt)} (${(frac * 100).toFixed(1)}% máu boss)${extra.length ? " · " + extra.join(" · ") : ""}` });
   location.reload();
 }
 $("#app").insertAdjacentHTML("beforeend", `<div id="bw"><canvas id="c"></canvas><div id="ov"></div><div id="bossBar"><b id="bn"></b><div class="b"><i id="bb"></i></div><span id="dmg"></span></div></div>`);

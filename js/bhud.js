@@ -2,15 +2,22 @@
 import { SECT as VS } from "./vfx/vl-vfx.js";
 import { toast } from "./ui.js";
 import { Audio } from "./audio.js";
-import { HERO } from "./data.js";
+import { HERO, SKILL_KIT, skillInfo } from "./data.js";
+import { tierOf } from "./combo.js";
 export function mountBattleHUD(S, o = {}) {
   if (!document.getElementById("bt")) (document.getElementById("app") || document.body).insertAdjacentHTML("beforeend", `<div id="dim"></div><div id="bt"><div id="bTime"></div><div id="bBtns"><button id="autoB">Tự động</button><button id="skipB" class="ghost">Bỏ qua</button></div>
-    <div id="por"></div><button id="spdB">X1</button><div id="bLog"></div>
+    <div id="por"></div><div id="skBar"></div><button id="spdB">X1</button><div id="bLog"></div>
     <div id="bar2"><div class="side l"><div class="kt">KHÍ THẾ <span class="kb"><i id="ktA"></i></span></div><div class="tn" id="tnA"></div><div class="thp"><i id="hpA"></i></div></div>
       <div id="apche">ÁP<br>CHẾ</div>
       <div class="side r"><div class="kt"><span class="kb"><i id="ktB" style="margin-left:auto"></i></span> KHÍ THẾ</div><div class="tn" id="tnB"></div><div class="thp"><i id="hpB"></i></div></div></div></div><div id="skName"></div><div id="comboN"></div><div id="jointB"></div><div id="bossBar2"><div class="nm"></div><div class="hb"><i></i><b style="left:50%"></b><b style="left:30%"></b></div></div><div id="bossIn"></div><div id="insp"></div>`);
   if (!document.getElementById("bhud2css")) document.head.insertAdjacentHTML("beforeend", `<style id="bhud2css">
-#comboN{position:absolute;right:8px;top:30%;z-index:46;text-align:right;pointer-events:none;display:none;font:900 italic 38px "Noto Serif",serif;color:#ffe14a;-webkit-text-stroke:1px #7a2a00;text-shadow:0 0 10px #ff8a00,0 3px 0 #5a1a00}
+#comboN{position:absolute;right:8px;top:30%;max-width:52vw;z-index:46;text-align:right;pointer-events:none;display:none;font:900 italic 38px "Noto Serif",serif;color:#ffe14a;-webkit-text-stroke:1px #7a2a00;text-shadow:0 0 10px #ff8a00,0 3px 0 #5a1a00}
+#skBar{position:fixed;left:50%;transform:translateX(-50%);bottom:178px;z-index:46;display:flex;gap:4px;max-width:98vw;flex-wrap:wrap;justify-content:center}
+#skBar button{position:relative;width:36px;height:36px;border-radius:50%;border:2px solid #c8a05a;background:radial-gradient(#5a3a8a,#241040);color:#fff;font:900 13px sans-serif;cursor:pointer;padding:0}
+#skBar button small{display:block;font-size:7px;font-weight:700;line-height:1}
+#skBar button.hint{border-color:#ffe14a;box-shadow:0 0 14px #ffe14a,0 0 4px #fff}
+#skBar button.cd{opacity:.45}#skBar button .cdt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#ffe14a;text-shadow:0 1px 2px #000}
+#comboN .cbar{display:block;height:5px;background:#0008;border:1px solid #ffe14a;border-radius:3px;margin-top:3px;overflow:hidden}#comboN .cbar i{display:block;height:100%;background:linear-gradient(90deg,#ff8a00,#ffe14a)}
 #comboN small{display:block;font:900 italic 15px "Noto Serif",serif;color:#fff;-webkit-text-stroke:0;text-shadow:0 0 6px #ff5a00,0 2px 0 #000}#comboN.pop{animation:cpop .18s}@keyframes cpop{from{transform:scale(1.5)}}
 #jointB{position:absolute;left:0;right:0;top:22%;z-index:47;display:none;text-align:center;pointer-events:none;padding:8px 0;background:linear-gradient(90deg,transparent,#000b 15%,#000b 85%,transparent)}
 #jointB .t{font:900 italic 16px "Noto Serif",serif;color:#ffd23a;letter-spacing:3px}#jointB .n{font:900 italic 32px "Noto Serif",serif;color:#fff2c0;text-shadow:0 0 12px #ffb000,0 3px 0 #6a2a00}#jointB .p{font:700 12px sans-serif;color:#fff}
@@ -31,7 +38,7 @@ export function mountBattleHUD(S, o = {}) {
   const sum = (side, k) => battle.units.filter((u) => u.side === side).reduce((a, u) => a + Math.max(0, u[k]), 0);
   const H = {
     show(v) { $("bt").style.display = v ? "block" : "none"; if (!v) { $("dim").classList.remove("on"); H.inspect(null); ["bossBar2", "comboN", "jointB"].forEach((k) => ($(k).style.display = "none")); } },
-    bind(b, nA, nB) { battle = b; names = { A: nA, B: nB }; Audio.bgm("battle"); if (!b.w._sndHook) { b.w._sndHook = 1; let last = 0; b.w.on("damage", (src, tgt, d, crit) => { const n = performance.now(); if (n - last > 70 || crit) { last = n; Audio.hit(crit); } }); } if (!b.w._inspHook) { b.w._inspHook = 1; b.w.on("tapActor", (a) => H.inspect(a)); b.w.on("tapGround", () => H.inspect(null)); } H.inspect(null); b.o.onLog = H.log; b.o.onUpdate = () => { H.por(); H.bossHp(); }; b.o.onCombo = H.combo; b.o.onJoint = H.joint; b.o.onBoss = H.bossEv; $("bossBar2").style.display = "none"; $("bossBar2").classList.remove("rage"); $("bt").classList.remove("hasBoss"); $("comboN").style.display = "none"; b.o.onSkill = H.skill; b.o.onDim = (on) => $("dim").classList.toggle("on", on);
+    bind(b, nA, nB) { battle = b; window.__battle = b; names = { A: nA, B: nB }; Audio.bgm("battle"); if (!b.w._sndHook) { b.w._sndHook = 1; let last = 0; b.w.on("damage", (src, tgt, d, crit) => { const n = performance.now(); if (n - last > 70 || crit) { last = n; Audio.hit(crit); } }); } if (!b.w._inspHook) { b.w._inspHook = 1; b.w.on("tapActor", (a) => H.inspect(a)); b.w.on("tapGround", () => H.inspect(null)); } H.inspect(null); b.o.onLog = H.log; b.o.onUpdate = () => { H.por(); H.bossHp(); }; b.o.onCombo = H.combo; b.o.onJoint = H.joint; b.o.onChain = H.chain; b.o.onHints = () => H.skBar(); H.skBar(); clearInterval(H._skI); H._skI = setInterval(() => H.skBar(), 300); b.o.onBoss = H.bossEv; $("bossBar2").style.display = "none"; $("bossBar2").classList.remove("rage"); $("bt").classList.remove("hasBoss"); $("comboN").style.display = "none"; b.o.onSkill = H.skill; b.o.onDim = (on) => $("dim").classList.toggle("on", on);
       b.o.onTime = (t) => { const r = Math.max(0, battle.limit - t); $("bTime").textContent = `${String(Math.floor(r / 60)).padStart(2, "0")}:${String(Math.floor(r % 60)).padStart(2, "0")}`; };
       b.auto = !!S.settings.auto; $("autoB").classList.toggle("on", b.auto); b.setSpeed(S.settings.speed || 1); $("spdB").textContent = "X" + (S.settings.speed || 1); $("bLog").innerHTML = ""; H.show(true); },
     inspect(a) { const el = $("insp"); clearInterval(H._it); if (!a || !battle?.units.includes(a)) { el.style.display = "none"; return; } el.style.display = "block";
@@ -43,7 +50,24 @@ export function mountBattleHUD(S, o = {}) {
           <div class="st"><span>Công ${Math.round(a.stat ? a.stat("atk") : a.atk)}</span><span>Bạo ${((a.stat ? a.stat("crit") : a.crit) * 100).toFixed(0)}%</span><span>Tốc ${(a.spd / 100).toFixed(2)}</span><span>Thủ ${Math.round(a.stat ? a.stat("def") : a.def)}</span><span>Né ${(a.dodge * 100).toFixed(0)}%</span><span>Hút ${(a.lifesteal * 100).toFixed(0)}%</span></div>
           <div class="ic"><span style="font-size:10px;color:#e8c8ff">${a.skill?.name || ""}</span>${B.map((k) => `<b title="${k}">${IC[k] || k}</b>`).join("")}${a.stun > 0 ? "<b>Choáng</b>" : ""}</div>`; };
       upd(); H._it = setInterval(upd, 250); setTimeout(() => { if (H._insp === a) { el.style.display = "none"; clearInterval(H._it); } }, 8000); H._insp = a; },
-    combo(n) { const el = $("comboN"); if (n < 3) { el.style.display = "none"; return; } el.style.display = "block"; el.innerHTML = `${n}<small>LIÊN KÍCH${n >= 5 ? ` · +${Math.min(20, Math.floor(n / 5))}% sát thương` : ""}</small>`; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); },
+    combo(n, b) { const el = $("comboN"); if (n < 3) { el.style.display = "none"; return; } const tr = tierOf(n);
+      el.style.display = "block";
+      el.innerHTML = `x${n}<small>${tr ? tr.title : "LIÊN KÍCH"} · +${Math.round((tr ? tr.bonus : Math.min(0.04, n * 0.004)) * 100)}% sát thương</small><small style="font-size:11px">Chuỗi ${Math.round(b?.comboDmg || 0).toLocaleString("vi-VN")} sát thương</small><span class="cbar"><i style="width:${Math.max(0, Math.min(100, (b?.comboT || 0) / 2.4 * 100))}%"></i></span>`;
+      el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); },
+    chain(title, name, sub) { const el = $("jointB"); el.innerHTML = `<div class="t">${title}</div><div class="n">${name}</div><div class="p">${sub || ""}</div>`; el.style.display = "block"; Audio.skill();
+      el.animate([{ opacity: 0, transform: "scaleY(0.2)" }, { opacity: 1, transform: "scaleY(1)", offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1600 / battle.w.engine.time.timeScale }).onfinish = () => (el.style.display = "none"); },
+    skBar() { const bar = $("skBar"); if (!bar || !battle) return; const sect = S.char.sect, lv = S.char.lv;
+      const slots = SKILL_KIT.filter((k) => lv >= k.unlock), key = sect + ":" + slots.map((k) => k.slot).join(",");
+      if (bar.dataset.key !== key) { bar.dataset.key = key;
+        bar.innerHTML = slots.map((k) => { const info = skillInfo(sect, k.slot, S.skills?.[k.slot] || 1);
+          return `<button data-slot="${k.slot}" title="${info.name}">${k.slot + 1}<small>${info.baseName.slice(0, 7)}</small><span class="cdt"></span></button>`; }).join("");
+        bar.querySelectorAll("button").forEach((btn) => (btn.onpointerdown = () => { const slot = +btn.dataset.slot;
+          if ((battle.skillCd?.[slot] || 0) > 0) return toast("Chiêu đang hồi");
+          battle.auto = false; $("autoB").classList.remove("on"); S.settings.auto = false;
+          if (!battle.castSectSkill(slot, true)) toast("Chưa tung được chiêu"); H.skBar(); })); }
+      bar.querySelectorAll("button").forEach((btn) => { const slot = +btn.dataset.slot, cd = battle.skillCd?.[slot] || 0;
+        btn.classList.toggle("cd", cd > 0); btn.classList.toggle("hint", !!battle.hints?.includes(slot));
+        btn.querySelector(".cdt").textContent = cd > 0 ? Math.ceil(cd) : ""; }); },
     joint(u, p, name) { const el = $("jointB"); el.innerHTML = `<div class="t">HỢP KÍCH</div><div class="n">${name}</div><div class="p">${u.name} ✦ ${p.name}</div>`; el.style.display = "block"; Audio.skill();
       el.animate([{ opacity: 0, transform: "scaleY(0.2)" }, { opacity: 1, transform: "scaleY(1)", offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1800 / battle.w.engine.time.timeScale }).onfinish = () => (el.style.display = "none"); },
     bossHp() { const b = battle?.boss; if (!b) return; document.querySelector("#bossBar2 .hb i").style.width = Math.max(0, b.hp / b.maxHp * 100) + "%"; },

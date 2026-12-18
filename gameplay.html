@@ -128,7 +128,7 @@ async function fight(li, si) {
   } else useStamina(-1);
   save();
   const heroes = S.team.filter(Boolean).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: res.win ? exp * 3 : 0 }));
-  const r = await M.HM.resultScreen({ win: res.win, stars, silver, exp, heroes, extra: (res.win ? (S.guide <= 3 && li === 0 ? "Quả nhiên càng đông đệ tử, chiến lực càng mạnh. " : "") : "Đội của bạn đã bại trận — hãy nâng cấp đệ tử, trang bị vũ khí, tham ngộ bí kíp. ") + extra.join(" · ") });
+  const r = await M.HM.resultScreen({ win: res.win, stars, silver, exp, heroes, extra: (res.combo ? `Liên kích cao nhất <b>x${res.combo.best}</b> · chuỗi liên chiêu ${res.combo.chains} · phản ứng ${res.combo.reactions} · kỷ lục x${res.combo.record || res.combo.best}. ` : "") + (res.win ? (S.guide <= 3 && li === 0 ? "Quả nhiên càng đông đệ tử, chiến lực càng mạnh. " : "") : "Đội của bạn đã bại trận — hãy nâng cấp đệ tử, trang bị vũ khí, tham ngộ bí kíp. ") + extra.join(" · ") });
   B.clear(); $("#bwrap").style.display = "none"; drawMap();
   if (r === "again") fight(li, si); else { openLoc(T.li); if (res.win && S.guide <= 3 && Object.keys(S.heroes).length < 2) guide("Vào khu giao dịch để tìm kiếm đệ tử — chiêu mộ đệ tử mới ngay!", document.querySelector('#nav a[data-k="cho"]')); }
 }

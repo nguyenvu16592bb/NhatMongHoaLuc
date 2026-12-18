@@ -31,7 +31,9 @@ export function load() {
     if (Object.keys(S.heroes).length < 2) { const disc = HEROES.filter((h) => h.sect === S.char.sect && !S.heroes[h.id]).sort((a, b) => a.q - b.q)[0];
       if (disc) { S.heroes[disc.id] = { lv: 1, exp: 0, star: 1, shards: 0 }; const i = (S.team || []).indexOf(null); if (i >= 0) S.team[i] = disc.id; } } }
   S.settings = { shadow: true, auto: false, speed: 1, quality: "auto", ...(S.settings || {}) };
-  S.skills = Array.from({ length: 9 }, (_, i) => S.skills?.[i] || 1); S.achv ||= {}; S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 }; S.vantieu ||= { day: "", n: 0, total: 0 };
+  S.skills = Array.from({ length: 9 }, (_, i) => S.skills?.[i] || 1); S.achv ||= {};
+  S.combo = { best: 0, chains: 0, joints: 0, reactions: 0, elem: 0, role: 0, ...(S.combo || {}) };
+  try { const rec = JSON.parse(localStorage.getItem("mvl_combo_v1")) || {}; for (const k of Object.keys(S.combo)) S.combo[k] = Math.max(S.combo[k] || 0, rec[k] || 0); } catch {} S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 }; S.vantieu ||= { day: "", n: 0, total: 0 };
   if (S.trip?.li === 4 && S.trip.stars?.["thanmoc-5"] && LOCATIONS.length > 5) { S.trip.li = 5; S.trip.si = 0; }
   if (S.team && S.team.includes("leader") && S.char) { const L = SECT_LEADER[S.char.sect]?.hero; if (L) { if (!S.heroes[L]) S.heroes[L] = { lv: S.char.lv, exp: 0, star: 1, shards: 0 }; const i = S.team.indexOf("leader"); if (S.team.includes(L)) S.team[i] = null; else S.team[i] = L; } else S.team[S.team.indexOf("leader")] = null; }
   if (S.stamina && S.stamina.v > STAMINA_MAX) S.stamina.v = STAMINA_MAX;

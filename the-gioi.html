@@ -26,6 +26,7 @@
 import { World, HUD3D_CSS } from "./js/world.js";
 import { requireChar, save, stats, addGold, addExp, questProgress, questTurnIn, curQuest, count, useItem, addItem, addEquip, grant, power } from "./js/state.js";
 import { SECT, SKILL_KIT, skillInfo, MOBS, ZONES, NPCS, SPAWN, ITEMS, makeEquip, QUALITY, expNeed, MAIN_QUESTS } from "./js/data.js";
+import { matchChain, nextHints, tierOf } from "./js/combo.js";
 import { quality } from "./js/perf.js";
 import { toast, fmt, PAGES } from "./js/ui.js";
 const $ = (id) => document.getElementById(id);
@@ -85,7 +86,21 @@ w.joystick($("joy"));
 const press = (el, fn) => el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
 press($("atk"), () => w.order("attack"));
 for (let i = 0; i < 4; i++) press($("s" + i), () => useSkill(i));
-function useSkill(i) { const k = skillInfo(C.sect, i, S.skills[i]); if (C.lv < k.unlock) return toast(`Đạt cấp ${k.unlock} để mở ${k.name}`); w.order("skill", i); }
+let comboN = 0, comboT = 0, comboBestW = 0, seqW = [], seqTW = 0;
+const comboEl = document.createElement("div"); comboEl.id = "comboW";
+comboEl.style.cssText = "position:fixed;right:10px;top:30%;z-index:46;text-align:right;pointer-events:none;display:none;font:900 italic 34px 'Noto Serif',serif;color:#ffe14a;text-shadow:0 0 10px #ff8a00,0 3px 0 #5a1a00";
+document.body.appendChild(comboEl);
+w.on("damage", (src, tgt, d) => { if (src !== P || !tgt || tgt.team === "p") return; comboN++; comboT = 2.4; comboBestW = Math.max(comboBestW, comboN);
+  const tr = tierOf(comboN); comboEl.style.display = comboN >= 3 ? "block" : "none";
+  comboEl.innerHTML = `x${comboN}<div style="font-size:13px;color:#fff">${tr ? tr.title + " · +" + Math.round(tr.bonus * 100) + "%" : "LIÊN KÍCH"}</div>`;
+  try { const rec = JSON.parse(localStorage.getItem("mvl_combo_v1")) || {}; if (comboBestW > (rec.best || 0)) { rec.best = comboBestW; localStorage.setItem("mvl_combo_v1", JSON.stringify(rec)); } } catch {} });
+setInterval(() => { if (comboN && (comboT -= 0.25) <= 0) { comboN = Math.floor(comboN / 2); comboT = 0.7; if (comboN < 3) { comboN = 0; comboEl.style.display = "none"; } else comboEl.firstChild.textContent = "x" + comboN; }
+  if (seqW.length && (seqTW -= 0.25) <= 0) seqW = []; }, 250);
+function useSkill(i) { const k = skillInfo(C.sect, i, S.skills[i]); if (C.lv < k.unlock) return toast(`Đạt cấp ${k.unlock} để mở ${k.name}`); w.order("skill", i);
+  seqW = [...seqW, i].slice(-6); seqTW = 9; const chain = matchChain(C.sect, seqW);
+  if (chain) { seqW = []; toast(`<b>Liên chiêu: ${chain.name}</b>`); log(`<b style="color:#ffd23a">Liên chiêu ${chain.name}</b> — ${chain.desc}`);
+    try { const rec = JSON.parse(localStorage.getItem("mvl_combo_v1")) || {}; rec.chains = (rec.chains || 0) + 1; localStorage.setItem("mvl_combo_v1", JSON.stringify(rec)); } catch {} }
+  else { const h = nextHints(C.sect, seqW); if (h.length) log(`Gợi ý chiêu tiếp: <b>${h.map((x) => x + 1).join("/")}</b>`); } }
 w.on("castResult", (i, r) => { const m = { mp: "Không đủ nội lực", notarget: "Không có mục tiêu", lock: "Chưa mở kỹ năng" }[r]; if (m) toast(m); });
 w.on("key", (k) => { if (k === " " || k === "j") w.order("attack"); if ("1234".includes(k) && k.length === 1) useSkill(+k - 1); if (k === "q") usePot("hp1"); if (k === "e") usePot("mp1"); if (k === "r") toggleAuto(); });
 w.on("tapGround", (p) => { $("menu").classList.remove("on"); questAuto = false; w.goTo(p.x, p.z); });

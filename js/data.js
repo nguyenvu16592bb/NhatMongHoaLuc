@@ -1,5 +1,5 @@
 // Dữ liệu tĩnh của Mộng Võ Lâm (prototype). Mọi trang đều import file này.
-export const GAME = { name: "Mộng Võ Lâm", publisher: "SohaGame (prototype)", version: "1.2.0" };
+export const GAME = { name: "Mộng Võ Lâm", publisher: "SohaGame (prototype)", version: "1.3.0" };
 
 /* ---------------------------------------------------------------- MÁY CHỦ */
 export const SERVERS = [
@@ -615,3 +615,15 @@ ACHIEVEMENTS.push(
   };
   for (const s of SECTS) if (EXTRA[s.id] && s.skills.length < 9) s.skills.push(...EXTRA[s.id]);
 }
+
+/* ============ v1.3: thành tựu liên chiêu/combo ============ */
+ACHIEVEMENTS.push(
+  { id: "a_combo25", name: "Liên kích nhập môn", desc: "Đạt combo x25 trong một trận", test: (s) => [s.combo?.best || 0, 25], reward: { gold: 60000, items: [["book", 3]] } },
+  { id: "a_combo50", name: "Liên hoàn bất tuyệt", desc: "Đạt combo x50 trong một trận", test: (s) => [s.combo?.best || 0, 50], reward: { ingot: 150, items: [["gaquay", 5]] } },
+  { id: "a_combo100", name: "Bách liên kích", desc: "Đạt combo x100 trong một trận", test: (s) => [s.combo?.best || 0, 100], reward: { ingot: 300, items: [["ruongbaovat", 2]] } },
+  { id: "a_combo200", name: "Thiên hạ vô song", desc: "Đạt combo x200 trong một trận", test: (s) => [s.combo?.best || 0, 200], reward: { ingot: 800, items: [["ruongvang", 3], ["chiakhoa", 3]] } },
+  { id: "a_chain10", name: "Liên chiêu thành thục", desc: "Kích hoạt 10 chuỗi liên chiêu môn phái", test: (s) => [s.combo?.chains || 0, 10], reward: { gold: 100000, items: [["book", 5]] } },
+  { id: "a_chain50", name: "Liên chiêu tông sư", desc: "Kích hoạt 50 chuỗi liên chiêu môn phái", test: (s) => [s.combo?.chains || 0, 50], reward: { ingot: 400, items: [["bitich", 5]] } },
+  { id: "a_react20", name: "Ngũ hành biến hóa", desc: "Kích hoạt 20 phản ứng trạng thái", test: (s) => [s.combo?.reactions || 0, 20], reward: { ingot: 200, items: [["linhqua", 30]] } },
+  { id: "a_joint20", name: "Song kiếm hợp bích", desc: "Kích hoạt 20 hợp kích duyên phận/ngũ hành/vai trò", test: (s) => [(s.combo?.joints || 0) + (s.combo?.elem || 0) + (s.combo?.role || 0), 20], reward: { ingot: 250, items: [["gaquay", 8]] } }
+);

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Cài đặt</title><link rel="stylesheet" href="css/mvl.css">
+<title>Nhất Mộng Hoa Lục · Cài đặt</title><link rel="stylesheet" href="css/mvl.css">
 <style>#cd{position:absolute;inset:0;background:linear-gradient(#bfe8f0,#e8f4f0 40%,#a8d0d8);overflow-y:auto;padding:6px}
 .opt{display:flex;align-items:center;gap:8px;margin:6px 0;padding:8px 10px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(90deg,#e8d0a0,#d8b070);color:#4a2a00;font:700 12.5px "Noto Serif",serif}
 .opt .grow{min-width:0}</style></head><body>
@@ -9,9 +9,13 @@ import { mountShell, $, toast, paper, rewardPopup, refreshTop } from "./js/shell
 import { load, save, grant, reset } from "./js/state.js";
 import { GIFTCODES } from "./js/data.js";
 import { quality, setQualityMode, PRESETS, gpuName } from "./js/perf.js";
+import { Audio } from "./js/audio.js";
 const scr = mountShell({ nav: "hthanh" }); const S = load(); S.settings ||= {}; S.invite ||= Math.random().toString(36).slice(2, 10).toUpperCase();
 scr.innerHTML = `<div id="cd"><div class="opt"><span class="grow">Nhập gift code</span><button class="btn red sm" id="gc">Nhập</button></div>
-  <div class="opt"><span class="grow">Âm thanh / Nhạc nền</span><button class="btn sm" id="snd">${S.settings.sound === false ? "Tắt" : "Bật"}</button></div>
+  <div class="opt"><span class="grow">🎵 Nhạc nền (BGM theo vùng cấp/ngữ cảnh)<br><small id="bgmInfo"></small></span><button class="btn sm" id="bgmOn"></button></div>
+  <div class="opt"><span class="grow">Âm lượng nhạc</span><input type="range" id="bgmVol" min="0" max="100" style="flex:1"></div>
+  <div class="opt"><span class="grow">🔊 Hiệu ứng âm thanh (SE)</span><button class="btn sm" id="seOn"></button></div>
+  <div class="opt"><span class="grow">Âm lượng hiệu ứng</span><input type="range" id="seVol" min="0" max="100" style="flex:1"></div>
   <div class="opt"><span class="grow">Chất lượng đồ họa<br><small id="qInfo"></small></span><button class="btn sm" id="ql"></button></div>
   <div class="opt"><span class="grow">Bóng đổ (tắt cho máy yếu)</span><button class="btn sm" id="sh">${S.settings.shadow === false ? "Tắt" : "Bật"}</button></div>
   <div class="opt"><span class="grow">Đo FPS màn hình này<br><small id="fpsInfo">Bấm Đo để kiểm tra độ mượt</small></span><button class="btn sm" id="fpsB">Đo</button></div>
@@ -36,7 +40,16 @@ $("#fpsB").onclick = () => { let n = 0; const t0 = performance.now(); $("#fpsInf
   const step = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(step);
     else $("#fpsInfo").textContent = `Khoảng ${Math.round(n / ((performance.now() - t0) / 1000))} FPS trên màn Cài đặt (màn 3D sẽ thấp hơn)`; };
   requestAnimationFrame(step); };
-$("#snd").onclick = () => { S.settings.sound = S.settings.sound === false; save(); location.reload(); };
+const drawSnd = () => { $("#bgmOn").textContent = S.settings.bgmOn === false ? "Tắt" : "Bật";
+  $("#seOn").textContent = S.settings.seOn === false ? "Tắt" : "Bật";
+  $("#bgmVol").value = Math.round((S.settings.bgmVol ?? 1) * 100); $("#seVol").value = Math.round((S.settings.seVol ?? 1) * 100);
+  const tr = Audio.track(); $("#bgmInfo").textContent = tr ? "Đang phát: " + (Audio.tracks[tr]?.name || tr) : "Chạm màn hình để bắt đầu phát nhạc"; };
+drawSnd();
+$("#bgmOn").onclick = () => { S.settings.bgmOn = S.settings.bgmOn === false; S.settings.sound = true; save(); Audio.applySettings(); drawSnd(); };
+$("#seOn").onclick = () => { S.settings.seOn = S.settings.seOn === false; S.settings.sound = true; save(); Audio.applySettings(); drawSnd(); if (S.settings.seOn) Audio.coin(); };
+$("#bgmVol").oninput = (e) => { S.settings.bgmVol = e.target.value / 100; save(); Audio.applySettings(); };
+$("#seVol").oninput = (e) => { S.settings.seVol = e.target.value / 100; save(); Audio.applySettings(); };
+$("#seVol").onchange = () => Audio.coin();
 $("#logout").onclick=()=>{S.account=null;save();location.href="dang-nhap.html"};
 $("#sh").onclick = () => { S.settings.shadow = S.settings.shadow === false; save(); location.reload(); };
 $("#sp").onclick = () => { S.settings.speed = { 1: 2, 2: 3, 3: 1 }[S.settings.speed || 1]; save(); location.reload(); };

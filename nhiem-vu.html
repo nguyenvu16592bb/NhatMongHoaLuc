@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Nhiệm vụ</title><link rel="stylesheet" href="css/mvl.css">
+<title>Nhất Mộng Hoa Lục · Nhiệm vụ</title><link rel="stylesheet" href="css/mvl.css">
 <style>
 #bg{position:absolute;inset:0;background:linear-gradient(#2a8aa8,#0e3a4a 40%,#0a2028)}
 #wrap{position:absolute;inset:4px;display:flex;flex-direction:column}#list{flex:1;overflow-y:auto;padding:2px 0}
@@ -30,7 +30,7 @@ const MAIN = [
   ["m11", "Thần Mộc Đỉnh", "Hạ boss Thần Mộc Đỉnh", () => [S.trip.li > 4 || (S.trip.stars[LOCATIONS[4].id + "-5"] || 0) > 0 ? 1 : 0, 1], { ingot: 500, items: [["ruongbaovat", 2]] }, "gameplay.html"]];
 const DAILY = [["trip", "Hành tẩu giang hồ", "Thắng 10 trận hành tẩu (kể cả Auto)", 10, 20, { gold: 3000 }, "gameplay.html"], ["arena", "Luận kiếm", "Luận kiếm 3 trận", 3, 20, { items: [["linhdan", 10]] }, "loi-dai.html"],
   ["dungeon", "Hắc Mộc Nhai", "Đánh boss 1 lần", 1, 20, { items: [["gaquay", 1]] }, "pho-ban.html"], ["recruit", "Phục Hổ Lâu", "Thu nhận đệ tử 1 lần", 1, 15, { gold: 2000 }, "chieu-mo.html"],
-  ["thantai", "Đón Thần tài", "Quay Thần tài 1 lần", 1, 10, { gold: 1000 }, "su-kien.html#thantai"], ["kyngo", "Kỳ Ngộ", "Gặp Kỳ Ngộ khi hành tẩu", 1, 15, { items: [["boiduong", 5]] }, "gameplay.html"]];
+  ["visit", "Thăm bái cao thủ", "Thăm bái cao thủ 1 lần", 1, 15, { gold: 3000 }, "su-kien.html#thambai"], ["thantai", "Đón Thần tài", "Quay Thần tài 1 lần", 1, 10, { gold: 1000 }, "su-kien.html#thantai"], ["kyngo", "Kỳ Ngộ", "Gặp Kỳ Ngộ khi hành tẩu", 1, 15, { items: [["boiduong", 5]] }, "gameplay.html"]];
 const BOX = [[30, "📦", { gold: 3000 }], [60, "🧰", { items: [["linhdan", 20]] }], [100, "🎁", { ingot: 30, items: [["bitich", 1]] }]];
 const rwTxt = (r) => [r.gold && `⚪${fmt(r.gold)}`, r.ingot && `🔶${r.ingot}`, ...(r.items || []).map(([i, n]) => `${ITEMS[i].icon}${ITEMS[i].name}×${n}`)].filter(Boolean).join(" · ");
 scr.innerHTML = `<div id="bg"></div><div id="wrap"><div class="tabs" id="tabs" style="padding:0"><button data-t="main" class="on">Chính tuyến</button><button data-t="daily">Hằng ngày</button></div><div id="act" class="paper"></div><div id="list"></div></div>`;

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Mộng Võ Lâm · Thất Hiệp Trấn (thế giới mở)</title>
+<title>Nhất Mộng Hoa Lục · Thất Hiệp Trấn (thế giới mở)</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="css/ui.css">
 <link rel="stylesheet" href="css/hud.css"></head>
 <body>
 <canvas id="c"></canvas><div id="ov"></div>
-<div id="load"><div class="title" style="font-size:32px">夢武林 · Mộng Võ Lâm</div><div class="dim" id="loadT">Đang tải Thất Hiệp Trấn…</div><div class="bar"><i id="loadB"></i></div><div class="dim" id="loadM">0% · đã chờ 0s</div><button id="loadX" class="gold">Hủy</button></div>
+<div id="load"><div class="title" style="font-size:32px">一夢華錄 · Nhất Mộng Hoa Lục</div><div class="dim" id="loadT">Đang tải Thất Hiệp Trấn…</div><div class="bar"><i id="loadB"></i></div><div class="dim" id="loadM">0% · đã chờ 0s</div><button id="loadX" class="gold">Hủy</button></div>
 <div class="H" id="me"><div id="ava"></div><div class="bars"><b id="meName"></b><div class="bar" id="hpB"><i></i><span></span></div><div class="bar" id="mpB"><i></i><span></span></div><div id="buffs"></div></div></div>
 <div class="H" id="tgt"><div id="tgtN"></div><div class="bar" style="height:10px"><i id="tgtB"></i></div></div>
 <div class="H" id="mm"><canvas id="mmc" width="300" height="220"></canvas><div id="zone">Thất Hiệp Trấn</div><div id="cur"></div></div>
@@ -25,7 +25,7 @@
 <script type="module">
 import { World, HUD3D_CSS } from "./js/world.js";
 import { requireChar, save, stats, addGold, addExp, questProgress, questTurnIn, curQuest, count, useItem, addItem, addEquip, grant, power } from "./js/state.js";
-import { SECT, SKILL_KIT, skillInfo, MOBS, ZONES, NPCS, SPAWN, ITEMS, makeEquip, QUALITY, expNeed, MAIN_QUESTS } from "./js/data.js";
+import { SECT, SKILL_KIT, skillInfo, MOBS, ZONES, NPCS, SPAWN, ITEMS, makeEquip, QUALITY, expNeed, MAIN_QUESTS, TITLES } from "./js/data.js";
 import { matchChain, nextHints, tierOf } from "./js/combo.js";
 import { quality } from "./js/perf.js";
 import { toast, fmt, PAGES } from "./js/ui.js";
@@ -50,6 +50,10 @@ clearInterval(_liv);
 const st0 = stats(); let start = w.nav.nearest(S.pos?.x ?? SPAWN.x, S.pos?.z ?? SPAWN.z) || SPAWN;
 const P = w.spawn("hero", { team: "p", name: C.name, sect: C.sect, lv: C.lv, h: 1.75, maxHp: st0.hp, maxMp: st0.mp, hp: C.hp ?? st0.hp, mp: C.mp ?? st0.mp, atk: st0.atk, def: st0.def, crit: st0.crit, speed: st0.speed, range: st0.range, atkCd: 0.95, x: start.x, z: start.z, skillLv: S.skills, fxSect: C.sect });
 w.setPlayer(P); P.face(Math.PI, true);
+/* v1.4: danh hiệu đang đeo hiện trên đầu ở thế giới mở (bậc IV+ hào quang chữ, mức Thấp tắt) */
+const TT = TITLES.find((t) => t.id === S.title);
+if (TT) { P.ui.insertAdjacentHTML("afterbegin", `<div class="ttl" style="color:${TT.color};font:900 italic 13px 'Noto Serif',serif;text-shadow:0 0 6px currentColor,0 1px 0 #000;white-space:nowrap;text-align:center${TT.tier >= 4 && quality().tier !== "low" ? ";animation:ttHalo 1.6s ease-in-out infinite" : ""}">「${TT.name}」</div>`);
+  document.head.insertAdjacentHTML("beforeend", `<style>@keyframes ttHalo{0%,100%{text-shadow:0 0 5px currentColor,0 1px 0 #000}50%{text-shadow:0 0 14px currentColor,0 0 26px currentColor,0 1px 0 #000}}</style>`); }
 function applyStats(full = false) { const o = stats(); Object.assign(P, { maxHp: o.hp, maxMp: o.mp, atk: o.atk, def: o.def, crit: o.crit, speed: o.speed, range: o.range, lv: C.lv, skillLv: S.skills }); if (full) { P.hp = P.maxHp; P.mp = P.maxMp; } P.hp = Math.min(P.hp, P.maxHp); P.mp = Math.min(P.mp, P.maxMp); }
 applyStats(); if (P.hp <= 0) P.hp = P.maxHp;
 
@@ -64,7 +68,7 @@ ZONES.forEach((z, i) => { if ((MOBS[z.mob]?.lv || 1) > C.lv + 30) return; const 
 /* ---------- HUD tĩnh */
 $("ava").style.background = `radial-gradient(#fff3, ${(await import("./js/vfx/vl-vfx.js")).SECT[C.sect].colors.edge})`;
 $("ava").innerHTML = `${SD.name.split(" ").map((x) => x[0]).join("")}<b id="lvT">${C.lv}</b>`;
-$("meName").innerHTML = `${C.name} <span class="small dim">${SD.name}</span>`;
+$("meName").innerHTML = `${TT ? `<span style="color:${TT.color};font-weight:800">「${TT.name}」</span> ` : ""}${C.name} <span class="small dim">${SD.name}</span>`;
 $("menu").innerHTML = PAGES.filter(([h]) => h !== "the-gioi.html").map(([h, i, n]) => `<a href="${h}"><b>${i}</b>${n}</a>`).join("");
 $("menuT").onclick = () => $("menu").classList.toggle("on");
 $("shadowB").textContent = "Bóng: " + (S.settings.shadow !== false ? "bật" : "tắt");

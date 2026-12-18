@@ -8,4 +8,4 @@ http.createServer((q, r) => {
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
   if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { "Content-Type": T[path.extname(f)] || "application/octet-stream", "Cache-Control": "no-cache" }); fs.createReadStream(f).pipe(r);
-}).listen(port, () => console.log("Mộng Võ Lâm prototype: http://localhost:" + port));
+}).listen(port, () => console.log("Nhất Mộng Hoa Lục prototype: http://localhost:" + port));

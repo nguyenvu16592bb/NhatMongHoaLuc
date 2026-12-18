@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Hành tẩu giang hồ</title>
+<title>Nhất Mộng Hoa Lục · Hành tẩu giang hồ</title>
 <link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
 <style>
 #map{position:absolute;inset:0;background:#d8d4c6 center/cover}
@@ -123,7 +123,10 @@ async function fight(li, si) {
     silver = sg.reward.gold; exp = sg.reward.exp; addGold(silver); const up = addExp(exp); heroExp(S.team.filter(Boolean), exp * 3); if (up) extra.push(`Chưởng môn lên cấp ${C.lv}!`);
     if (Math.random() < (sg.boss ? 0.8 : 0.15)) { const e = makeEquip(null, sg.lv, sg.boss ? 2 : null); addEquip(e); extra.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span>`); }
     if (sg.boss && first) { C.ingot += 30; extra.push("🔶 30 KNB (lần đầu hạ boss)"); }
-    if (Math.random() < 0.3) { const it = ["linhdan", "kanglong", "dauchuyen", "batphuong", "gaquay"][Math.floor(Math.random() * 5)]; addItem(it); extra.push(`${ITEMS[it].icon} ${ITEMS[it].name}`); }
+    /* v1.4: rơi vật phẩm theo bậc cấp ải — boss có tỉ lệ rơi rương bậc tương ứng */
+    const tier = Math.min(200, Math.max(20, Math.floor(sg.lv / 20) * 20));
+    if (sg.boss && Math.random() < 0.35) { addItem("ruong" + tier); extra.push(`🧧 ${ITEMS["ruong" + tier].name}`); }
+    else if (Math.random() < 0.3) { const it = ["linhdan", "kanglong", "dauchuyen", "batphuong", "gaquay", "danhd" + tier, "danexp" + tier][Math.floor(Math.random() * 7)]; addItem(it); extra.push(`${ITEMS[it].icon} ${ITEMS[it].name}`); }
     for (const f of sg.foes) questProgress("kill", f.key); dq("trip"); if (S.guide < 3) S.guide++;
   } else useStamina(-1);
   save();
@@ -145,7 +148,8 @@ $("#autoHT").onclick = async function autoRun(skipAsk) {
   if (skipAsk !== true && (await paper(`<div class="small">Auto Hành Tẩu: dùng ${n} thể lực, tự đánh ${n} trận ở các ải đã 3 sao.<br>Ải: ${[...new Set(L.map(([li]) => LOCATIONS[li].name))].join(", ")}</div>`, [["Đóng", "red", 0], ["Auto Hành Tẩu", "blue", 1]], "Auto Hành Tẩu")) !== 1) return;
   let g = 0, e = 0; const drops = {}, passed = new Set();
   for (let i = 0; i < n; i++) { const [li, si] = L[i % L.length], sg = makeLocStage(li, si); useStamina(1); g += sg.reward.gold; e += sg.reward.exp; passed.add(`${sg.name}`);
-    T.wins[LOCATIONS[li].id] = (T.wins[LOCATIONS[li].id] || 0) + 1; if (Math.random() < 0.3) { const it = ["linhdan", "kanglong", "dauchuyen", "batphuong", "gaquay", "boiduong"][Math.floor(Math.random() * 6)]; drops[it] = (drops[it] || 0) + 1; } }
+    T.wins[LOCATIONS[li].id] = (T.wins[LOCATIONS[li].id] || 0) + 1; if (Math.random() < 0.3) { const tier = Math.min(200, Math.max(20, Math.floor(sg.lv / 20) * 20));
+      const it = ["linhdan", "kanglong", "dauchuyen", "batphuong", "gaquay", "boiduong", "danhd" + tier][Math.floor(Math.random() * 7)]; drops[it] = (drops[it] || 0) + 1; } }
   dq("trip", n); addGold(g); addExp(e); heroExp(S.team.filter(Boolean), e * 3); for (const [it, k] of Object.entries(drops)) addItem(it, k); save(); refreshTop();
   const left = stamina(); const items = Object.entries(drops).map(([it, k]) => `${k} ${ITEMS[it].name}`).join(", ");
   const r = await paper(`<div style="font-size:12px;line-height:1.5">Auto Hành Tẩu: <b>${n}/${n}</b> trận thắng, tốn ${n} thể lực.<br>Đã qua: ${[...passed].slice(0, 6).join(", ")}${passed.size > 6 ? "…" : ""}<br>Nhận: <b>${fmt(g)}</b> bạc, <b>${fmt(e)}</b> kinh nghiệm${items ? ", " + items : ""}.<br>Dừng: ${left ? `đã đánh đủ ${n} trận (giới hạn mỗi lần auto)` : "hết thể lực"}.</div>`,

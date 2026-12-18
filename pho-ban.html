@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Phụ bản Boss</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<title>Nhất Mộng Hoa Lục · Phụ bản Boss</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
 <style>
 #pick{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,#5a2a6a,#0a0610);display:flex;align-items:center;justify-content:center;padding:10px}
 #list{max-height:62vh;overflow-y:auto;text-align:left}
@@ -12,37 +12,38 @@
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
 import { mountShell, $, fmt, toast, showLoading, rewardPopup } from "./js/shell.js";
-import { load, save, grant, questProgress, heroStats, teamPower, dq, addEquip } from "./js/state.js";
+import { load, save, grant, questProgress, heroStats, teamPower, dq, addEquip, vipPerks } from "./js/state.js";
 import { HERO, DUNGEONS, makeEquip, QUALITY, expNeed } from "./js/data.js";
 const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char;
 const day = new Date().toISOString().slice(0, 10);
 if (S.dungeon.day !== day) { S.dungeon.day = day; S.dungeon.today = 0; }
 S.dungeon2 ||= { day, tries: {}, cleared: {}, best: {} };
 if (S.dungeon2.day !== day) { S.dungeon2.day = day; S.dungeon2.tries = {}; }
-const D2 = S.dungeon2, tp = teamPower();
-const rewardOf = (d) => ({ gold: Math.round(4000 * (1 + d.lv / 6)), exp: Math.round(expNeed(d.lv) * 0.12) });
+const D2 = S.dungeon2, tp = teamPower(), TRIES = vipPerks(S).dungeonTries; // v1.4: lượt phụ bản theo VIP
+const rewardOf = (d) => ({ gold: Math.round(4000 * (1 + d.lv / 6)), exp: Math.round(expNeed(d.lv) * (0.12 + Math.min(0.08, d.lv * 0.0004))) });
 const tpAt = (lv) => 9000 * (1 + 0.09 * (lv - 1)) * 2.2;
 function draw() {
   scr.innerHTML = `<div id="pick"><div class="paper" style="padding:12px;text-align:center;width:100%">
   <div class="ptitle">Phụ Bản Boss<small>chuỗi 10 phụ bản cấp 20–200 · boss cuồng nộ/gọi thủ hạ/Chấn Địa</small></div>
-  <div class="small">Đánh trong 90 giây, thưởng theo sát thương; hạ boss nhận đủ thưởng + trang bị phẩm theo cấp. Mỗi phụ bản 3 lượt/ngày, đã qua được <b>Quét</b> nhận thưởng ngay. Bảng sát thương mô phỏng local.</div>
+  <div class="small">Đánh trong 90 giây, thưởng theo sát thương; hạ boss nhận đủ thưởng + trang bị phẩm theo cấp. Mỗi phụ bản ${TRIES} lượt/ngày (VIP càng cao càng nhiều lượt), đã qua được <b>Quét</b> nhận thưởng ngay. Bảng sát thương mô phỏng local.</div>
   <div class="small mt">Lực chiến đội <b>${fmt(tp)}</b> · Kỷ lục Hắc Mộc Nhai cũ: <b>${fmt(S.dungeon.best || 0)}</b></div>
   <div id="list">${DUNGEONS.map((d, i) => { const lock = C.lv < d.lv - 10, tries = D2.tries[d.id] || 0, cleared = D2.cleared[d.id], rw = rewardOf(d);
     return `<div class="drow ${lock ? "lock" : ""}"><div class="grow"><div class="nm">${lock ? "🔒" : cleared ? "✅" : "👹"} ${d.name} · cấp ${d.lv}</div>
-    <div class="small">Boss: <b>${d.boss}</b> · ${d.skill.name} · gợi ý lực chiến ${fmt(Math.round(tpAt(d.lv)))}<br>Thưởng hạ boss: ⚪ ${fmt(rw.gold)} · ✨ ${fmt(rw.exp)} · trang bị cấp ${d.lv} · lượt ${tries}/3${D2.best[d.id] ? ` · kỷ lục sát thương ${fmt(D2.best[d.id])}` : ""}</div></div>
+    <div class="small">Boss: <b>${d.boss}</b> · ${d.skill.name} · gợi ý lực chiến ${fmt(Math.round(tpAt(d.lv)))}<br>Thưởng hạ boss: ⚪ ${fmt(rw.gold)} · ✨ ${fmt(rw.exp)} · trang bị cấp ${d.lv} · lượt ${tries}/${TRIES}${D2.best[d.id] ? ` · kỷ lục sát thương ${fmt(D2.best[d.id])}` : ""}</div></div>
     ${cleared ? `<button class="btn sm blue" data-sweep="${i}">Quét</button>` : ""}<button class="btn sm red" data-go="${i}" ${lock ? "disabled" : ""}>${lock ? "Cấp " + (d.lv - 10) : "Đánh"}</button></div>`; }).join("")}</div></div></div>`;
   scr.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => fight(DUNGEONS[+b.dataset.go])));
   scr.querySelectorAll("[data-sweep]").forEach((b) => (b.onclick = () => sweep(DUNGEONS[+b.dataset.sweep])));
 }
 async function sweep(d) {
-  if ((D2.tries[d.id] || 0) >= 3) return toast("Hết lượt hôm nay cho phụ bản này");
+  if ((D2.tries[d.id] || 0) >= TRIES) return toast("Hết lượt hôm nay cho phụ bản này");
   D2.tries[d.id] = (D2.tries[d.id] || 0) + 1;
-  const rw = rewardOf(d), g = grant({ gold: rw.gold, exp: rw.exp, items: [["linhdan", 3], ["stone", 3]] });
+  const rw = rewardOf(d), tier = Math.min(200, Math.max(20, Math.floor(d.lv / 20) * 20));
+  const g = grant({ gold: rw.gold, exp: rw.exp, items: [["linhdan", 3], ["stone", 3], ["danhd" + tier, 1]] });
   const e = makeEquip(null, d.lv, d.lv >= 100 ? 3 : 2); addEquip(e);
   save(); await rewardPopup([...g.lines, `Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> (quét ${d.name})`], "Quét phụ bản"); draw();
 }
 async function fight(d) {
-  if ((D2.tries[d.id] || 0) >= 3) return toast("Hết lượt hôm nay cho phụ bản này");
+  if ((D2.tries[d.id] || 0) >= TRIES) return toast("Hết lượt hôm nay cho phụ bản này");
   if (!S.team.filter(Boolean).length) return toast("Đội hình trống");
   $("#bw").style.display = "block";
   const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]);
@@ -68,7 +69,10 @@ async function fight(d) {
   const silver = Math.round(rw.gold * (B.dead ? 1 : frac)), exp = Math.round(rw.exp * (B.dead ? 1 : frac));
   const extra = [];
   if (B.dead) { D2.cleared[d.id] = true; const e = makeEquip(null, d.lv, d.lv >= 100 ? 3 : 2); addEquip(e); extra.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> · mở Quét phụ bản này`); }
-  grant({ gold: silver, exp, items: [["linhdan", 2 + Math.floor(frac * 4)], ...(B.dead ? [["ruongbaovat", 1], ["linhqua", Math.max(2, Math.floor(d.lv / 20))]] : [])] });
+  const tier = Math.min(200, Math.max(20, Math.floor(d.lv / 20) * 20));
+  grant({ gold: silver, exp, items: [["linhdan", 2 + Math.floor(frac * 4)], ["danhd" + tier, 1],
+    ...(B.dead ? [["ruongbaovat", 1], ["linhqua", Math.max(2, Math.floor(d.lv / 20))],
+      ...(Math.random() < 0.5 ? [["ruong" + tier, 1]] : []), ...(Math.random() < 0.3 ? [["chiakhoa" + tier, 1]] : [])] : [])] });
   save();
   await HM.resultScreen({ win: B.dead, stars: B.dead ? 3 : 1, silver, exp, heroes: S.team.filter(Boolean).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })),
     extra: (res?.combo ? `Liên kích x${res.combo.best} · chuỗi ${res.combo.chains} · phản ứng ${res.combo.reactions}. ` : "") + `Tổng sát thương ${fmt(dealt)} (${(frac * 100).toFixed(1)}% máu boss)${extra.length ? " · " + extra.join(" · ") : ""}` });

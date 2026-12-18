@@ -1,5 +1,5 @@
 // Khung giao diện chung theo video: dòng tin chạy + thanh trên + menu phụ + thanh dưới 6 nút, hộp thoại giấy, popup thưởng, hướng dẫn mũi tên.
-import { load, save, stamina, fakeNews, count } from "./state.js";
+import { load, save, stamina, fakeNews, count, staminaMax, levelRewardsClaimable } from "./state.js";
 import { Audio } from "./audio.js";
 export { Audio };
 import { SECT, ITEMS, QUALITY, expNeed, STAMINA_MAX, SECT_LEADER, HERO } from "./data.js";
@@ -15,29 +15,39 @@ export const SUBS = {
   mphai: [["Đội hình", "👥", "doi-hinh.html"], ["Đệ tử", "🧑", "de-tu.html"], ["Thú cưỡi", "🐎", "thu-cuoi.html"], ["Thần thú", "🦊", "than-thu.html"], ["Chiến thuật", "🔥", "chien-thuat.html"], ["Túi nải", "🎒", "tui-do.html"], ["Bí kíp", "📕", "bi-kip.html"], ["Đồ giám", "📖", "do-giam.html"]],
   hdong: [["Công phá", "🗼", "thap-cong-pha.html"], ["Luận kiếm", "⚔️", "loi-dai.html"], ["Thành tựu", "🏅", "thanh-tuu.html"], ["Vận tiêu", "🛒", "van-tieu.html"], ["Hắc Mộc Nhai", "🏔️", "pho-ban.html"], ["Nhiệm vụ", "📜", "nhiem-vu.html"], ["Xếp hạng", "🏆", "xep-hang.html"], ["Top M.Phái", "🏯", "top-mon-phai.html"]],
   skien: [["Thể lực", "⚡", "su-kien.html#theluc"], ["Thăm bái", "🙏", "su-kien.html#thambai"], ["Thăng cấp", "⬆️", "su-kien.html#thangcap"], ["Nhận thưởng", "🎁", "su-kien.html#nhanthuong"], ["Thần tài", "💰", "su-kien.html#thantai"], ["Minh Chủ", "👑", "mong-minh-chu.html"]],
-  cho: [["Đệ tử", "🎴", "chieu-mo.html"], ["Vật phẩm", "🧧", "cua-hang.html"], ["Nạp tiền", "💎", "mong-minh-chu.html#goi"]],
+  cho: [["Chiêu mộ", "🎴", "chieu-mo.html"], ["Vật phẩm", "🧧", "cua-hang.html"], ["Nạp tiền", "💎", "mong-minh-chu.html#goi"]],
   bhoi: [["Bang hội", "🏯", "bang-hoi.html"], ["Top M.Phái", "🏆", "top-mon-phai.html"], ["Danh hiệu", "🎖️", "danh-hieu.html"]],
   hthanh: [["Hành tẩu", "🗺️", "gameplay.html"], ["Chat", "💬", "chat.html"], ["Thư", "✉️", "thu.html"], ["Danh hiệu", "🎖️", "danh-hieu.html"], ["Cài đặt", "⚙️", "cai-dat.html"]]
 };
 /** dựng khung. o: {nav:'mphai', sub:'doi-hinh.html', full:false, hideNav:false} → trả về phần tử #screen */
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 window.addEventListener("error", (e) => { if (String(e.message || e.error).includes("__mvl_redirect")) e.preventDefault(); });
+/** có lượt chiêu mộ miễn phí hoặc vé chiêu mộ → chấm đỏ lối vào Chiêu mộ */
+export function recruitReady(S = load()) { const r = S.rec || {}, day = new Date().toISOString().slice(0, 10);
+  return count("vechieumo") > 0 || r.day !== day || (r.free1 || 0) < 5 || Date.now() - (r.t2 || 0) > 864e5 || Date.now() - (r.t3 || 0) > 3 * 864e5; }
 export function mountShell(o = {}) {
   const S = load(); if (!S.account) { location.href = "dang-nhap.html"; throw new Error("__mvl_redirect"); } if (!S.char) { location.href = "tao-nhan-vat.html"; throw new Error("__mvl_redirect"); }
   document.body.insertAdjacentHTML("afterbegin", `<div id="bgBlur"></div><div id="app"><div id="screen"></div>
     <div id="ticker"><span></span></div><div id="topbar"><div id="tbAva"><b></b></div><div id="tbMid"><span id="tbName"></span><div id="tbExp"><i></i><span></span></div></div>
-    <div id="tbRes"><div><span>⚡ <b id="tbSta"></b></span></div><div><span>🔶 <b id="tbKnb"></b></span><span>⚪ <b id="tbBac"></b></span></div></div></div>
+    <div id="tbRes"><div><button id="sndQuick" title="Bật/tắt âm thanh" style="background:none;border:none;font-size:15px;padding:0 2px;cursor:pointer">🔊</button><span>⚡ <b id="tbSta"></b></span></div><div><span>🔶 <b id="tbKnb"></b></span><span>⚪ <b id="tbBac"></b></span></div></div></div>
     <div id="sub"></div><div id="nav"></div></div>`);
   const app = $("#app"), scr = $("#screen");
   if (o.full) { scr.classList.add("full"); }
   if (o.hideTop) { $("#ticker").style.display = $("#topbar").style.display = "none"; scr.style.top = "0"; }
   if (o.hideNav) { $("#nav").style.display = $("#sub").style.display = "none"; scr.style.bottom = "0"; }
   const nav = o.nav || "";
-  $("#nav").innerHTML = NAV.map(([k, ic, lb, h]) => `<a href="${k === "hthanh" && o.inCity ? "gameplay.html" : h}" class="${k === nav ? "on" : ""}" data-k="${k}"><span class="ic">${k === "hthanh" && o.inCity ? "🗺️" : ic}</span><span class="lb">${k === "hthanh" && o.inCity ? "H.Tẩu" : lb}</span>${k === "skien" ? '<span class="dot"></span>' : ""}</a>`).join("");
+  $("#nav").innerHTML = NAV.map(([k, ic, lb, h]) => `<a href="${k === "hthanh" && o.inCity ? "gameplay.html" : h}" class="${k === nav ? "on" : ""}" data-k="${k}"><span class="ic">${k === "hthanh" && o.inCity ? "🗺️" : ic}</span><span class="lb">${k === "hthanh" && o.inCity ? "H.Tẩu" : lb}</span>${(k === "skien" && levelRewardsClaimable(S)) || (k === "cho" && recruitReady(S)) ? '<span class="dot"></span>' : ""}</a>`).join("");
   const subs = o.subs || SUBS[nav];
-  if (subs) { const cur = location.pathname.split("/").pop() + location.hash; $("#sub").innerHTML = `<span class="arr">◀</span>` + subs.map(([lb, ic, h]) => `<a href="${h}" class="${(o.sub || cur) === h || (!o.sub && h === location.pathname.split("/").pop()) ? "on" : ""}">${ic} ${lb}</a>`).join("") + `<span class="arr">▶</span>`; }
+  if (subs) { const cur = location.pathname.split("/").pop() + location.hash; $("#sub").innerHTML = `<span class="arr">◀</span>` + subs.map(([lb, ic, h]) => `<a href="${h}" class="${(o.sub || cur) === h || (!o.sub && h === location.pathname.split("/").pop()) ? "on" : ""}" style="position:relative">${ic} ${lb}${h === "chieu-mo.html" && recruitReady(S) ? '<span class="dot" style="position:absolute;top:1px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff2a2a;border:1px solid #fff"></span>' : ""}</a>`).join("") + `<span class="arr">▶</span>`; }
   else { $("#sub").style.display = "none"; if (!o.hideNav) scr.style.bottom = "54px"; }
-  refreshTop(); Audio.bgm(o.music === undefined ? "city" : o.music);
+  const _sq = $("#sndQuick"), _drawSq = () => { _sq.textContent = S.settings?.sound === false ? "🔇" : "🔊"; };
+  _drawSq(); _sq.onclick = (e) => { e.stopPropagation(); S.settings ||= {}; S.settings.sound = S.settings.sound === false; save(); Audio.applySettings(); if (S.settings.sound) Audio.unlock(); _drawSq(); };
+  refreshTop();
+  const _pg = location.pathname.split("/").pop();
+  const _track = { "index.html": "menu", "dang-nhap.html": "menu", "mo-dau.html": "menu", "tao-nhan-vat.html": "menu",
+    "chieu-mo.html": "recruit", "cua-hang.html": "shop", "mong-minh-chu.html": "shop", "loi-dai.html": "arena",
+    "pho-ban.html": "dungeon", "thap-cong-pha.html": "tower", "gameplay.html": "map", "the-gioi.html": "map" }[_pg] || "city";
+  Audio.bgm(o.music === undefined ? _track : o.music, S.char?.lv); Audio.page();
   const tick = () => { const sp = $("#ticker span"); sp.textContent = fakeNews() + "          " + fakeNews(); sp.style.animation = "none"; void sp.offsetWidth; sp.style.animation = ""; };
   tick(); $("#ticker span").addEventListener("animationiteration", tick); setInterval(refreshTop, 4000);
   return scr;
@@ -50,7 +60,7 @@ export function refreshTop() {
   $("#tbAva").style.backgroundImage = `url(${por(lead)})`; $("#tbAva b").textContent = C.lv;
   $("#tbName").textContent = C.name; const need = expNeed(C.lv);
   $("#tbExp i").style.width = Math.min(100, C.exp / need * 100) + "%"; $("#tbExp span").textContent = `${fmt(C.exp)}/${fmt(need)}`;
-  $("#tbSta").textContent = `${stamina()}/${STAMINA_MAX}`; $("#tbKnb").textContent = fmt(C.ingot); $("#tbBac").textContent = fmt(C.gold); /* không save() ở đây: tránh ghi localStorage mỗi 4 giây gây khựng máy yếu */
+  $("#tbSta").textContent = `${stamina()}/${staminaMax(S)}`; $("#tbKnb").textContent = fmt(C.ingot); $("#tbBac").textContent = fmt(C.gold); /* không save() ở đây: tránh ghi localStorage mỗi 4 giây gây khựng máy yếu */
 }
 export function toast(t) { const d = document.createElement("div"); d.className = "toastmv"; d.innerHTML = t; ($("#app") || document.body).appendChild(d); setTimeout(() => d.remove(), 2300); }
 /** hộp thoại giấy: buttons [[label, class, value]] */

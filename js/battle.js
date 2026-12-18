@@ -2,7 +2,7 @@
 // mỗi người có tốc đánh riêng, đánh trúng/bị đánh tích nộ, đủ 100 nộ tung tuyệt kỹ (tối màn hình + tên chiêu chữ tím + hiệu ứng lớn).
 // Tự động hoặc chạm chân dung để tung. Dựng trên World (js/world.js) + MFX (js/fx-mvl.js).
 import { Vector3 } from "@galacean/engine";
-import { ROLES, HQ, FATES, FOES, SKILL_KIT, skillInfo } from "./data.js";
+import { ROLES, HQ, FATES, FOES, SKILL_KIT, skillInfo, TITLES } from "./data.js";
 import { hitReact, fall, leap, hover, spin, cheer, enrage, tweens } from "./anim.js";
 import { MODELS } from "./world.js";
 import { PET, buildPet, petLvMul } from "./pets.js";
@@ -16,9 +16,10 @@ export const TIME_LIMIT = 90;
 
 /** chỉ số kẻ địch theo cấp (cùng công thức với đệ tử) */
 export function foeStats(f, ch = 1) {
-  const R = ROLES[f.role], q = f.boss ? 2.2 : f.elite ? 1.35 : 0.8 + ch * 0.05, k = q * (1 + 0.09 * (f.lv - 1));
+  const R = ROLES[f.role], late = Math.max(0, f.lv - 40); // v1.4 cân bằng: địch cấp cao bắt kịp trang bị người chơi (trước đây boss 200 chết ~2s mô phỏng)
+  const q = (f.boss ? 2.2 : f.elite ? 1.35 : 0.8 + ch * 0.05) * (1 + late * (f.boss ? 0.008 : 0.01)), k = q * (1 + 0.09 * (f.lv - 1));
   return { key: f.key, monster: f.monster, minions: f.minions, lines: f.lines, name: f.name, lv: f.lv, model: f.model, tint: f.tint, h: f.h, melee: f.melee, role: f.role, slot: f.slot, boss: f.boss, q: f.boss ? 3 : 0,
-    hp: Math.round(R.hp * k * (f.boss ? 3.2 : f.elite ? 1.8 : 1)), atk: Math.round(R.atk * k), def: Math.round(R.def * k), spd: R.spd - 4, crit: 0.06,
+    hp: Math.round(R.hp * k * (f.boss ? 3.2 : f.elite ? 1.8 : 1)), atk: Math.round(R.atk * k * (1 + late * 0.014)), def: Math.round(R.def * k), spd: R.spd - 4, crit: 0.06,
     skill: { name: f.boss ? "Tuyệt chiêu" : "Liều mạng", kind: f.skill || (f.role === "heal" ? "heal" : f.role === "ctrl" ? "stun" : f.role === "tank" ? "row" : "single"), mult: 1.6 } };
 }
 
@@ -40,7 +41,8 @@ export class Battle {
   setup(allies, foes) {
     this.clear(); this.kt = { A: 0, B: 0 }; this.combo = 0; this.comboT = 0; this.comboDmg = 0; this.comboBest = 0; this.boss = null; tweens(this.w);
     this.seq = []; this.seqT = 0; this.skillCd = {}; this.hints = []; this.cstats = { chains: 0, joints: 0, reactions: 0, elem: 0, role: 0 }; this.lastUlt = null; this._decayT = 0;
-    try { const Sv = JSON.parse(localStorage.getItem("mvl_save_v1")); this.mySect = Sv?.char?.sect; this.myLv = Sv?.char?.lv || 1; this.ride = Sv?.ride; } catch {}
+    try { const Sv = JSON.parse(localStorage.getItem("mvl_save_v1")); this.mySect = Sv?.char?.sect; this.myLv = Sv?.char?.lv || 1; this.ride = Sv?.ride;
+      this.myName = Sv?.char?.name; this.myTitle = TITLES.find((t) => t.id === Sv?.title) || null; } catch {}
     this.hints = this.mySect ? nextHints(this.mySect, []) : [];
     const mk = (d, side) => { const p = this.pos(side, d.slot);
       const a = this.w.spawn(d.model || "hero", { team: side, name: d.name, lv: d.lv, h: d.h || (d.model === "hero" ? 1.75 : 1.8), maxHp: d.hp, atk: d.atk * 2, def: d.def, crit: d.crit, tint: d.tint, x: p.x, z: p.z, boss: d.boss, hid: d.id });
@@ -65,7 +67,8 @@ export class Battle {
   /** bong bóng lời thoại trên đầu nhân vật (như boss nói trong video) */
   say(u, text, dur = 2.6) { const W = this.w, d = document.createElement("div"); d.className = "bubble"; d.innerHTML = `<b>${u.name}:</b>${text}`; W.ov.appendChild(d);
     const t0 = W.t, f = () => { if (!d.isConnected) return; if (W.t - t0 > dur || u.gone) return d.remove(); const p = W.project(u.x, u.y + u.h + 0.6, u.z); d.style.left = p.x + "px"; d.style.top = p.y + "px"; requestAnimationFrame(f); }; f(); }
-  run() { this.over = false; this.t = 0; this.sectT = 6; this.sectIdx = 0; this.o.onLog?.("Khai chiến!");
+  run() { this.over = false; this.t = 0; this.sectT = 6; this.sectIdx = 0;
+    this.o.onLog?.(this.myTitle ? `<b style="color:${this.myTitle.color}">「${this.myTitle.name}」</b> ${this.myName || ""} khai chiến!` : "Khai chiến!");
     if (this.ride) { this.combo = 5; this.comboT = 2.4; this.comboBest = 5; this.o.onLog?.("<b style=\"color:#ffd23a\">Thú cưỡi xung phong mở chuỗi x5!</b>"); this.o.onCombo?.(5, this); } return new Promise((res) => (this._done = res)); }
   finish() { if (this.over) return; this.over = true; const win = this.alive("A").length > 0 && !this.alive("B").length;
     for (const u of this.units) if (!u.dead) { u.play("idle", { force: true }); if (u.side === (win ? "A" : "B")) this.w.after(Math.random() * 0.3, () => cheer(u)); }

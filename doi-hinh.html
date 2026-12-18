@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Môn phái · Đội hình</title><link rel="stylesheet" href="css/mvl.css">
+<title>Nhất Mộng Hoa Lục · Môn phái · Đội hình</title><link rel="stylesheet" href="css/mvl.css">
 <style>
 #mp{position:absolute;inset:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 38%,#d8fbff 0,#7ad8e8 30%,#2a9ab8 62%,#0e5a7a)}
 #mp::before{content:"";position:absolute;left:50%;top:34%;width:420px;height:420px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ffffff22 0 6deg,#ffffff00 6deg 18deg);border-radius:50%;animation:spin 40s linear infinite;pointer-events:none}
@@ -84,7 +84,7 @@ async function equipSlot(slot) {
 }
 function pickHero(slot) {
   const free = Object.keys(S.heroes).filter((id) => !S.team.includes(id));
-  if (!free.length) { paper(`<div class="center">Không còn đệ tử rảnh. Hãy <b>thu nhận đệ tử</b> ở Chợ › Đệ tử.</div>`, [["Đóng", "red", 0], ["Thu nhận", "", 1]]).then((r) => r === 1 && (location.href = "chieu-mo.html")); return; }
+  if (!free.length) { paper(`<div class="center">Không còn đệ tử rảnh. Hãy <b>chiêu mộ đệ tử</b> ở Chợ › Chiêu mộ (hoặc nút 🎴 ở thành chính).</div>`, [["Đóng", "red", 0], ["Thu nhận", "", 1]]).then((r) => r === 1 && (location.href = "chieu-mo.html")); return; }
   const m = document.createElement("div"); m.className = "mvmodal";
   m.innerHTML = `<div class="paper"><div class="ptitle">Chọn đệ tử</div>${free.map((id) => { const h = HERO[id]; return `<div class="goldrow"><div class="por" style="background-image:url(${por(id)});border-color:${qColor(h.q)}"><span class="lv">${S.heroes[id].lv}</span></div><div class="grow"><h4>${h.name}</h4><div class="ds">${SECT[h.sect].name} · ${ROLES[h.role].name} · ${HQ[h.q].name}</div></div><button class="btn sm" data-id="${id}">Chọn</button></div>`; }).join("")}<div class="center mt"><button class="btn red" data-x="1">Hủy</button></div></div>`;
   m.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.id) { S.team[slot] = b.dataset.id; sel = b.dataset.id; save(); show3d(sel); toast("Đã chọn vị trí ra trận cho đệ tử"); } m.remove(); draw(); };

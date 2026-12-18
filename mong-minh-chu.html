@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Mộng Minh Chủ</title><link rel="stylesheet" href="css/mvl.css">
+<title>Nhất Mộng Hoa Lục · Mộng Minh Chủ</title><link rel="stylesheet" href="css/mvl.css">
 <style>
 #bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#3a7a8a,#0a1a22)}
 #box{position:absolute;inset:6px;display:flex;flex-direction:column;padding:6px 8px 8px}
@@ -22,7 +22,7 @@
 <script type="module">
 import { mountShell, $, fmt, paper, toast, rewardPopup, refreshTop } from "./js/shell.js";
 import { load, save, grant, mockTopup, vipLv } from "./js/state.js";
-import { ITEMS, MMC_TOPUP, MMC_SPEND, MMC_PACKS, MMC_CARDS, SECT_NAMES } from "./js/data.js";
+import { ITEMS, MMC_TOPUP, MMC_SPEND, MMC_PACKS, MMC_CARDS, SECT_NAMES, VIP_BY_LEVEL, VIP_MAX, vipPerkLines } from "./js/data.js";
 const scr = mountShell({ nav: "skien", sub: "mong-minh-chu.html" }); const S = load(), M = S.mmc, C = S.char; M.got ||= []; M.spentGot ||= []; M.card ||= {}; M.cardDay ||= {};
 const today = new Date().toISOString().slice(0, 10);
 scr.innerHTML = `<div id="bg"></div><div id="box" class="paper"><div class="hd"><span class="btn blue sm" style="pointer-events:none">VIP ${vipLv()}</span><div class="t">Mộng Minh Chủ</div><button id="x">✕</button></div>
@@ -44,7 +44,9 @@ function draw() {
       <div class="row mt" style="justify-content:space-between"><span class="small">${act ? `Còn ${left} ngày` : "Chưa kích hoạt"}</span>${act ? `<button class="btn sm ${can ? "" : "off"}" data-cd="${k}">${can ? "Nhận hôm nay" : "Đã nhận"}</button>` : `<button class="btn blue sm" data-cb="${k}">Mua</button>`}</div></div>`; }).join("");
   if (tab === "top") { const rows = SECT_NAMES.slice(0, 8).map((n, i) => [n, Math.round(52000 / (i + 1.3))]); rows.push([C.name, M.topup]); rows.sort((a, b) => b[1] - a[1]);
     B.innerHTML = `<div class="small center">Xếp hạng nạp hôm nay · thưởng phát qua Thư lúc 24h</div>` + rows.map(([n, v], i) => `<div class="rk" style="${n === C.name ? "background:#ffe8a0" : ""}"><span>${i + 1}</span><span class="grow">${n}</span><span>${fmt(v)} KNB</span></div>`).join("") + `<div class="ms"><div class="rw">Hạng 1: ${rwTxt([["ingot", 5000], ["ruongbaovat", 3]])}<br>Hạng 2-3: ${rwTxt([["ingot", 2000], ["ruongbaovat", 1]])}<br>Hạng 4-10: ${rwTxt([["ingot", 500]])}</div></div>`; }
-  if (tab === "vip") B.innerHTML = [1, 2, 3, 4, 5].map((v) => `<div class="ms" style="${vipLv() >= v ? "background:#fff0c0" : ""}"><b style="width:46px">VIP ${v}</b><div class="rw">${["Auto hành tẩu không giới hạn ải", "+1 lượt Luận kiếm, x2 tốc độ trận", "+2 lượt Hắc Mộc Nhai mỗi ngày", "Thần tài thêm 3 lượt quay", "Danh hiệu Mộng Minh Chủ, khung chat vàng"][v - 1]}</div>${vipLv() >= v ? "✅" : ""}</div>`).join("") + `<div class="small center">Lên VIP bằng cách tiêu KNB trong game. Mỗi cấp VIP +2% chỉ số chưởng môn (đã áp dụng); các đặc quyền lượt chơi đang mô phỏng, chưa áp dụng.</div>`;
+  if (tab === "vip") { const cur = vipLv(), lvOf = Object.fromEntries(VIP_BY_LEVEL);
+    B.innerHTML = `<div class="small">VIP hiện tại: <b style="color:#c8200e">VIP ${cur}${cur >= VIP_MAX ? " (tối đa)" : ""}</b> · Lên VIP bằng mốc thăng cấp (VIP1 cấp 4 → VIP15 cấp 200, nhận ở Sự kiện → Thăng cấp) hoặc tích lũy tiêu KNB (VIP1–5). Đặc quyền áp thật vào thể lực/túi nải/chợ/lượt phụ bản/vận tiêu/bracket/chỉ số chưởng môn.</div>` +
+    Array.from({ length: VIP_MAX }, (_, i) => i + 1).map((v) => `<div class="ms" style="${cur >= v ? "background:#fff0c0" : ""}"><b style="width:52px">VIP ${v}</b><div class="rw"><small>mở ở cấp ${lvOf[v]}</small><br>${vipPerkLines(v).join(" · ")}</div>${cur >= v ? "✅" : ""}</div>`).join(""); }
   refreshTop();
 }
 $("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; draw(); } };

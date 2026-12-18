@@ -5,7 +5,7 @@ import { SECT, QUALITY, ITEMS, SLOT, GAME } from "./data.js";
 export const $ = (s, r = document) => r.querySelector(s);
 export const fmt = (n) => Math.round(n).toLocaleString("vi-VN");
 export const PAGES = [
-  ["thanh-chinh.html", "🏯", "Thành chính"], ["gameplay.html", "🗺️", "Hành tẩu"], ["doi-hinh.html", "👥", "Môn phái"], ["chieu-mo.html", "🎴", "Thu nhận"], ["tui-do.html", "🎒", "Túi nải"],
+  ["thanh-chinh.html", "🏯", "Thành chính"], ["gameplay.html", "🗺️", "Hành tẩu"], ["doi-hinh.html", "👥", "Môn phái"], ["chieu-mo.html", "🎴", "Chiêu mộ"], ["tui-do.html", "🎒", "Túi nải"],
   ["hoat-dong.html", "🚩", "Hoạt động"], ["su-kien.html", "🪭", "Sự kiện"], ["cua-hang.html", "🏮", "Chợ"], ["bang-hoi.html", "📜", "Bang hội"], ["the-gioi.html", "🌄", "Thế giới mở"], ["index.html", "📋", "Lộ trình"]
 ];
 export function toast(html) {

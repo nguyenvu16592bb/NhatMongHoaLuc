@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Thần thú</title><link rel="stylesheet" href="css/mvl.css">
+<title>Nhất Mộng Hoa Lục · Thần thú</title><link rel="stylesheet" href="css/mvl.css">
 <style>
 #mp{position:absolute;inset:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 38%,#e8fff4 0,#8ae0c8 26%,#2a8a7a 58%,#0a2a2a)}
 #mp::before{content:"";position:absolute;left:50%;top:30%;width:440px;height:440px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ffffff26 0 6deg,#ffffff00 6deg 18deg);border-radius:50%;animation:spin 40s linear infinite;pointer-events:none}
@@ -20,7 +20,11 @@ import { mountShell, $, fmt, toast, paper, refreshTop } from "./js/shell.js";
 import { load, save, addIngot, addGold, vipLv, count, useItem } from "./js/state.js";
 import { PETS, PET, buildPet, petLvMul } from "./js/pets.js";
 import { World } from "./js/world.js";
+import { ITEMS } from "./js/data.js";
 const scr = mountShell({ nav: "mphai", sub: "than-thu.html" }); const S = load(), C = S.char; S.pets ||= {};
+/* v1.4: Linh Quả bậc cao (petExp) — cho ăn dùng quả bậc cao trước */
+const FRUITS = [["linhqua", 100], ...Object.entries(ITEMS).filter(([, x]) => x.petExp).map(([id, x]) => [id, x.petExp])].sort((a, b) => b[1] - a[1]);
+const fruitTotal = () => FRUITS.reduce((a, [id]) => a + count(id), 0);
 const IC = { bachhac: "🕊️", hoaho: "🦊", huyenquy: "🐢", loiung: "🦅", kylan: "🦄", thanhlong: "🐉", chutuoc: "🔥" }, SKD = { heal: "hồi 10% sinh lực cả đội", fire: "phun 3 cầu lửa (110% công)", shield: "cả đội +40% thủ trong 6 giây", bolt: "sét đánh kẻ công cao nhất 160% + choáng 2 giây", nova: "chấn động toàn bộ kẻ địch 110%" };
 scr.innerHTML = `<div id="mp"><div id="hd"><div class="t">Thần Thú</div></div><div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div id="nm"></div></div><div id="list"></div><div id="box" class="paper"></div></div>`;
 const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0); w.scene.fogMode = 0;
@@ -35,12 +39,15 @@ function draw() { const d = PET[sel], my = S.pets[d.id], on = S.pet === d.id, mu
   $("#nm").innerHTML = `<div class="n">${d.name}</div><div class="lv">${my ? `Cấp ${my.lv}/30` : "Chưa sở hữu"}</div>`;
   const bf = Object.entries(d.buff).map(([k, v]) => `${{ atk: "Công", hp: "Sinh lực", def: "Thủ", crit: "Bạo kích" }[k]} +${(v * mul * 100).toFixed(1)}%`).join(", ");
   $("#box").innerHTML = `<div>${d.desc}</div><div class="mt"><b>Kỹ năng · ${d.skill}:</b> mỗi 8 giây trong trận, ${SKD[d.sk]} (×${mul.toFixed(2)} theo cấp).</div><div><b>Cộng cả đội:</b> ${bf}</div>
-    ${my ? `<div class="xp"><i style="width:${Math.min(100, my.exp / need(my.lv) * 100)}%"></i></div><div class="small">Kinh nghiệm ${fmt(my.exp)}/${fmt(need(my.lv))} · 🍑 Linh Quả: ${count("linhqua")}</div>` : ""}
+    ${my ? `<div class="xp"><i style="width:${Math.min(100, my.exp / need(my.lv) * 100)}%"></i></div><div class="small">Kinh nghiệm ${fmt(my.exp)}/${fmt(need(my.lv))} · 🍑 Linh Quả các bậc: ${fruitTotal()} quả</div>` : ""}
     <div class="row mt" style="justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn blue sm" id="act">Biểu diễn</button>${my ? `<button class="btn sm" id="feed">Cho ăn ×1</button><button class="btn sm" id="feed10">×10</button><button class="btn ${on ? "red" : "green"} sm" id="go">${on ? "Nghỉ" : "Xuất chiến"}</button>`
       : `<button class="btn" id="buy">${d.price[0] === "vip" ? `Nhận (VIP ${d.price[1]})` : d.price[0] === "ingot" ? `Mua 🔶 ${fmt(d.price[1])}` : `Mua ⚪ ${fmt(d.price[1])}`}</button>`}</div>`;
   $("#list").querySelectorAll(".pc").forEach((e) => (e.onclick = () => { sel = e.dataset.id; draw(); show(); }));
   $("#act").onclick = () => P?.act();
-  const feed = (n) => { n = Math.min(n, count("linhqua")); if (!n) return toast("Hết Linh Quả – mua ở Chợ"); if (my.lv >= 30) return toast("Đã đạt cấp tối đa"); useItem("linhqua", n); my.exp += n * 100; let up = 0; while (my.lv < 30 && my.exp >= need(my.lv)) { my.exp -= need(my.lv); my.lv++; up++; } save(); P?.act(); toast(up ? `${d.name} lên cấp ${my.lv}!` : `+${n * 100} kinh nghiệm`); draw(); };
+  const feed = (n) => { if (my.lv >= 30) return toast("Đã đạt cấp tối đa");
+    let left = n, gain = 0;
+    for (const [id, exp] of FRUITS) { const take = Math.min(left, count(id)); if (take) { useItem(id, take); gain += take * exp; left -= take; } if (!left) break; }
+    if (!gain) return toast("Hết Linh Quả – mua ở Chợ (nhóm Thần thú)"); my.exp += gain; let up = 0; while (my.lv < 30 && my.exp >= need(my.lv)) { my.exp -= need(my.lv); my.lv++; up++; } save(); P?.act(); toast(up ? `${d.name} lên cấp ${my.lv}!` : `+${n * 100} kinh nghiệm`); draw(); };
   $("#feed") && ($("#feed").onclick = () => feed(1)); $("#feed10") && ($("#feed10").onclick = () => feed(10));
   $("#go") && ($("#go").onclick = () => { S.pet = on ? null : d.id; save(); toast(S.pet ? `${d.name} xuất chiến – đứng góc sân và theo chưởng môn trong thành` : "Thần thú nghỉ ngơi"); draw(); });
   $("#buy") && ($("#buy").onclick = async () => { const [k, v] = d.price; if (k === "vip") { if (vipLv() < v) return toast(`Cần VIP ${v}`); }

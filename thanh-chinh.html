@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Thành chính</title><link rel="stylesheet" href="css/mvl.css">
+<title>Nhất Mộng Hoa Lục · Thành chính</title><link rel="stylesheet" href="css/mvl.css">
 <style>
 #screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov{position:absolute!important;inset:0;pointer-events:none;overflow:hidden}
@@ -16,17 +16,18 @@
 </style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
-import { mountShell, $, fmt, toast, paper, guide, clearGuide, por, showLoading, rewardPopup } from "./js/shell.js";
+import { mountShell, $, fmt, toast, paper, guide, clearGuide, por, showLoading, rewardPopup, recruitReady } from "./js/shell.js";
 import { quality } from "./js/perf.js";
 import { load, save, grant } from "./js/state.js";
 import { HERO, SECT_LEADER, BOTS, TITLES, CITY_NPCS } from "./js/data.js";
 import { World, HUD3D_CSS } from "./js/world.js";
 import { MOUNT, MOUNTS, mountActor } from "./js/mount.js";
 import { PET, petFollow } from "./js/pets.js";
+import { MFX } from "./js/fx-mvl.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}</style>`);
 const scr = mountShell({ nav: "hthanh", inCity: true }); const S = load(), C = S.char;
 scr.innerHTML = `<canvas id="c"></canvas><div id="ov"></div>
-  <div id="rightIcons"><a href="xep-hang.html" title="Xếp hạng">🏆</a><a href="hoat-dong.html" title="Hoạt động">⚔️</a><a href="cai-dat.html" title="Cài đặt">⚙️</a><a href="thu.html" title="Thư">✉️${(S.mail||[]).length?`<span class="badge">${S.mail.length}</span>`:""}</a><a href="#" id="chatB" title="Chat">💬</a><a href="mong-minh-chu.html" title="Mộng Minh Chủ">👑</a><a href="top-mon-phai.html" title="Top Môn Phái">🏯</a><a href="danh-hieu.html" title="Danh hiệu">🎖️</a></div>
+  <div id="rightIcons"><a href="xep-hang.html" title="Xếp hạng">🏆</a><a href="hoat-dong.html" title="Hoạt động">⚔️</a><a href="cai-dat.html" title="Cài đặt">⚙️</a><a href="thu.html" title="Thư">✉️${(S.mail||[]).length?`<span class="badge">${S.mail.length}</span>`:""}</a><a href="#" id="chatB" title="Chat">💬</a><a href="mong-minh-chu.html" title="Mộng Minh Chủ">👑</a><a href="top-mon-phai.html" title="Top Môn Phái">🏯</a><a href="danh-hieu.html" title="Danh hiệu">🎖️</a><a href="chieu-mo.html" title="Chiêu mộ đệ tử" style="background:radial-gradient(#c83a2a,#6a0a0a)">🎴${recruitReady(S) ? '<span class="badge">!</span>' : ""}</a></div>
   <button class="btn blue sm" id="npcListBtn" style="position:absolute;left:8px;top:48px;z-index:25">🧑 NPC (36)</button><div id="chatTip"></div><div id="chat"><div class="paper"><div class="tabs"><button class="on" data-ch="Thế giới">Thế giới</button><button data-ch="Liên server">Liên server</button><span class="small" style="align-self:center;color:#8a6a4a">mô phỏng</span><button id="chatX" style="margin-left:auto">✕</button></div><div id="chatL"></div><div class="row" style="padding:4px"><input id="chatI" class="grow" placeholder="Nhập nội dung…" style="height:26px;border:1px solid #a07a3a;border-radius:4px;padding:0 6px"><button class="btn sm" id="chatS">Gửi</button></div></div></div>`;
 const ld = showLoading("Đang vào thành chính…", () => { location.href = "gameplay.html"; });
 const w = await World.create({ shadow: S.settings.shadow !== false, dpr: 1.25 });
@@ -39,9 +40,12 @@ Object.assign(w.view, { dist: 20, pitch: 48, yaw: 38 }); w.cam.fieldOfView = 40;
 const lead = S.team.find((x) => x && x !== "leader") || SECT_LEADER[C.sect].hero, LH = HERO[lead];
 const start = w.nav.nearest(-4.5, 0.5);
 const P = w.spawn(LH.model, { team: "p", hid: lead, name: C.name, h: 1.75, x: start.x, z: start.z, maxHp: 1, speed: 4.6, tint: LH.tint }); w.setPlayer(P); P.ui.className = "hud3d me";
-const TT = TITLES.find((t) => t.id === S.title); if (TT) P.ui.insertAdjacentHTML("afterbegin", `<div class="ttl" style="color:${TT.color}">${TT.name}</div>`);
+const TT = TITLES.find((t) => t.id === S.title), lowQ = quality().tier === "low";
+if (TT) P.ui.insertAdjacentHTML("afterbegin", `<div class="ttl ${TT.tier >= 4 && !lowQ ? "halo" : ""}" style="color:${TT.color}">「${TT.name}」</div>`);
+/* v1.4: danh hiệu bậc IV+ có vòng sáng dưới chân + hào quang chữ; mức Thấp tắt cả hai để chống lag */
+if (TT && TT.tier >= 4 && !lowQ) { try { (w.__mfx || (w.__mfx = new MFX(w))).footRing(P, TT.color); } catch {} }
 if (TT && sessionStorage.ttShown !== TT.id) { sessionStorage.ttShown = TT.id; const bn = document.createElement("div"); bn.className = "ttBan"; bn.innerHTML = `<div style="color:${TT.color}">${TT.name}</div><span>${C.name}</span>`; scr.appendChild(bn); setTimeout(() => bn.remove(), 4200); }
-document.head.insertAdjacentHTML("beforeend", `<style>.ttBan{position:absolute;left:0;right:0;top:46px;z-index:26;text-align:center;pointer-events:none;animation:ttb 4.2s forwards}.ttBan div{font:900 italic 30px "Noto Serif",serif;text-shadow:0 0 10px currentColor,0 3px 0 #000;background:linear-gradient(90deg,transparent,#0009 20%,#0009 80%,transparent)}.ttBan span{font:700 16px "Noto Serif",serif;color:#fff;text-shadow:0 1px 3px #000}@keyframes ttb{0%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}85%{opacity:1}100%{opacity:0}}.hud3d .ttl{font:900 italic 13px "Noto Serif",serif;text-shadow:0 0 6px currentColor,0 1px 0 #000,0 0 2px #000;white-space:nowrap;text-align:center}</style>`);
+document.head.insertAdjacentHTML("beforeend", `<style>.ttBan{position:absolute;left:0;right:0;top:46px;z-index:26;text-align:center;pointer-events:none;animation:ttb 4.2s forwards}.ttBan div{font:900 italic 30px "Noto Serif",serif;text-shadow:0 0 10px currentColor,0 3px 0 #000;background:linear-gradient(90deg,transparent,#0009 20%,#0009 80%,transparent)}.ttBan span{font:700 16px "Noto Serif",serif;color:#fff;text-shadow:0 1px 3px #000}@keyframes ttb{0%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}85%{opacity:1}100%{opacity:0}}.hud3d .ttl{font:900 italic 13px "Noto Serif",serif;text-shadow:0 0 6px currentColor,0 1px 0 #000,0 0 2px #000;white-space:nowrap;text-align:center}.hud3d .ttl.halo{animation:ttHalo 1.6s ease-in-out infinite}@keyframes ttHalo{0%,100%{text-shadow:0 0 5px currentColor,0 1px 0 #000}50%{text-shadow:0 0 14px currentColor,0 0 26px currentColor,0 1px 0 #000}}</style>`);
 // NPC chức năng (tên hồng như video)
 // v1.2: 36 NPC — mức Thấp hiện 12 NPC cốt lõi (prio 1), Vừa 24, Cao đủ 36; NPC đứng yên, model chung sẵn có
 const npcShow = quality().cityNpc || 36;
@@ -50,7 +54,8 @@ const npcs = CITY_NPCS.filter((n) => n.prio <= (npcShow >= 36 ? 3 : npcShow >= 2
 // người chơi khác đi lại (tên + [V3] như video)
 const models = cityModels.filter((m) => m !== "ngua"), tints = [[1.2, 0.7, 0.9], [0.8, 0.9, 1.2], [1.1, 1, 0.7], [0.9, 0.7, 1.2], [1, 1, 1], [1.2, 0.6, 0.6]];
 const others = BOTS.slice(0, quality().npc).map((b, i) => { const p = w.nav.randomNear(-8, -2, 14); const a = w.spawn(models[i % models.length], { team: "n", name: b.name, h: 1.7 + Math.random() * 0.15, x: p.x, z: p.z, maxHp: 1, speed: 2 + Math.random() * 1.5, tint: tints[i % tints.length] });
-  a.ui.className = "hud3d"; a.ui.innerHTML = `<div class="nm">${b.name} ${i % 3 === 0 ? `<span class="vip">[V${1 + (i % 5)}]</span>` : ""}</div>`; a.wander = Math.random() * 4; return a; });
+  const bt = TITLES.filter((t) => t.group === "capdo" && t.progress({ char: { lv: b.lv } })[1] <= b.lv).pop();
+  a.ui.className = "hud3d"; a.ui.innerHTML = `${bt ? `<div class="ttl" style="color:${bt.color};font-size:11px">「${bt.name}」</div>` : ""}<div class="nm">${b.name} ${i % 3 === 0 ? `<span class="vip">[V${1 + (i % 5)}]</span>` : ""}</div>`; a.wander = Math.random() * 4; return a; });
 // thú cưỡi: người chơi + vài người chơi khác cưỡi ngựa như video
 const riders = []; if (S.ride && MOUNT[S.ride]) { riders.push(mountActor(w, P, MOUNT[S.ride])); P.speed *= 1 + MOUNT[S.ride].speed; }
 others.forEach((a, i) => { if (i % 4 === 1) { riders.push(mountActor(w, a, MOUNTS[i % MOUNTS.length])); a.speed *= 1.5; } });
@@ -84,7 +89,10 @@ $("#npcListBtn").onclick = async () => {
   await p; };
 // chat giả lập
 const msgs = [["Hư Lão Ma", "up lv nhanh thế nào vậy"], ["Kiều Phong", "nhập code vào lấy quà tân thủ nha: MONGVOLAM"], ["Cửu Chuy TOP", "mẹo nhỏ cho ae Tiên đan đừng ăn nhiều 1 lúc"], ["Thiên Ma Tiên Phật", "tối ưu nhất là cấp càng cao ăn càng ngon"], ["Tiểu Long Nữ", "ai đi Hắc Mộc Nhai không?"], ["Hoàng Dung", "bang Đào Hoa Đảo tuyển thành viên"]];
-let mi = 0; const pushMsg = (n, t) => { const d = document.createElement("div"); d.innerHTML = `<b>${n}</b> <small>${new Date().toLocaleTimeString("vi-VN").slice(0, 5)}</small><br>${t}`; $("#chatL").appendChild(d); $("#chatL").scrollTop = 1e9; $("#chatTip").innerHTML = `<b style="color:#1a6ab0">${n}:</b> ${t}`; };
+let mi = 0; const _pool = TITLES.filter((t) => t.group === "capdo" && t.tier <= 3);
+const _ttlOf = (n) => n === C.name ? TT : _pool[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % _pool.length];
+const pushMsg = (n, t) => { const tt = _ttlOf(n), th = tt ? `<span style="color:${tt.color};font-weight:800">「${tt.name}」</span> ` : "";
+  const d = document.createElement("div"); d.innerHTML = `${th}<b>${n}</b> <small>${new Date().toLocaleTimeString("vi-VN").slice(0, 5)}</small><br>${t}`; $("#chatL").appendChild(d); $("#chatL").scrollTop = 1e9; $("#chatTip").innerHTML = `${th}<b style="color:#1a6ab0">${n}:</b> ${t}`; };
 setInterval(() => { if (document.hidden) return; const [n, t] = msgs[mi++ % msgs.length]; pushMsg(n, t); while ($("#chatL").children.length > 30) $("#chatL").firstChild.remove(); }, quality().chatMs); pushMsg(...msgs[mi++]);
 $("#chatB").onclick = (e) => { e.preventDefault(); $("#chat").style.display = "flex"; $("#chatTip").style.display = "none"; clearGuide(); };
 document.querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => { document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x === b)); pushMsg("Hệ thống", "Đã chuyển kênh " + b.dataset.ch + " (mô phỏng)"); }));

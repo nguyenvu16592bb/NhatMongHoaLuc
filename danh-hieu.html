@@ -1,24 +1,94 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Danh hiệu</title><link rel="stylesheet" href="css/mvl.css">
+<title>Nhất Mộng Hoa Lục · Danh hiệu</title><link rel="stylesheet" href="css/mvl.css">
 <style>
 #bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#5a3a1a,#120a04)}
-#list{position:absolute;inset:6px;overflow-y:auto;padding:8px}
+#wrap{position:absolute;inset:6px;display:flex;flex-direction:column;overflow:hidden}
+#head{padding:8px 10px 6px;color:#f0e0c0}
+#head .sum{font-size:12px;color:#d8c8a0;line-height:1.5}
+#head .sum b{color:#ffd66a}
+#tools{display:flex;gap:6px;margin-top:6px}
+#q{flex:1;min-width:0;height:30px;border-radius:6px;border:2px solid #a07a3a;background:#fff8e8;padding:0 8px;font-size:13px}
+#chips{display:flex;gap:5px;margin-top:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:2px solid #a07a3a;background:#2a1a0e;color:#d8c8a0;border-radius:14px;padding:3px 10px;font:700 12px "Noto Serif",serif;cursor:pointer}
+.chip.on{background:linear-gradient(#ffe9a0,#e8b84a);color:#4a2a00;border-color:#ffe9a0}
+#list{flex:1;overflow-y:auto;padding:4px 8px 10px;-webkit-overflow-scrolling:touch}
 .tt{display:flex;align-items:center;gap:8px;margin:7px 0;padding:8px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(90deg,#3a2414,#6a4424);color:#f0e0c0}
-.tt.lock{filter:grayscale(.85);opacity:.7}.tt.on{box-shadow:0 0 10px #ffd66a;border-color:#ffe9a0}
-.tag{font:900 italic 16px "Noto Serif",serif;padding:2px 12px;border-radius:3px;background:linear-gradient(90deg,transparent,#0008 20%,#0008 80%,transparent);text-shadow:0 0 6px currentColor,0 2px 0 #000;white-space:nowrap}
-.tt .ds{font-size:11px;color:#d8c8a0}
+.tt.lock{opacity:.78}.tt.lock .tag{filter:grayscale(.55)}
+.tt.on{box-shadow:0 0 12px #ffd66a;border-color:#ffe9a0}
+.tt.new{border-color:#7ff0a0;box-shadow:0 0 10px #7ff0a088}
+.tag{font:900 italic 16px "Noto Serif",serif;padding:2px 12px;border-radius:3px;background:linear-gradient(90deg,transparent,#0008 20%,#0008 80%,transparent);text-shadow:0 0 6px currentColor,0 2px 0 #000}
+.tier{font-size:10px;font-weight:800;border:1px solid currentColor;border-radius:8px;padding:0 6px;margin-left:4px;vertical-align:2px;white-space:nowrap}
+.newb{font-size:10px;font-weight:900;color:#062a10;background:#7ff0a0;border-radius:8px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+.tt .ds{font-size:11px;color:#d8c8a0;line-height:1.45}
+.bar{height:7px;background:#0009;border:1px solid #a07a3a;border-radius:4px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb03a,#ffe07a)}
+.prog{font-size:11px;color:#ffe9b0}
+.empty{text-align:center;color:#c8b890;padding:24px 8px;font-size:13px}
 </style></head><body>
 <script type="module">
 import { mountShell, $, toast } from "./js/shell.js";
-import { load, save, titlesOwned } from "./js/state.js";
-import { TITLES } from "./js/data.js";
+import { load, save, titlesOwned, titleCollectBuff } from "./js/state.js";
+import { TITLES, TITLE_GROUPS, TITLE_TIERS } from "./js/data.js";
+import { Audio } from "./js/audio.js";
 const scr = mountShell({ nav: "hthanh", sub: "danh-hieu.html" }); const S = load();
-scr.innerHTML = `<div id="bg"></div><div id="list" class="paper" style="background:linear-gradient(#2a1a0e,#1a0e06);border-color:#8a6a3a"></div>`;
-function draw() { const own = titlesOwned().map((t) => t.id);
-  $("#list").innerHTML = `<div class="ptitle" style="color:#ffd66a">Danh Hiệu<small style="color:#c8b890">Đeo danh hiệu hiện trên đầu nhân vật ở thành chính và tăng chỉ số đệ tử</small></div>` + TITLES.map((t) => { const ok = own.includes(t.id), on = S.title === t.id;
-    const bf = Object.entries(t.buff).map(([k, v]) => `${{ atk: "Công", hp: "Sinh lực", def: "Thủ" }[k]} +${Math.round(v * 100)}%`).join(", ");
-    return `<div class="tt ${ok ? "" : "lock"} ${on ? "on" : ""}"><div class="grow"><span class="tag" style="color:${t.color}">${t.name}</span><div class="ds mt">Điều kiện: ${t.need}<br>Hiệu quả: ${bf}</div></div>${ok ? `<button class="btn sm ${on ? "red" : ""}" data-t="${t.id}">${on ? "Gỡ" : "Đeo"}</button>` : `<span class="small" style="color:#a08a6a">Chưa đạt</span>`}</div>`; }).join("");
-  $("#list").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { S.title = S.title === b.dataset.t ? null : b.dataset.t; save(); toast(S.title ? "Đã đeo danh hiệu" : "Đã gỡ danh hiệu"); draw(); })); }
+scr.innerHTML = `<div id="bg"></div><div id="wrap" class="paper" style="background:linear-gradient(#2a1a0e,#1a0e06);border-color:#8a6a3a">
+  <div id="head"><div class="ptitle" style="color:#ffd66a;margin:0">🎖️ Danh Hiệu</div><div class="sum" id="sum"></div>
+  <div id="tools"><input id="q" placeholder="🔎 Tìm danh hiệu… (gõ không dấu cũng được)"><button class="btn sm" id="best">Đeo bậc cao nhất</button></div>
+  <div id="chips"></div></div><div id="list"></div></div>`;
+const pct = (v) => { const x = Math.round(v * 10000) / 100; return (x % 1 ? x.toFixed(2).replace(/0$/, "") : x) + "%"; };
+const fmtN = (n) => n.toLocaleString("vi-VN");
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+let group = "all", query = "";
+/* thông báo danh hiệu mới: so với lần xem trước (localStorage riêng, không đụng save game).
+   Lần đầu mở trang ở bản 1.4 chỉ ghi mốc, không toast hàng loạt danh hiệu cũ. */
+const SEEN_KEY = "mvl_titles_seen_v1";
+const ownNow = titlesOwned(S).map((t) => t.id);
+let fresh = [];
+try { const seen = JSON.parse(localStorage.getItem(SEEN_KEY));
+  if (Array.isArray(seen)) fresh = ownNow.filter((id) => !seen.includes(id));
+  localStorage.setItem(SEEN_KEY, JSON.stringify(ownNow));
+} catch {}
+function draw() {
+  const own = titlesOwned(S), ownIds = new Set(own.map((t) => t.id)), cb = titleCollectBuff(S);
+  const worn = TITLES.find((t) => t.id === S.title);
+  $("#sum").innerHTML = `Đã mở <b>${own.length}/${TITLES.length}</b> danh hiệu · Cộng dồn sưu tầm: <b>+${pct(cb)} Công/Sinh lực</b> cho đệ tử (mỗi danh hiệu +0,1%, trần +5% ở 50 danh hiệu)` +
+    `<br>Đang đeo: ${worn ? `<b style="color:${worn.color}">「${worn.name}」</b> (${TITLE_TIERS[worn.tier].name}) — hiện trên đầu ở thành chính, thế giới mở và trong trận` : "<b>chưa đeo</b> — chọn một danh hiệu đã mở bên dưới"}`;
+  $("#chips").innerHTML = [["all", "Tất cả", "🎖️"], ...TITLE_GROUPS].map(([g, name, ic]) => {
+    const all = g === "all" ? TITLES : TITLES.filter((t) => t.group === g);
+    const got = all.filter((t) => ownIds.has(t.id)).length;
+    return `<button class="chip ${group === g ? "on" : ""}" data-g="${g}">${ic} ${name} ${got}/${all.length}</button>`; }).join("");
+  $("#chips").querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { group = b.dataset.g; draw(); }));
+  const rows = TITLES.filter((t) => (group === "all" || t.group === group) &&
+    (!query || norm(t.name + " " + t.need).includes(query)));
+  /* đã mở lên trước (bậc cao trước), chưa mở xếp theo tiến độ gần đạt nhất */
+  const progOf = (t) => { const [c, g] = t.progress(S); return [Math.min(c, g), g]; };
+  rows.sort((a, b) => (ownIds.has(b.id) - ownIds.has(a.id)) ||
+    (ownIds.has(a.id) ? b.tier - a.tier : (progOf(b)[0] / progOf(b)[1]) - (progOf(a)[0] / progOf(a)[1])));
+  $("#list").innerHTML = rows.length ? rows.map((t) => {
+    const ok = ownIds.has(t.id), on = S.title === t.id, [cur, goal] = progOf(t), pc = Math.round(cur / goal * 100);
+    const bf = Object.entries(t.buff).filter(([, v]) => v > 0)
+      .map(([k, v]) => `${{ atk: "Công", hp: "Sinh lực", def: "Thủ" }[k]} +${pct(v)}`).join(", ");
+    return `<div class="tt ${ok ? "" : "lock"} ${on ? "on" : ""} ${fresh.includes(t.id) ? "new" : ""}">
+      <div class="grow"><span class="tag" style="color:${t.color}">${t.name}</span><span class="tier" style="color:${TITLE_TIERS[t.tier].color}">${TITLE_TIERS[t.tier].name}</span>${fresh.includes(t.id) ? `<span class="newb">MỚI</span>` : ""}
+      <div class="ds">Điều kiện: ${t.need}<br>Hiệu quả khi đeo: ${bf} (cho đệ tử)</div>
+      <div class="bar"><i style="width:${pc}%"></i></div><span class="prog">${ok ? "✅ Đã mở" : `${fmtN(cur)}/${fmtN(goal)} · ${pc}%`}</span></div>
+      ${ok ? `<button class="btn sm ${on ? "red" : ""}" data-t="${t.id}">${on ? "Gỡ" : "Đeo"}</button>` : `<span class="small" style="color:#a08a6a">Chưa đạt</span>`}</div>`; }).join("")
+    : `<div class="empty">Không tìm thấy danh hiệu nào khớp. Thử xóa từ khóa hoặc chọn nhóm khác.</div>`;
+  $("#list").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => {
+    S.title = S.title === b.dataset.t ? null : b.dataset.t; save();
+    const t = TITLES.find((x) => x.id === S.title);
+    toast(t ? `Đã đeo 「${t.name}」` : "Đã gỡ danh hiệu"); draw(); }));
+}
+$("#q").oninput = (e) => { query = norm(e.target.value.trim()); draw(); };
+$("#best").onclick = () => { const own = titlesOwned(S);
+  if (!own.length) return toast("Chưa mở danh hiệu nào");
+  const best = own.slice().sort((a, b) => b.tier - a.tier ||
+    Object.values(b.buff).reduce((x, y) => x + y, 0) - Object.values(a.buff).reduce((x, y) => x + y, 0))[0];
+  S.title = best.id; save(); toast(`Đã đeo 「${best.name}」 (${TITLE_TIERS[best.tier].name})`); draw(); };
 draw();
+if (fresh.length) { const names = fresh.slice(0, 3).map((id) => "「" + TITLES.find((t) => t.id === id).name + "」").join(" ");
+  setTimeout(() => { Audio.title(); toast(`🎖️ Mở danh hiệu mới: ${names}${fresh.length > 3 ? ` và ${fresh.length - 3} danh hiệu nữa` : ""}`); }, 350); }
+window.G = { S, TITLES }; window.READY = true;
 </script></body></html>

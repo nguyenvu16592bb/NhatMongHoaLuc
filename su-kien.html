@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Sự kiện</title><link rel="stylesheet" href="css/mvl.css">
+<title>Nhất Mộng Hoa Lục · Sự kiện</title><link rel="stylesheet" href="css/mvl.css">
 <style>#sk{position:absolute;inset:0;background:linear-gradient(#bfe8f0,#e8f4f0 40%,#a8d0d8);overflow-y:auto}
 .intro{margin:8px;font-size:11.5px;color:#3a5a6a;text-align:center}
 .lvrow{margin:6px 8px;border:2px solid #d8a860;border-radius:6px;background:linear-gradient(#f8e2b0,#e8c080);display:flex;align-items:center;gap:8px;padding:6px 8px;color:#5a2a00}
@@ -13,24 +13,42 @@
 .digits{display:inline-flex;gap:6px;margin:14px 0;padding:10px;background:#c8200e;border:4px solid #ffd66a;border-radius:6px}.digits b{width:44px;height:62px;background:#fff;border-radius:4px;font:900 44px/62px "Noto Serif",serif;color:#1a1a1a}
 .god{position:absolute;right:6px;bottom:6px;font-size:84px}</style></head><body>
 <script type="module">
-import { mountShell, $, fmt, toast, paper, rewardPopup, itemIco, refreshTop } from "./js/shell.js";
-import { load, save, grant, stamina, addIngot, dq } from "./js/state.js";
-import { ITEMS, STAMINA_MAX } from "./js/data.js";
+import { mountShell, $, fmt, toast, paper, rewardPopup, itemIco, refreshTop, por } from "./js/shell.js";
+import { load, save, grant, stamina, addIngot, dq, claimLevelReward, levelRewardsClaimable, vipLv, vipPerks, staminaMax, visitLimit, visitMaster, visitAll, visitGift, visitHoliday } from "./js/state.js";
+import { ITEMS, LEVEL_REWARDS, VIP_BY_LEVEL, VIP_MAX, vipPerkLines, VISIT_MASTERS, VISIT_TIERS, visitTierAt } from "./js/data.js";
+import { Audio } from "./js/audio.js";
 const scr = mountShell({ nav: "skien" }); const S = load(), C = S.char; const day = new Date().toISOString().slice(0, 10);
 S.ev ||= {}; if (S.ev.day !== day) S.ev = { ...S.ev, day, sta: [], tt: 0 };
 scr.innerHTML = `<div id="sk"></div>`;
-const rw = (r) => [r.gold && `<div class="cell">${itemIco("tp").replace("📜", "⚪")}x${fmt(r.gold)}</div>`, r.ingot && `<div class="cell"><div class="ico">🔶</div>x${r.ingot}</div>`, ...(r.items || []).map(([i, n]) => `<div class="cell">${itemIco(i)}x${n}</div>`), r.vip && `<div class="cell vip">VIP${r.vip}</div>`].filter(Boolean).join("");
+const rw = (r) => [r.gold && `<div class="cell">${itemIco("tp").replace("📜", "⚪")}x${fmt(r.gold)}</div>`, r.ingot && `<div class="cell"><div class="ico">🔶</div>x${r.ingot}</div>`, ...(r.items || []).map(([i, n]) => `<div class="cell">${itemIco(i)}x${n}</div>`), r.stamina && `<div class="cell"><div class="ico">⚡</div>x${r.stamina}</div>`, r.shards && `<div class="cell"><div class="ico">🎴</div>mảnh x${r.shards}</div>`, r.vip && `<div class="cell vip">VIP${r.vip}</div>`].filter(Boolean).join("");
 const SIGN = [{ gold: 10000, items: [["ruongvang", 3]], label: "Hôm nay" }, { gold: 20000, items: [["chiakhoa", 3], ["ruongbaovat", 1]], label: "Ngày mai" }, { gold: 30000, items: [["ruongbac", 3], ["chiakhoa", 3]], label: "Ngày kia" }, { gold: 40000, items: [["ruongvang", 3], ["gaquay", 3]], label: "Sau 3 ngày" }, { gold: 50000, items: [["chiakhoa", 3], ["linhdan", 30]], label: "Sau 4 ngày" }, { ingot: 100, items: [["ruongbaovat", 2]], label: "Sau 5 ngày" }, { ingot: 200, items: [["ruongbaovat", 3], ["gaquay", 5]], label: "Sau 6 ngày" }];
-const LVR = [[4, { ingot: 30, gold: 60000, vip: 1 }], [7, { ingot: 50, gold: 70000, items: [["gaquay", 3]] }], [10, { ingot: 100, gold: 80000, vip: 2 }], [12, { ingot: 200, items: [["ruongbaovat", 1], ["gaquay", 3]] }], [15, { ingot: 300, items: [["ruongvang", 5]] }], [20, { ingot: 500, vip: 3 }]];
+const LVR = LEVEL_REWARDS; // v1.4: 42 mốc tới cấp 200, 6 mốc đầu giữ nguyên thưởng cũ
 function draw() {
   const t = (location.hash || "#thambai").slice(1); let h = "";
   if (t === "theluc") { const slots = [["Trưa", "11:00 – 14:00"], ["Tối", "17:00 – 20:00"]];
-    h = `<div class="intro">Mỗi ngày 2 khung giờ, chưởng môn nhận miễn phí <b>15 thể lực</b> (bản prototype cho nhận bất kỳ lúc nào).<br>Thể lực hiện có: <b>${stamina()}/${STAMINA_MAX}</b></div>` + slots.map(([n, tm], i) => `<div class="lvrow"><div class="t">${n}<br><small>${tm}</small></div><div class="cell">${itemIco("gaquay")}⚡ x15</div><div class="grow"></div><div class="medal ${S.ev.sta.includes(i) ? "done" : ""}" data-sta="${i}">${S.ev.sta.includes(i) ? "Đã" : "Nhận"}</div></div>`).join(""); }
-  if (t === "thambai") { const n = S.signN || 0, can = S.signDay !== day;
-    h = `<div class="intro">Sau khi đăng ký, mỗi ngày chưởng môn sẽ được nhận thưởng. Sự kiện chỉ dành cho tân thủ, chú ý vào nhận mỗi ngày, nếu sang ngày mới mà chưởng môn không nhận, phần thưởng sẽ biến mất.</div>` +
+    h = `<div class="intro">Mỗi ngày 2 khung giờ, chưởng môn nhận miễn phí <b>15 thể lực</b> (bản prototype cho nhận bất kỳ lúc nào).<br>Thể lực hiện có: <b>${stamina()}/${staminaMax(S)}</b></div>` + slots.map(([n, tm], i) => `<div class="lvrow"><div class="t">${n}<br><small>${tm}</small></div><div class="cell">${itemIco("gaquay")}⚡ x15</div><div class="grow"></div><div class="medal ${S.ev.sta.includes(i) ? "done" : ""}" data-sta="${i}">${S.ev.sta.includes(i) ? "Đã" : "Nhận"}</div></div>`).join(""); }
+  if (t === "thambai") { const n = S.signN || 0, can = S.signDay !== day, V = S.visit, lim = visitLimit(S), hol = visitHoliday();
+    const affBar = (aff) => { const ti = visitTierAt(aff), nx = VISIT_TIERS[ti + 1];
+      return `<div style="height:6px;background:#0006;border-radius:3px;overflow:hidden;margin:3px 0"><i style="display:block;height:100%;width:${nx ? Math.min(100, aff / nx.n * 100) : 100}%;background:linear-gradient(90deg,#ff8ab0,#ff4d7a)"></i></div>
+      <small>💞 ${VISIT_TIERS[ti].name} · thân mật ${aff}${nx ? `/${nx.n} lên ${nx.name}` : " (tối đa)"} · quà ×${VISIT_TIERS[ti].mul}</small>`; };
+    h = `<div class="intro" style="text-align:left">🙏 <b>Thăm bái cao thủ tới cấp 200</b> — còn <b>${lim - V.used}/${lim}</b> lượt hôm nay (3 + cấp/40 + VIP/3) · đã thăm tổng <b>${V.total}</b> lần · chuỗi <b>${V.streak} ngày</b> liên tục (mốc 3/7/14/30 có quà)${hol ? `<br>🎉 <b>${hol}</b>: quà thăm bái hôm nay ×2 (sự kiện mô phỏng local)` : ""}
+      <div class="mt" style="text-align:center"><button class="btn red" id="visitAll">Thăm nhanh tất cả</button></div></div>` +
+      VISIT_MASTERS.map((m) => { const ok = C.lv >= m.unlock, done = V.todayIds.includes(m.id), g = visitGift(m, S);
+        return `<div class="lvrow" style="${ok ? "" : "filter:grayscale(.7);opacity:.75"}"><div class="por" style="width:46px;height:46px;flex:none;background-image:url(assets/portraits/${m.por}.png)"></div>
+        <div style="flex:1;min-width:0"><b>${m.name}</b> <small>· ${m.title}</small><br><small>${ok ? m.line : `🔒 Mở ở cấp ${m.unlock} — ${m.line}`}</small>${affBar(V.aff[m.id] || 0)}
+        <small>Quà: ⚪${fmt(g.gold)} · 🔶${g.ingot} · ✨${fmt(g.exp)} EXP · ${g.items.map(([i, x]) => ITEMS[i].icon + ITEMS[i].name + "×" + x).join(" ")}</small></div>
+        <div class="medal ${done ? "done" : ok ? "" : "off"}" data-visit="${m.id}" style="font-size:11px">${done ? "Đã thăm" : ok ? "Thăm bái" : "Cấp " + m.unlock}</div></div>`; }).join("") +
+      `<div class="intro">🎁 <b>Điểm danh tân thủ 7 ngày</b> — mỗi ngày nhận một mốc, sang ngày mới không nhận là mất mốc hôm đó.</div>` +
       SIGN.map((r, i) => `<div class="lvrow"><div class="t">${i < n ? "Đã nhận" : i === n ? (can ? "Hôm nay" : "Ngày mai") : r.label}</div><div class="medal ${i === n && can ? "" : i < n ? "done" : "off"}" data-sign="${i}">Nhận</div>${rw(r)}</div>`).join(""); }
-  if (t === "thangcap") h = `<div class="intro">Khi lên cấp tương ứng, thiếu hiệp sẽ nhận được VIP và được thưởng KNB. Sự kiện chỉ dành cho tân thủ.</div>` + LVR.map(([lv, r]) => { const got = (S.lvGot || []).includes(lv), ok = C.lv >= lv;
-    return `<div class="lvrow"><div class="t">Lên cấp <b style="color:#c8200e">${lv}</b></div><div class="medal ${got ? "done" : ok ? "" : "off"}" data-lv="${lv}">${got ? "Đã" : "Nhận"}</div>${rw(r)}</div>`; }).join("");
+  if (t === "thangcap") { const gotN = (S.lvGot || []).length, claimN = levelRewardsClaimable(S);
+    const next = LVR.find(([lv]) => C.lv < lv), vip = vipLv(S);
+    const nextVip = VIP_BY_LEVEL.find(([v]) => v > vip);
+    h = `<div class="intro" style="text-align:left">⬆️ <b>Thăng cấp tới 200</b> — cấp hiện tại <b>${C.lv}</b> · đã nhận <b>${gotN}/${LVR.length}</b> mốc${next ? ` · mốc kế tiếp cấp <b>${next[0]}</b>` : " · đã tới mốc cuối cấp 200"}${claimN ? ` · <b style="color:#c8200e">${claimN} mốc chờ nhận</b>` : ""}<br>
+      👑 <b>VIP ${vip}${vip >= VIP_MAX ? " (tối đa)" : ""}</b>${nextVip ? ` · VIP ${nextVip[0]} mở ở cấp ${nextVip[1]}` : ""}<br>
+      <span class="small">Đặc quyền hiện tại: ${vipPerkLines(vip).join(" · ")}${nextVip ? `<br>Bậc kế tiếp VIP ${nextVip[0]}: ${vipPerkLines(nextVip[0]).join(" · ")}` : ""}</span>
+      ${claimN > 1 ? `<div class="mt" style="text-align:center"><button class="btn red" id="claimAll">Nhận tất cả ${claimN} mốc</button></div>` : ""}</div>` +
+      LVR.map(([lv, r]) => { const got = (S.lvGot || []).includes(lv), ok = C.lv >= lv;
+        return `<div class="lvrow" id="lvr-${lv}" ${ok && !got ? 'style="border-color:#c8200e;box-shadow:0 0 8px #ff8a5a"' : ""}><div class="t">Lên cấp <b style="color:#c8200e">${lv}</b>${r.vip ? `<br><span class="vip" style="font-size:13px">VIP ${r.vip}</span>` : ""}</div><div class="medal ${got ? "done" : ok ? "" : "off"}" data-lv="${lv}">${got ? "Đã" : ok ? "Nhận" : "🔒"}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${rw(r)}</div></div>`; }).join(""); }
   if (t === "nhanthuong") { const O = [[5, { gold: 3000 }], [15, { items: [["gaquay", 2]] }], [30, { ingot: 10 }], [60, { items: [["ruongvang", 1], ["chiakhoa", 1]] }]];
     h = `<div class="intro">Quà online hôm nay — đã chơi <b>${Math.floor(S.onlineMin || 0)}</b> phút.</div>` + O.map(([m, r], i) => { const got = (S.onlineClaimed || []).includes(i), ok = (S.onlineMin || 0) >= m;
       return `<div class="lvrow"><div class="t">${m} phút</div><div class="medal ${got ? "done" : ok ? "" : "off"}" data-on="${i}" data-r='${JSON.stringify(r)}'>${got ? "Đã" : "Nhận"}</div>${rw(r)}</div>`; }).join(""); }
@@ -38,15 +56,25 @@ function draw() {
     <div class="digits" id="dg">${"00000".split("").map((d) => `<b>${d}</b>`).join("")}</div><div class="small" style="color:#5a1a00">Mỗi lần quay tốn 🔶 50 KNB, nhận lại 50 – 600 KNB · hôm nay ${S.ev.tt}/3 lần</div>
     <div class="mt"><button class="btn red" id="spin" style="font-size:16px;height:40px;min-width:140px">Đón Thần tài</button></div><div class="god">🧧</div></div>`;
   $("#sk").innerHTML = h;
-  $("#sk").onclick = async (e) => { const m = e.target.closest(".medal,#spin"); if (!m || m.classList.contains("off") || m.classList.contains("done")) return;
+  $("#sk").onclick = async (e) => { if (e.target.closest("#claimAll")) { const lines = []; let n = 0;
+      for (const [lv] of LVR) { const g = claimLevelReward(lv); if (g) { n++; lines.push(...g.lines); } }
+      save(); refreshTop(); await rewardPopup(lines.slice(0, 40).concat(lines.length > 40 ? [`…và ${lines.length - 40} phần thưởng nữa`] : []), `Nhận ${n} mốc thăng cấp`); draw(); return; }
+    if (e.target.closest("#visitAll")) { const r = visitAll(); if (r.err) { Audio.error(); return toast(r.err); }
+      Audio.coin?.(); save(); refreshTop(); await rewardPopup(r.lines.slice(0, 48).concat(r.lines.length > 48 ? [`…và ${r.lines.length - 48} dòng nữa`] : []), `Thăm nhanh ${r.n} cao thủ`, `Còn ${r.left} lượt hôm nay`); draw(); return; }
+    const m = e.target.closest(".medal,#spin"); if (!m || m.classList.contains("off") || m.classList.contains("done")) return;
     if (m.dataset.sta) { S.ev.sta.push(+m.dataset.sta); stamina(); S.stamina.v = Math.min(99, S.stamina.v + 15); toast("+15 thể lực"); }
+    if (m.dataset.visit) { const r = visitMaster(m.dataset.visit); if (r.err) { Audio.error(); return toast(r.err); }
+      Audio.coin?.(); await rewardPopup(r.lines, `Thăm bái ${r.master.name}`, `${r.master.line}<br>Thân mật ${r.aff} · ${r.tier}${r.tierUp ? " 🎉 lên bậc!" : ""} · chuỗi ${r.streak} ngày · còn ${r.left} lượt${r.holiday ? " · 🎉 " + r.holiday + " quà ×2" : ""}`); }
     if (m.dataset.sign) { const i = +m.dataset.sign; if (i !== (S.signN || 0) || S.signDay === day) return; S.signN = i + 1; S.signDay = day; await rewardPopup(grant(SIGN[i]).lines); }
-    if (m.dataset.lv) { const lv = +m.dataset.lv, r = LVR.find((x) => x[0] === lv)[1]; (S.lvGot ||= []).push(lv); const g = grant(r); if (r.vip) { S.vipSpent = Math.max(S.vipSpent || 0, [0, 100, 500, 1500][r.vip]); g.lines.push(`VIP ${r.vip}`); } await rewardPopup(g.lines); }
+    if (m.dataset.lv) { const g = claimLevelReward(+m.dataset.lv); if (!g) { Audio.error(); return toast("Chưa đủ cấp hoặc đã nhận mốc này"); } Audio.levelup(); await rewardPopup(g.lines, "Thưởng thăng cấp"); }
     if (m.dataset.on) { (S.onlineClaimed ||= []).push(+m.dataset.on); await rewardPopup(grant(JSON.parse(m.dataset.r)).lines); }
     if (m.id === "spin") { if (S.ev.tt >= 3) return toast("Hôm nay đã quay đủ 3 lần"); if (C.ingot < 50) return toast("Không đủ KNB"); addIngot(-50); S.ev.tt++; dq("thantai");
       const win = 50 + Math.floor(Math.pow(Math.random(), 2.2) * 550), s = String(win).padStart(5, "0"), D = [...document.querySelectorAll("#dg b")]; let k = 0;
       const it = setInterval(() => { D.forEach((d, i) => (d.textContent = i >= Math.floor(k / 6) ? Math.floor(Math.random() * 10) : s[i])); if (++k > 32) { clearInterval(it); D.forEach((d, i) => (d.textContent = s[i])); C.ingot += win; save(); refreshTop(); toast(`Thần tài ban 🔶 ${win} KNB!`); } }, 60); }
     save(); refreshTop(); if (m.id !== "spin") draw(); };
+  if (t === "thangcap" && !window._lvScrolled) { window._lvScrolled = 1;
+    const target = LVR.find(([lv]) => C.lv >= lv && !(S.lvGot || []).includes(lv)) || LVR.find(([lv]) => C.lv < lv);
+    if (target) setTimeout(() => document.getElementById("lvr-" + target[0])?.scrollIntoView({ block: "center" }), 80); }
   if (t === "thantai") { const f = () => { const el = $("#ttc"); if (!el) return; const s = 59 - new Date().getSeconds(); el.textContent = s + " GIÂY"; }; f(); clearInterval(window._tc); window._tc = setInterval(f, 1000); }
   document.querySelectorAll("#sub a").forEach((a) => a.classList.toggle("on", a.getAttribute("href").endsWith("#" + t)));
 }

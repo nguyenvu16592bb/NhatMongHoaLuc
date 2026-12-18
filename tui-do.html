@@ -1,36 +1,64 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Mộng Võ Lâm · Túi nải</title><link rel="stylesheet" href="css/mvl.css">
-<style>#tn{position:absolute;inset:0;background:linear-gradient(#bfe8f0,#e8f4f0 40%,#a8d0d8);display:flex;flex-direction:column}#list{flex:1;overflow-y:auto;padding-bottom:6px}
+<title>Nhất Mộng Hoa Lục · Túi nải</title><link rel="stylesheet" href="css/mvl.css">
+<style>#tn{position:absolute;inset:0;background:linear-gradient(#bfe8f0,#e8f4f0 40%,#a8d0d8);display:flex;flex-direction:column}#list{flex:1;overflow-y:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+#chips{display:flex;gap:5px;padding:6px 8px 2px;overflow-x:auto;scrollbar-width:none}#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:2px solid #a07a3a;background:#fff8e8;color:#5a3a10;border-radius:14px;padding:3px 10px;font:700 12px "Noto Serif",serif;cursor:pointer}
+.chip.on{background:linear-gradient(#ffe9a0,#e8b84a);color:#4a2a00}
 .goldrow .hc{font-size:10.5px;color:#3a2000}.goldrow .bb{display:flex;flex-direction:column;gap:4px;align-items:flex-end}</style></head><body>
 <script type="module">
 import { mountShell, $, fmt, toast, paper, rewardPopup, itemIco, refreshTop, qColor } from "./js/shell.js";
-import { load, save, count, openBox, useConsumable, removeUid, addGold, useItem, pickBook } from "./js/state.js";
-import { ITEMS, QUALITY, SLOT, SELL_EQUIP, enhanceCost, EQ_SET } from "./js/data.js";
-const scr = mountShell({ nav: "mphai" }); const S = load(); let tab = "vp";
-scr.innerHTML = `<div id="tn"><div class="tabs"><button data-t="vp" class="on">Vật Phẩm</button><button data-t="tb">Mảnh Trang Bị</button><button data-t="tc">Tàn Chương</button></div><div id="list"></div></div>`;
-const usable = (d) => d.type === "chest" || d.type === "use" || d.type === "pick";
+import { load, save, count, openBox, useConsumable, removeUid, addGold, useItem, pickBook, bagMax } from "./js/state.js";
+import { ITEMS, QUALITY, SLOT, SELL_EQUIP, enhanceCost, EQ_SET, ITEM_GROUPS, itemMeta } from "./js/data.js";
+const scr = mountShell({ nav: "mphai" }); const S = load(); let tab = "vp", group = "all";
+scr.innerHTML = `<div id="tn"><div class="tabs"><button data-t="vp" class="on">Vật Phẩm</button><button data-t="tb">Mảnh Trang Bị</button><button data-t="tc">Tàn Chương</button></div><div id="chips"></div><div id="list"></div></div>`;
+const usable = (d) => d.type === "chest" || d.type === "use" || d.type === "pick" || d.type === "special";
+/* đá cường hóa: Huyền Tinh thường + đá bậc cao (1 viên = stoneMul viên thường) */
+const STONE_TIERS = Object.entries(ITEMS).filter(([, d]) => d.stoneMul).sort((a, b) => a[1].stoneMul - b[1].stoneMul);
+const stoneTotal = () => count("stone") + STONE_TIERS.reduce((a, [id, d]) => a + count(id) * d.stoneMul, 0);
+function useStones(n) { let left = n; const take = Math.min(count("stone"), left); if (take) { useItem("stone", take); left -= take; }
+  for (const [id, d] of STONE_TIERS) { while (left > 0 && count(id)) { useItem(id, 1); left -= d.stoneMul; } } }
 function draw() {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
   let h = "";
+  $("#chips").style.display = tab === "vp" ? "flex" : "none";
   if (tab === "tb") { const eq = S.bag.filter((b) => b.kind === "equip").sort((a, b) => b.q - a.q || b.lv - a.lv);
     h = eq.length ? eq.map((it) => `<div class="goldrow"><div class="ico" style="border-color:${QUALITY[it.q].color}">${SLOT[it.slot].icon}${it.plus ? `<span class="n">+${it.plus}</span>` : ""}</div><div class="grow"><h4 style="color:${QUALITY[it.q].color}">${it.name}</h4>
       <div class="ds">${SLOT[it.slot].name} · Lv ${it.lv} · ${QUALITY[it.q].name}${it.set && EQ_SET[it.set] ? ` · <b style="color:#c86a00">Bộ ${EQ_SET[it.set].name}</b>` : ""} · ${Object.entries(it.stats).map(([k, v]) => ({ atk: "Công", hp: "Máu", def: "Thủ", crit: "Bạo" })[k] + " " + (k === "crit" ? (v * 100).toFixed(1) + "%" : fmt(v))).join(", ")}</div></div>
       <div class="bb"><button class="btn sm" data-enh="${it.uid}">Cường hóa</button><button class="btn red sm" data-sell="${it.uid}">Bán ${SELL_EQUIP(it)}</button></div></div>`).join("") + `<div class="center small" style="color:#3a5a6a;margin:6px">Trang bị cho đệ tử ở M.Phái › Đội hình (ô bên phải).</div>` : `<div class="center mt" style="color:#3a5a6a">Chưa có trang bị.</div>`; }
-  else { const items = S.bag.filter((b) => b.kind === "item" && (tab === "tc" ? ITEMS[b.id].type === "book2" || b.id === "book" : ITEMS[b.id].type !== "book2" && b.id !== "book"));
-    h = items.length ? items.map((b) => { const d = ITEMS[b.id]; return `<div class="goldrow"><div class="ico">${d.icon}<span class="badge">${b.n > 99 ? "99+" : b.n}</span></div><div class="grow"><h4>${d.name}</h4><div class="ds">${d.desc}</div><div class="hc">Hiện Có &nbsp;${fmt(b.n)}</div></div>
-      <div class="bb">${usable(d) ? `<button class="btn sm" data-use10="${b.id}">Dùng 10 lần</button><button class="btn sm" data-use="${b.id}">Dùng</button>` : tab === "tc" ? `<a class="btn sm" href="bi-kip.html">Tham ngộ</a>` : ""}</div></div>`; }).join("") : `<div class="center mt" style="color:#3a5a6a">Trống.</div>`; }
+  else { $("#chips").style.display = tab === "vp" ? "flex" : "none";
+    if (tab === "vp") { $("#chips").innerHTML = ITEM_GROUPS.map(([g, name, ic]) =>
+        `<button class="chip ${group === g ? "on" : ""}" data-g="${g}">${ic} ${name}</button>`).join("");
+      $("#chips").querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { group = b.dataset.g; draw(); })); }
+    const items = S.bag.filter((b) => b.kind === "item" && ITEMS[b.id] &&
+      (tab === "tc" ? ITEMS[b.id].type === "book2" || b.id === "book"
+        : ITEMS[b.id].type !== "book2" && b.id !== "book" && (group === "all" || itemMeta(b.id).group === group)))
+      .sort((a, b) => itemMeta(b.id).reqLv - itemMeta(a.id).reqLv || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name, "vi"));
+    const cap = `<div class="center small" style="color:#3a5a6a;margin:6px">Túi nải ${S.bag.length}/${bagMax(S)} ô (VIP càng cao càng nhiều ô) · xếp theo bậc cấp cao trước</div>`;
+    h = cap + (items.length ? items.map((b) => { const d = ITEMS[b.id], meta = itemMeta(b.id);
+      return `<div class="goldrow"><div class="ico">${d.icon}<span class="badge">${b.n > 99 ? "99+" : b.n}</span></div><div class="grow"><h4>${d.name}${meta.reqLv > 1 ? ` <span style="font-size:10.5px;color:#8a5a10">bậc cấp ${meta.reqLv}</span>` : ""}</h4><div class="ds">${d.desc}</div><div class="hc">Hiện Có &nbsp;${fmt(b.n)}</div></div>
+      <div class="bb">${usable(d) ? `<button class="btn sm" data-useall="${b.id}">Dùng tất cả</button><button class="btn sm" data-use10="${b.id}">Dùng 10 lần</button><button class="btn sm" data-use="${b.id}">Dùng</button>` : tab === "tc" ? `<a class="btn sm" href="bi-kip.html">Tham ngộ</a>` : ""}</div></div>`; }).join("") : `<div class="center mt" style="color:#3a5a6a">Trống${group !== "all" ? " trong nhóm này" : ""}.</div>`); }
   $("#list").innerHTML = h;
   $("#list").onclick = async (e) => { const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.use || b.dataset.use10) { const id = b.dataset.use || b.dataset.use10, n = b.dataset.use10 ? 10 : 1, d = ITEMS[id];
+    if (b.dataset.use || b.dataset.use10 || b.dataset.useall) { const id = b.dataset.use || b.dataset.use10 || b.dataset.useall,
+        n = b.dataset.useall ? Math.min(count(id), 999) : b.dataset.use10 ? 10 : 1, d = ITEMS[id];
+      if (d.type === "special" && id === "thedoiten") {
+        const r = await paper(`<div class="center small">Tên hiện tại: <b>${S.char.name}</b><br><input id="newName" maxlength="16" oninput="window._newName=this.value" placeholder="Nhập tên mới (2–16 ký tự)" style="width:90%;height:32px;border:2px solid #a07a3a;border-radius:6px;padding:0 8px;margin-top:8px;font-size:14px"></div>`,
+          [["Hủy", "red", 0], ["Đổi tên", "", 1]], "Thẻ Đổi Tên");
+        const nn = (window._newName || "").trim(); window._newName = "";
+        if (r === 1) { if (!nn || nn.length < 2) toast("Tên mới cần 2–16 ký tự");
+          else if (useItem("thedoiten")) { S.char.name = nn; toast(`Đã đổi tên thành ${nn}`); } } }
+      else
       if (d.type === "pick") { const r = await paper(`<div class="center small">Chưởng môn được chọn một trong các bí kíp sau</div>` + ["kanglong", "dauchuyen", "batphuong"].map((k) => `<div class="itemrow">${itemIco(k)}<div class="grow"><b style="color:#a81ac8">${ITEMS[k].name}</b><br><span class="small">${ITEMS[k].desc || ""}</span></div></div>`).join(""), [["Hủy", "red", 0], ...["kanglong", "dauchuyen", "batphuong"].map((k) => [ITEMS[k].name.split(" ").slice(0, 2).join(" "), "", k])], "Bí Tịch Phong Vân");
         if (r && pickBook(r)) await rewardPopup([`${ITEMS[r].icon} ${ITEMS[r].name} ×1`]); }
-      else if (d.type === "chest") { const lines = []; for (let i = 0; i < n; i++) { const g = openBox(id); if (!g) break; if (g.err) { toast(g.err); break; } lines.push(...g.lines); } if (lines.length) await rewardPopup(lines); }
+      else if (d.type === "chest") { const lines = []; let opened = 0;
+        for (let i = 0; i < Math.min(n, 50); i++) { const g = openBox(id); if (!g) break; if (g.err) { toast(g.err); break; } opened++; lines.push(...g.lines); }
+        if (lines.length) await rewardPopup(lines.slice(0, 40).concat(lines.length > 40 ? [`…và ${lines.length - 40} phần thưởng nữa (đã mở ${opened} rương)`] : []), `Mở ${d.name}`); }
       else { const k = useConsumable(id, n); toast(k ? `Đã dùng ${d.name} ×${k}` : "Không dùng được"); } }
     if (b.dataset.sell) { const it = removeUid(b.dataset.sell); addGold(SELL_EQUIP(it)); toast(`Bán được ${SELL_EQUIP(it)} bạc`); }
-    if (b.dataset.enh) { const it = S.bag.find((x) => x.uid === b.dataset.enh), c = enhanceCost(it.plus || 0);
-      const r = await paper(`<div class="center">Cường hóa <b style="color:${QUALITY[it.q].color}">${it.name}</b> +${it.plus || 0} → +${(it.plus || 0) + 1}<br><span class="small">Tốn ⚪ ${fmt(c.gold)} · 💎 Huyền Tinh ×${c.stone} (có ${count("stone")}) · Tỉ lệ ${(c.rate * 100).toFixed(0)}%</span></div>`, [["Hủy", "red", 0], ["Cường hóa", "", 1]], "Cường hóa");
-      if (r === 1) { if (S.char.gold < c.gold) toast("Không đủ bạc"); else if (count("stone") < c.stone) toast("Thiếu Huyền Tinh Thạch (mua ở Chợ)"); else { addGold(-c.gold); useItem("stone", c.stone); if (Math.random() < c.rate) { it.plus = (it.plus || 0) + 1; toast("✨ Thành công!"); } else toast("Thất bại…"); } } }
+    if (b.dataset.enh) { const it = S.bag.find((x) => x.uid === b.dataset.enh), c = enhanceCost(it.plus || 0, it.lv || 1);
+      const r = await paper(`<div class="center">Cường hóa <b style="color:${QUALITY[it.q].color}">${it.name}</b> +${it.plus || 0} → +${(it.plus || 0) + 1}<br><span class="small">Tốn ⚪ ${fmt(c.gold)} · 💎 Huyền Tinh ×${c.stone} (có ${fmt(stoneTotal())} quy đổi, gồm đá bậc cao) · Tỉ lệ ${(c.rate * 100).toFixed(0)}%</span></div>`, [["Hủy", "red", 0], ["Cường hóa", "", 1]], "Cường hóa");
+      if (r === 1) { if (S.char.gold < c.gold) toast("Không đủ bạc"); else if (stoneTotal() < c.stone) toast("Thiếu Huyền Tinh Thạch (mua ở Chợ)"); else { addGold(-c.gold); useStones(c.stone); if (Math.random() < c.rate) { it.plus = (it.plus || 0) + 1; toast("✨ Thành công!"); } else toast("Thất bại…"); } } }
     save(); refreshTop(); draw(); };
 }
 document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));

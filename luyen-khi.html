@@ -20,7 +20,7 @@ import { load, save, count, allEquips, findEquip, eqLevelUp, eqRankUp, stonePowe
 import { QUALITY, SLOT, SLOTS, HERO, eqLvCost, eqLvFactor, EQ_MAX_LV, EQ_RANK_NEED, eqRankCost, eqTier, EQ_NAMES, ITEMS, EQ_SET, HE_SETS, HE_ICON, HE_COLOR, equipHe, ensureEquip, subLineTxt, gemHoleOpen, gemHoleNeed, bonusTxt, enhanceCost } from "./js/data.js";
 const scr = mountShell({ nav: "mphai", sub: "luyen-khi.html" }); const S = load(), C = S.char;
 scr.innerHTML = `<div id="lk"><div id="hd">Thần Binh Các</div><div id="cur" class="paper"></div><div id="flt"></div><div id="list"></div></div>`;
-let sel = null, flt = "all", lockIdx = [];
+let sel = new URLSearchParams(location.search).get("uid"), flt = "all", lockIdx = [];
 const rk = (q) => `<span class="rk" style="background:${QUALITY[q].color}">${QUALITY[q].rank}</span>`;
 const SN = { atk: "Công", hp: "Sinh lực", def: "Thủ", crit: "Bạo kích" }, sv = (k, v) => (k === "crit" ? (v * 100).toFixed(1) + "%" : fmt(Math.round(v)));
 const where = (u) => { const w = findEquip(u)?.where || ""; if (w === "bag") return "Túi nải"; if (w === "warehouse") return "Kho phụ"; const [a] = w.split(":"); return a === "leader" ? "Chưởng môn" : HERO[a]?.name || ""; };

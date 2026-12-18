@@ -180,6 +180,12 @@ export class World {
     this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: !!o.alpha, premultipliedAlpha: false, powerPreference: "high-performance" } });
     this.dpr = Math.min(this.qCap, this.q.dpr, devicePixelRatio || 1); this.engine.canvas.resizeByClientSize(this.dpr);
     addEventListener("resize", () => this.engine.canvas.resizeByClientSize(this.dpr));
+    // v1.8.1 sửa hình nhân vật bị lệch/bẹp: canvas trong khung flex (Đội hình, Thần thú...) lúc tạo
+    // được đo khi bảng/nút phía dưới chưa dựng xong → buffer cao hơn khung hiển thị, hình bị ép dọc.
+    // Theo dõi kích thước thật của canvas, lệch là đo lại ngay (đổi buffer không đổi CSS nên không vòng lặp).
+    if (window.ResizeObserver) new ResizeObserver(() => { const cw = this.cv.clientWidth, ch = this.cv.clientHeight;
+      if (cw && ch && (Math.abs(cw * this.dpr - this.cv.width) > 1 || Math.abs(ch * this.dpr - this.cv.height) > 1))
+        this.engine.canvas.resizeByClientSize(this.dpr); }).observe(this.cv);
     const sc = (this.scene = this.engine.sceneManager.activeScene); this.root = sc.createRootEntity("Root");
     sc.background.mode = G.BackgroundMode.SolidColor; sc.background.solidColor.set(...(o.sky || [0.55, 0.66, 0.74]), 1);
     sc.ambientLight.diffuseSolidColor.set(0.62, 0.64, 0.7, 1); sc.ambientLight.diffuseIntensity = 0.7;

@@ -6,24 +6,28 @@
 #mp::before{content:"";position:absolute;left:50%;top:34%;width:420px;height:420px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ffffff22 0 6deg,#ffffff00 6deg 18deg);border-radius:50%;animation:spin 40s linear infinite;pointer-events:none}
 @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 #teamRow{display:flex;gap:5px;padding:6px 6px 0;align-items:center;position:relative;z-index:2}
-#teamRow .por{width:50px;height:50px;cursor:pointer}#teamRow .por.sel{border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}
+#teamRow .por{width:46px;height:46px;cursor:pointer}#teamRow .por.sel{border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}
 #teamRow .q{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font:900 28px serif;color:#fff;text-shadow:0 2px 0 #8a5a0a}
 #teamRow .lk{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font-size:24px}
-#mid{flex:1;position:relative}
+#mid{flex:1;min-height:210px;position:relative;overflow:hidden}
 #v3{position:absolute;left:20%;right:20%;top:0;bottom:0;width:60%;height:100%}
 #ov2{position:absolute;inset:0;pointer-events:none;display:none}
-.col{position:absolute;top:6px;display:flex;flex-direction:column;gap:8px;z-index:2}.col.l{left:6px}.col.r{right:6px}
-.slotb{width:48px;height:48px;border-radius:8px;border:2px solid #ffe9a0;background:linear-gradient(#ffd66a,#d89a1a);display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;position:relative;box-shadow:0 2px 4px #0006}
+.col{position:absolute;top:4px;display:flex;flex-direction:column;gap:5px;z-index:2}.col.l{left:6px}.col.r{right:6px}
+.slotb{width:42px;height:42px;border-radius:8px;border:2px solid #ffe9a0;background:linear-gradient(#ffd66a,#d89a1a);display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;position:relative;box-shadow:0 2px 4px #0006}
 .slotb.has{background:radial-gradient(#5a3a7a,#2a1a3a)}.slotb .p{position:absolute;right:2px;bottom:0;font:700 10px sans-serif;color:#fff;text-shadow:0 1px 1px #000}
 .slotb.sk{background:radial-gradient(#ff9a3a,#a81a0a)}
-#hname{position:absolute;left:0;right:0;bottom:6px;text-align:center;z-index:2}
-#hname .n{font:700 italic 20px "Noto Serif",serif;color:#5a1a3a;text-shadow:0 0 4px #fff,0 1px 0 #fff}
+#hname{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;text-align:center;z-index:3;background:#0a2a3acc;border:1px solid #c8a05a;border-radius:10px;padding:2px 14px 4px;max-width:94%}
+#hname .n{font:700 italic 17px "Noto Serif",serif;color:#5a1a3a;text-shadow:0 0 4px #fff,0 1px 0 #fff}
 #hname .xp{width:150px;height:9px;margin:2px auto 0;background:#1a2a3a;border:1px solid #c8a05a;border-radius:5px;overflow:hidden}#hname .xp i{display:block;height:100%;background:linear-gradient(#ffb03a,#e86a0a)}
-#stats{margin:0 6px 4px;position:relative;z-index:2}
-#stats table{width:100%;border-collapse:collapse;font:700 12px sans-serif;color:#3a1a00}#stats td{padding:1px 4px}#stats th{font:700 italic 12px "Noto Serif",serif;color:#5a2a00;text-align:left}
+#stats{margin:0 6px 2px;position:relative;z-index:2;padding:4px 8px}
+#stats .sum{display:flex;align-items:center;gap:6px;font:700 11.5px sans-serif;color:#3a1a00}
+#stats .sum .grow{flex:1;text-align:center;line-height:1.35}
+#stats .det{max-height:34vh;overflow-y:auto;margin-top:3px;border-top:1px dashed #a07a3a;padding-top:3px}
+#statsToggle{flex:none}
+#stats table{width:100%;border-collapse:collapse;font:700 11.5px sans-serif;color:#3a1a00}#stats td{padding:1px 4px}#stats th{font:700 italic 12px "Noto Serif",serif;color:#5a2a00;text-align:left}
 #acts{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:4px 0 6px;position:relative;z-index:2}
 #reserveRow{display:flex;gap:5px;padding:4px 6px 0;align-items:center;position:relative;z-index:2}
-#reserveRow .por{width:42px;height:42px;cursor:pointer;position:relative}#reserveRow .por.sel{border-color:#3affc8;box-shadow:0 0 8px #3affc8}
+#reserveRow .por{width:38px;height:38px;cursor:pointer;position:relative}#reserveRow .por.sel{border-color:#3affc8;box-shadow:0 0 8px #3affc8}
 #reserveRow .q{background:linear-gradient(#7ad8c8,#1a8a7a);display:flex;align-items:center;justify-content:center;font:900 22px serif;color:#fff;text-shadow:0 2px 0 #0a4a3a}
 #reserveRow .rm{position:absolute;right:-4px;top:-6px;width:17px;height:17px;border-radius:50%;border:1px solid #fff;background:#c8200e;color:#fff;font:900 11px/15px sans-serif;text-align:center;z-index:3}
 #reserveRow .lbl{color:#d8fff4;font:800 11px "Noto Serif",serif;text-shadow:0 1px 2px #000;max-width:64px}
@@ -34,10 +38,12 @@ import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, qColor, rewar
 import { load, save, heroStats, teamPower, heroLevelUp, heroStarUp, fatesOf, heroEquip, heroUnequip, HERO_SLOTS, teamSlots, unitPower, heroAutoEquip, equipScore, reserveIds, reservePower, setReserve } from "./js/state.js";
 import { HERO, HQ, ROLES, SECT, FATES, heroUpCost, starCost, expNeed, QUALITY, TARGET_RULES, BK, RANKS, HE_ICON, equipHe, ensureEquip, subLineTxt, bonusTxt, EQ_SET, bkSlotLv, ITEMS } from "./js/data.js";
 import { World } from "./js/world.js";
+import { aoeBuffHtml, bindAoeBuff } from "./js/war.js";
 const scr = mountShell({ nav: "mphai" }); const S = load();
 scr.innerHTML = `<div id="mp"><div id="teamRow"></div><div id="reserveRow"></div><div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div class="col l" id="colL"></div><div class="col r" id="colR"></div><div id="hname"></div></div>
   <div id="stats" class="paper"></div><div id="acts"></div></div>`;
-let sel = S.team.find(Boolean) || Object.keys(S.heroes)[0];
+let sel = new URLSearchParams(location.search).get("h"); if (!S.heroes[sel]) sel = S.team.find(Boolean) || Object.keys(S.heroes)[0];
+let statsOpen = sessionStorage.getItem("dh_stats_open") === "1";
 /* ---------- 3D */
 const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0);
 w.scene.fogMode = 0;
@@ -45,8 +51,19 @@ await w.loadModels([...new Set(Object.keys(S.heroes).map((id) => HERO[id].model)
 w.camFocus = { x: 0, z: 0, y: 0 }; Object.assign(w.view, { dist: 6.8, pitch: 8, yaw: 0 }); w.cam.fieldOfView = 32; w.sunFollow = false; w._treeFade = () => {};
 w.sunE.transform.setPosition(3, 6, 8); w.sunE.transform.lookAt(new (await import("@galacean/engine")).Vector3(0, 1, 0)); w.scene.ambientLight.diffuseIntensity = 1;
 let actor = null, spin = 0;
-w.on("tick", (dt) => { if (actor) { spin += dt * 0.6; actor.face(Math.sin(spin) * 0.5, true); } });
-async function show3d(id) { const h = HERO[id]; if (!w.res[h.model]) await w.loadModels([h.model]); actor?.destroy(); w.actors = []; actor = w.spawn(h.model, { team: "n", hid: id, name: "", h: 2.1, x: 0, z: 0, maxHp: 1, tint: h.tint }); actor.ui.remove(); actor.ui = null; w.camFocus = { x: 0, z: 0, y: 0.15 }; }
+w.on("tick", (dt) => { if (actor) { spin += dt * 0.6; actor.face(Math.sin(spin) * 0.22, true); } });
+async function show3d(id) { const h = HERO[id]; if (!w.res[h.model]) await w.loadModels([h.model]); actor?.destroy(); w.actors = []; actor = w.spawn(h.model, { team: "n", hid: id, name: "", h: 2.1, x: 0, z: 0, maxHp: 1, tint: h.tint }); actor.ui.remove(); actor.ui = null; fitStage(); }
+/* v1.8.1 căn nhân vật vào vùng trống thật giữa hàng Dự bị và khung tên:
+   đầu dưới mép trên sân khấu, chân trên khung tên, cân giữa ngang hai cột ô — mọi cỡ màn hình. */
+function fitStage() { const mid = $("#mid"), hn = $("#hname"); if (!mid || !hn) return;
+  const H = mid.clientHeight, W = mid.clientWidth; if (!H || !W) return;
+  const zoneTop = 6, zoneBottom = H - hn.offsetHeight - 10, zoneH = Math.max(120, zoneBottom - zoneTop);
+  const frac = Math.min(zoneH * 0.94 / H, (W - 104) / (0.85 * H)); // trừ hai cột ô skill/trang bị
+  const d = Math.max(4.8, Math.min(9.5, 2.1 / (2 * Math.tan(16 * Math.PI / 180) * frac)));
+  w.view.dist = d; const k = 0.73 * H / (2 * d * Math.tan(16 * Math.PI / 180));
+  const targetFrac = (zoneTop + zoneBottom) / 2 / H;
+  w.camFocus = { x: 0, z: 0, y: 0.05 + (targetFrac - 0.5) * H / k }; }
+if (window.ResizeObserver) new ResizeObserver(() => fitStage()).observe($("#mid"));
 w.run();
 /* ---------- giao diện */
 const slotsOpen = teamSlots();
@@ -65,21 +82,24 @@ function draw() {
   $("#reserveRow").querySelectorAll(".por[data-rslot]").forEach((e) => (e.onclick = () => pickReserve(+e.dataset.rslot)));
   if (!sel) return;
   const u = heroStats(sel), h = HERO[sel], my = S.heroes[sel];
-  $("#colL").innerHTML = `<div class="slotb sk" title="${h.skill.name}">💥<span class="p">${my.sk || 1}</span></div>` + [0, 1, 2, 3].map((i) => { const b = my.bks?.[i] && (S.bk || []).find((x) => x.uid === my.bks[i]), d = b && BK[b.id]; return `<div class="slotb ${d ? "has" : ""}" data-bk="1" title="${d ? d.name + " Lv" + b.lv : "Ô bí kíp " + (i + 1)}" style="${d ? `border-color:${RANKS[d.r].color}` : ""}">${d ? d.icon : "📕"}${d ? `<span class="p">${b.lv}</span>` : ""}</div>`; }).join("");
+  $("#colL").innerHTML = `<div class="slotb sk" title="Tuyệt kỹ ${h.skill.name}">💥<span class="p">${my.sk || 1}</span></div><div class="slotb sk" data-aoe="1" title="Skill AOE ${my.aoeLv ? "Lv" + my.aoeLv : "chưa học — bấm để học bằng KNB"}" style="${my.aoeLv ? "" : "filter:grayscale(.7);opacity:.75"}">🌋<span class="p">${my.aoeLv || "🔒"}</span></div><div class="slotb sk" data-buff="1" title="Skill Buff Lv${my.buffLv || 1} — bấm để nâng" style="background:radial-gradient(#3a9ad8,#123a6a)">✨<span class="p">${my.buffLv || 1}</span></div>` + [0, 1, 2, 3].map((i) => { const b = my.bks?.[i] && (S.bk || []).find((x) => x.uid === my.bks[i]), d = b && BK[b.id]; return `<div class="slotb ${d ? "has" : ""}" data-bk="1" title="${d ? d.name + " Lv" + b.lv : "Ô bí kíp " + (i + 1)}" style="${d ? `border-color:${RANKS[d.r].color}` : ""}">${d ? d.icon : "📕"}${d ? `<span class="p">${b.lv}</span>` : ""}</div>`; }).join("");
   $("#colR").innerHTML = HERO_SLOTS.map(([k, n, ic]) => { const it = my.eq?.[k]; return `<div class="slotb ${it ? "has" : ""}" data-eq="${k}" title="${n}" style="${it ? `border-color:${QUALITY[it.q].color}` : ""}">${ic}${it?.plus ? `<span class="p">+${it.plus}</span>` : ""}</div>`; }).join("");
   $("#colL").querySelector(".sk").onclick = () => paper(`<div class="row"><div class="ico">💥</div><div><b>${h.skill.name}</b> <span class="small">Lv ${my.sk || 1}</span><br><span class="small">Chiêu thức: ${{ single: "Đơn thể", stun: "Đơn thể + choáng", drain: "Đơn thể + hút máu", row: "Hàng trước", col: "Một cột", all: "Toàn thể", poison: "Toàn thể + độc", heal: "Hồi máu cả đội", buff: "Tăng công cả đội", guard: "Tăng thủ cả đội" }[h.skill.kind]}</span></div></div><div class="paper mt small" style="padding:6px;background:#e8cc94">Tuyệt kỹ của ${SECT[h.sect].name}. Sát thương ${Math.round(u.skill.mult * 100)}% công.</div>`, [["Tham ngộ", "", 1], ["Đóng", "red", 0]]).then((r) => r === 1 && (location.href = "bi-kip.html?h=" + sel));
   $("#colL").querySelectorAll("[data-bk]").forEach((e) => (e.onclick = () => (location.href = "bi-kip.html?h=" + sel + "#bikip")));
+  $("#colL").querySelectorAll("[data-aoe],[data-buff]").forEach((e) => (e.onclick = () => skillSlotModal()));
   $("#colR").querySelectorAll("[data-eq]").forEach((e) => (e.onclick = () => equipSlot(e.dataset.eq)));
   $("#hname").innerHTML = `<div class="n">${h.name} <span style="color:${qColor(h.q)};font-size:14px">${HQ[h.q].name}</span> <span style="font-size:12px;color:#ffd23a">✦ ${u.varName}</span> <span class="stars" style="font-size:13px">${"★".repeat(my.star)}</span></div><div class="xp"><i style="width:${Math.min(100, my.exp / expNeed(my.lv) * 100)}%"></i></div><div class="small" style="color:#fff;text-shadow:0 1px 2px #000">Lv ${my.lv} · ${fmt(my.exp)}/${fmt(expNeed(my.lv))}</div>`;
   const apt = [Math.round(u.atk / 2), Math.round(u.hp / 10), Math.round(u.def), u.spd];
-  $("#stats").innerHTML = `<table><tr><th colspan="2">Tư Chất</th><th colspan="2">Thực Lực</th><th colspan="2"></th></tr>
+  const eqScoreSum = HERO_SLOTS.reduce((a, [k]) => a + (my.eq?.[k] ? equipScore(my.eq[k]) : 0), 0);
+  $("#stats").innerHTML = `<div class="sum"><div class="grow">🔥 LC đội <b>${fmt(teamPower())}</b> · dự bị ${reserveIds(S).length}/6 (${fmt(reservePower(S))}) · 🌋 AOE ${my.aoeLv ? "Lv" + my.aoeLv : "🔒 chưa học"} · ✨ Buff Lv${my.buffLv || 1}<br>⚔️ Trang bị ${HERO_SLOTS.filter(([k]) => my.eq?.[k]).length}/4 món · tổng ${fmt(eqScoreSum)}đ · ❤️ ${fmt(u.hp)} ⚔️ ${fmt(u.atk)} 🧱 ${fmt(u.def)}</div><button class="btn sm blue" id="statsToggle">${statsOpen ? "Thu gọn ▴" : "Xem chi tiết ▾"}</button></div><div class="det" style="display:${statsOpen ? "block" : "none"}"><table><tr><th colspan="2">Tư Chất</th><th colspan="2">Thực Lực</th><th colspan="2"></th></tr>
     <tr><td>💪</td><td>${apt[0]}</td><td>❤️</td><td>${fmt(u.hp)}</td><td>🎯</td><td>${(u.crit * 100).toFixed(1)}%</td></tr>
     <tr><td>🛡️</td><td>${apt[1]}</td><td>⚔️</td><td>${fmt(u.atk)}</td><td>💨</td><td>${(u.spd / 100).toFixed(2)}</td></tr>
     <tr><td>🌀</td><td>${apt[2]}</td><td>🧱</td><td>${fmt(u.def)}</td><td>⭐</td><td>${my.star}</td></tr>
     <tr><td>☯️</td><td>${apt[3]}</td><td>🔥</td><td>${fmt(unitPower(u))}</td><td>🤝</td><td>${u.fate ? "+" + Math.round(u.fate * 100) + "%" : "—"}</td></tr></table>
     <div class="small center" style="color:#5a2a00">🔵 ${fmt(u.mp)} · 🌀 Né ${(u.dodge * 100).toFixed(1)}% · 🩸 Hút ${(u.lifesteal * 100).toFixed(1)}% · 🛡️ Kháng ${(u.resist * 100).toFixed(1)}% · biến thể ${u.varName}</div>
     <div class="small center" style="color:#5a2a00">💥 AOE: ${my.aoeLv ? "Lv" + my.aoeLv + (my.aoeTier >= 2 ? " bậc cao" : "") : "🔒 chưa học (học bằng KNB ở Đệ tử)"} · ✨ Buff Lv${my.buffLv || 1}<br>Lực chiến đội: <b>${fmt(teamPower())}</b> · dự bị ${reserveIds(S).length}/6 (${fmt(reservePower(S))}) · ${ROLES[h.role].name} · ${SECT[h.sect].name} · hệ ${HE_ICON[u.he]} ${u.he}</div>
-    <div class="small center" style="color:#5a2a00">Trang bị cộng: ${HERO_SLOTS.map(([k, n]) => { const it = my.eq?.[k]; return it ? `${n} ${fmt(equipScore(it))}đ` : `${n} —`; }).join(" · ")}${bonusTxt(u.eqBonus) ? `<br>Bonus bộ/dòng phụ/đá: <b>${bonusTxt(u.eqBonus)}</b>` : ""}${u.eqBonus.lines.length ? `<br>${u.eqBonus.lines.map((l) => `${l.name} ${l.n} món${l.got.length ? " ✔" + l.got.join("/") : ""}`).join(" · ")}` : ""}</div>`;
+    <div class="small center" style="color:#5a2a00">Trang bị cộng: ${HERO_SLOTS.map(([k, n]) => { const it = my.eq?.[k]; return it ? `${n} ${fmt(equipScore(it))}đ` : `${n} —`; }).join(" · ")}${bonusTxt(u.eqBonus) ? `<br>Bonus bộ/dòng phụ/đá: <b>${bonusTxt(u.eqBonus)}</b>` : ""}${u.eqBonus.lines.length ? `<br>${u.eqBonus.lines.map((l) => `${l.name} ${l.n} món${l.got.length ? " ✔" + l.got.join("/") : ""}`).join(" · ")}` : ""}</div></div>`;
+  $("#statsToggle").onclick = () => { statsOpen = !statsOpen; sessionStorage.setItem("dh_stats_open", statsOpen ? "1" : "0"); draw(); };
   const inT = T.includes(sel), inR = (S.reserve || []).includes(sel);
   $("#acts").innerHTML = `<button class="btn sm" id="aLv">Truyền công (${fmt(heroUpCost(my.lv))} ⚪)</button><button class="btn sm" id="aStar">Thăng sao ${my.shards}/${starCost(my.star, h.q)}</button><button class="btn sm ${inT ? "red" : "green"}" id="aTeam">${inT ? "Nghỉ" : inR ? "Đang dự bị → Ra trận" : "Ra trận"}</button><button class="btn blue sm" id="aList">Đệ tử</button><button class="btn green sm" id="aAutoEq">Mặc nhanh bộ mạnh nhất</button><a class="btn blue sm" href="de-tu.html?h=${sel}">Chi tiết</a>`;
   $("#aLv").onclick = () => { toast({ ok: `${h.name} lên Lv ${my.lv + 0}`, cap: "Không vượt cấp chưởng môn", gold: "Không đủ bạc" }[heroLevelUp(sel)]); save(); draw(); refreshTop(); };
@@ -89,14 +109,22 @@ function draw() {
   $("#aAutoEq").onclick = () => { const n = heroAutoEquip(sel); save(); draw();
     toast(n ? `⚔️ Đã mặc nhanh ${n} món mạnh nhất từ túi cho ${h.name}` : "Đang mặc bộ mạnh nhất trong túi rồi"); };
   $("#hname").style.cursor = "pointer"; $("#hname").onclick = () => (location.href = "de-tu.html?h=" + sel);
+  fitStage();
+}
+function skillSlotModal() {
+  const m = document.createElement("div"); m.className = "mvmodal";
+  const render = () => { m.innerHTML = `<div class="paper"><div class="ptitle">Skill AOE + Buff · ${HERO[sel].name}</div><div id="abBox">${aoeBuffHtml(S, sel)}</div><div class="center mt"><button class="btn red" data-x="1">Đóng</button></div></div>`;
+    bindAoeBuff(m.querySelector("#abBox"), S, () => { draw(); render(); refreshTop(); });
+    m.querySelector("[data-x]").onclick = () => { m.remove(); draw(); }; };
+  render(); $("#app").appendChild(m);
 }
 async function equipSlot(slot) {
   const my = S.heroes[sel], cur = my.eq?.[slot], list = S.bag.filter((b) => b.kind === "equip" && (b.slot === slot || (slot === "vukhi" && b.slot === "baotay") || (slot === "giay" && b.slot === "dai") || (slot === "mu" && b.slot === "daychuyen") || (slot === "ao" && b.slot === "nhan")));
   const fmtIt = (it) => { ensureEquip(it); return `<span style="color:${QUALITY[it.q].color};font-weight:700">${it.name}${it.plus ? " +" + it.plus : ""}</span> <span class="small">Lv${it.lv} · ${HE_ICON[equipHe(it)]}${equipHe(it)}${it.set && EQ_SET[it.set] ? " · Bộ " + EQ_SET[it.set].name : ""} · điểm ${fmt(equipScore(it))}<br>${Object.entries(it.stats).map(([k, v]) => ({ atk: "Công", hp: "Máu", def: "Thủ", crit: "Bạo" })[k] + " " + (k === "crit" ? (v * 100).toFixed(1) + "%" : fmt(v))).join(", ")}${it.subLines.length ? `<br>✦ ${it.subLines.map(subLineTxt).join(" · ")}` : ""}${it.gems.some(Boolean) ? `<br>💎 ${it.gems.filter(Boolean).map((g) => ITEMS[g].name).join(" · ")}` : ""}</span>`; };
-  const html = (cur ? `<div class="itemrow"><div class="ico">${HERO_SLOTS.find((x) => x[0] === slot)[2]}</div><div class="grow">Đang mặc: ${fmtIt(cur)}</div><button class="btn red sm" data-off="1">Tháo</button></div>` : "") +
+  const html = (cur ? `<div class="itemrow"><div class="ico">${HERO_SLOTS.find((x) => x[0] === slot)[2]}</div><div class="grow">Đang mặc: ${fmtIt(cur)}</div><button class="btn sm blue" data-enh="1">Cường hóa</button><button class="btn red sm" data-off="1">Tháo</button></div>` : "") +
     (list.length ? list.map((it) => `<div class="itemrow"><div class="ico">🎽</div><div class="grow">${fmtIt(it)}</div><button class="btn sm" data-uid="${it.uid}">Trang bị</button></div>`).join("") : `<div class="center small mt">Túi nải chưa có trang bị phù hợp. Đánh phụ bản, mở rương để nhận.</div>`);
   const m = document.createElement("div"); m.className = "mvmodal"; m.innerHTML = `<div class="paper"><div class="ptitle">Trang bị ${HERO_SLOTS.find((x) => x[0] === slot)[1]}</div>${html}<div class="center mt"><button class="btn red" data-x="1">Đóng</button></div></div>`;
-  m.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.uid) { heroEquip(sel, b.dataset.uid, slot); toast("Đã trang bị"); } if (b.dataset.off) heroUnequip(sel, slot); save(); m.remove(); draw(); };
+  m.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.uid) { heroEquip(sel, b.dataset.uid, slot); toast("Đã trang bị"); } if (b.dataset.off) heroUnequip(sel, slot); if (b.dataset.enh) { location.href = "luyen-khi.html?uid=" + cur.uid; return; } save(); m.remove(); draw(); };
   $("#app").appendChild(m);
 }
 function pickHero(slot) {

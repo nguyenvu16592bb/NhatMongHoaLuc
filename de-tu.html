@@ -48,8 +48,8 @@ function draw() {
       <a class="btn sm blue" href="bi-kip.html?h=${sel}">Tham ngộ / bí kíp</a></div>
     <div class="sec"><h5>Skill AOE + Buff (v1.8)</h5><br>${aoeBuffHtml(S, sel)}</div>
     <div class="sec"><h5>Trang bị + bí kíp</h5> <button class="btn sm green" id="bAutoEq" style="float:right">Mặc nhanh bộ mạnh nhất</button><br>
-      ${HERO_SLOTS.map(([k, n, ic]) => { const it = my.eq?.[k]; if (!it) return `<div class="fate off">${ic} ${n}: chưa mặc</div>`; ensureEquip(it);
-        return `<div class="fate">${ic} <b style="color:${QUALITY[it.q].color}">${it.name}${it.plus ? " +" + it.plus : ""}</b> Lv${it.lv} · ${HE_ICON[equipHe(it)]}${equipHe(it)}${it.set && EQ_SET[it.set] ? " · Bộ " + EQ_SET[it.set].name : ""} · điểm ${fmt(equipScore(it))}${it.subLines.length ? `<br>✦ ${it.subLines.map(subLineTxt).join(" · ")}` : ""}${it.gems.some(Boolean) ? `<br>💎 ${it.gems.filter(Boolean).map((g) => ITEMS[g].name).join(" · ")}` : ""}</div>`; }).join("")}
+      ${HERO_SLOTS.map(([k, n, ic]) => { const it = my.eq?.[k]; if (!it) return `<div class="fate off" data-eqslot="${k}" style="cursor:pointer">${ic} ${n}: chưa mặc <span class="small">(bấm để mặc đồ)</span></div>`; ensureEquip(it);
+        return `<div class="fate" data-eqslot="${k}" style="cursor:pointer" title="Bấm để đổi/tháo/cường hóa">${ic} <b style="color:${QUALITY[it.q].color}">${it.name}${it.plus ? " +" + it.plus : ""}</b> Lv${it.lv} · ${HE_ICON[equipHe(it)]}${equipHe(it)}${it.set && EQ_SET[it.set] ? " · Bộ " + EQ_SET[it.set].name : ""} · điểm ${fmt(equipScore(it))}${it.subLines.length ? `<br>✦ ${it.subLines.map(subLineTxt).join(" · ")}` : ""}${it.gems.some(Boolean) ? `<br>💎 ${it.gems.filter(Boolean).map((g) => ITEMS[g].name).join(" · ")}` : ""}</div>`; }).join("")}
       ${bonusTxt(u.eqBonus) ? `<div class="fate">Tổng bonus bộ/dòng phụ/đá: <b>${bonusTxt(u.eqBonus)}</b>${u.eqBonus.lines.length ? ` (${u.eqBonus.lines.map((l) => `${l.name} ${l.n} món${l.got.length ? " ✔" + l.got.join("/") : ""}`).join(" · ")})` : ""}</div>` : ""}
       <div class="fate">📚 Bí kíp: ${[0, 1, 2, 3].map((i) => { const b = my.bks?.[i] && bkByUid(my.bks[i]);
         return my.lv < bkSlotLv[i] ? `🔒 ô ${i + 1} (cấp ${bkSlotLv[i]})` : b ? `${BK[b.id].icon} ${BK[b.id].name} [${RANKS[BK[b.id].r].name}] Lv${b.lv}${bkFxTxt(b) ? " ✨" + bkFxTxt(b) : ""}` : `ô ${i + 1} trống`; }).join(" · ")}</div></div>
@@ -58,6 +58,7 @@ function draw() {
     <div class="sec"><h5>Bồi dưỡng</h5> <span class="small">bậc ${bd}/20 · mỗi bậc +2% mọi chỉ số</span><div class="nur">${Array.from({ length: 20 }, (_, i) => `<i class="${i < bd ? "on" : ""}"></i>`).join("")}</div>
       <span class="small">Cần 🔴 Bồi Dưỡng Đan ×${nurtureCost(bd)} (có ${count("boiduong")})</span></div>
     <div class="row mt" style="justify-content:center;gap:12px"><button class="btn red" id="bBd">Bồi dưỡng</button><button class="btn" id="bSw">Đổi đệ tử</button></div>`;
+  $("#card").querySelectorAll("[data-eqslot]").forEach((e) => (e.onclick = () => (location.href = "doi-hinh.html?h=" + sel)));
   bindAoeBuff($("#card"), S, () => { refreshTop(); draw(); });
   $("#row").querySelectorAll(".por").forEach((e) => (e.onclick = () => { sel = e.dataset.id; history.replaceState(0, "", "?h=" + sel); draw(); }));
   $("#card").querySelectorAll("[data-ult]").forEach((b) => (b.onclick = async () => { const [tier, k] = b.dataset.ult.split(":");

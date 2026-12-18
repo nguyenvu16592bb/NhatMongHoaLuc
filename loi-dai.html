@@ -1,65 +1,177 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
-<title>Nhất Mộng Hoa Lục · Luận kiếm</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<title>Nhất Mộng Hoa Lục · Luận kiếm PvP</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
 <style>#pick{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#3a6a7a,#0a1a22);overflow-y:auto;padding:8px}
 #bw{position:absolute;inset:0;z-index:40;display:none;background:#000}#bw canvas{position:absolute;inset:0;width:100%;height:100%}#ov{position:absolute!important;inset:0;pointer-events:none;overflow:hidden}
-#bt{z-index:45!important}#dim{z-index:41!important}#skName{z-index:46!important}</style></head><body>
+#bt{z-index:45!important}#dim{z-index:41!important}#skName{z-index:46!important}
+.ptabs{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.ptabs button{flex:1;min-width:30%;padding:6px 2px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(#e8d0a0,#c8a05a);color:#4a2a00;font:700 11.5px "Noto Serif",serif;cursor:pointer}
+.ptabs button.on{background:linear-gradient(#ff9a3a,#c8400e);color:#fff}
+textarea.code{width:100%;height:64px;border:2px solid #a07a3a;border-radius:6px;padding:6px;font:11px monospace;box-sizing:border-box}
+#pick .goldrow{flex-wrap:wrap}#pick .goldrow .grow{flex:1 1 140px;min-width:0}#pick .goldrow h4{font-size:13px}
+.draft{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.draft .por{width:100%;aspect-ratio:1;height:auto;cursor:pointer;opacity:.55}.draft .por.sel{opacity:1;border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}</style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
-import { mountShell, $, fmt, por, qColor, toast, paper, rewardPopup, showLoading } from "./js/shell.js";
+import { mountShell, $, fmt, por, qColor, toast, paper, rewardPopup, showLoading, Audio } from "./js/shell.js";
 import { load, save, grant, questProgress, heroStats, teamPower, unitPower, dq, vipPerks } from "./js/state.js";
-import { BOTS, SECT, HEROES, HERO, ROLES, HQ, MVL_SECTS } from "./js/data.js";
-const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char, A = S.arena; const day = new Date().toISOString().slice(0, 10); if (A.day !== day) { A.day = day; A.today = 0; }
-const myPow = teamPower();
-const opps = () => [0.8, 1.0, 1.2].map((k, i) => { const b = BOTS[Math.floor(Math.random() * BOTS.length)]; const pool = HEROES.filter((h) => h.q <= 1 + i).sort(() => Math.random() - 0.5).slice(0, Math.min(6, S.team.filter(Boolean).length + i)); return { name: b.name, k, pool, lv: Math.max(1, C.lv + Math.round((k - 1) * 8)), label: ["Dễ", "Ngang tài", "Mạnh"][i], pts: Math.round(A.pts + (k - 1) * 300) }; });
-let list = opps();
-function drawPick() { $("#pick").innerHTML = `<div class="paper" style="padding:8px"><div class="ptitle">Luận Kiếm<small>Điểm ${fmt(A.pts)} · Thắng ${A.win} / Thua ${A.lose} · Hôm nay ${A.today}/10 · Lực chiến ${fmt(myPow)}</small></div>
-  ${list.map((o, i) => `<div class="goldrow"><div class="row" style="gap:2px">${o.pool.slice(0, 3).map((h) => `<div class="por" style="width:36px;height:36px;background-image:url(${por(h.id)});border-color:${qColor(h.q)}"></div>`).join("")}</div><div class="grow"><h4>${o.name}</h4><div class="ds">${o.label} · Cấp ${o.lv} · ~${fmt(myPow * o.k)} lực chiến · ${fmt(o.pts)} điểm</div></div><button class="bdanh" data-i="${i}">Đánh</button></div>`).join("")}
-  <div class="center mt"><button class="btn sm" id="ref">Đổi đối thủ</button> <a class="btn sm blue" href="xep-hang.html">Xếp hạng</a></div>
-  <div class="paper" style="padding:8px;margin-top:8px"><div class="ptitle">🏆 Giải Luận Kiếm · Bracket 8 người<small>Tứ kết → Bán kết → Chung kết · vô địch ${S.bracket?.cups || 0} lần · hôm nay ${S.bracket?.day === day ? S.bracket.n : 0}/${vipPerks(S).bracketMax} lượt (VIP càng cao càng nhiều)</small></div>
-  <div class="center small">Thắng mỗi vòng nhận thưởng tăng dần, vô địch nhận 🔶 120 KNB + Rương Bảo Vật. Đối thủ mạnh dần theo vòng (mô phỏng local, không phải người chơi thật).</div>
-  <div class="center mt"><button class="btn red" id="bracket">Vào giải</button></div></div></div>`;
-  $("#ref").onclick = () => { list = opps(); drawPick(); }; $("#pick").querySelectorAll(".bdanh").forEach((b) => (b.onclick = () => fight(list[+b.dataset.i])));
-  $("#bracket").onclick = runBracket; }
-async function runBracket() {
+import { SECT, SECTS, HEROES, HERO, ROLES, HQ, ITEMS } from "./js/data.js";
+import { RANKS, rankOf, nextRank, seasonOf, ensurePvp, genOpponents, sectMasters, eloDelta,
+  recordHistory, encodeTeamCode, decodeTeamCode, codeFoes, draftFoes, foesPower } from "./js/pvp.js";
+const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char, A = S.arena, P = ensurePvp(S);
+const day = new Date().toISOString().slice(0, 10); if (A.day !== day) { A.day = day; A.today = 0; }
+const myPow = teamPower(), season = seasonOf();
+let tab = "rank", list = genOpponents(S, myPow, { size: P.size, banSect: P.banSect }), viewOpp = -1;
+let codeData = null, p2name = "Người chơi 2", p2team = [];
+scr.innerHTML = `<div id="pick"></div>`; $("#app").insertAdjacentHTML("beforeend", `<div id="bw"><canvas id="c"></canvas><div id="ov"></div></div>`);
+const rankHtml = () => { const r = rankOf(A.pts), n = nextRank(A.pts);
+  return `<b style="color:${r.color}">Hạng ${r.name}</b> · ${fmt(A.pts)} điểm${n ? ` · còn ${fmt(n.pts - A.pts)} tới ${n.name}` : " · đỉnh cao nhất"} · chuỗi thắng ${P.streak} (kỷ lục ${P.bestStreak})`; };
+const oppRow = (o, i, btn) => `<div class="goldrow"><div class="row" style="gap:2px">${o.pool.slice(0, 3).map((h) => `<div class="por" style="width:36px;height:36px;background-image:url(${por(h.id)});border-color:${qColor(h.q)}"></div>`).join("")}</div>
+  <div class="grow"><h4>${o.name} <span class="small">· ${o.sectName || ""}</span></h4><div class="ds">${o.label} · Cấp ${o.lv} · ~${fmt(o.pow || myPow * o.k)} lực chiến · ${fmt(o.pts)} điểm · thắng +${eloDelta(A.pts, o.pts, true)} / thua ${eloDelta(A.pts, o.pts, false)}</div>
+  ${viewOpp === i ? `<div class="ds">${o.pool.map((h) => `${h.name} (${SECT[h.sect].name} · ${ROLES[h.role].name} · phẩm ${"BASS"[h.q] === "S" && h.q === 3 ? "SS" : ["B","A","S","SS"][h.q]})`).join("<br>")}</div>` : ""}</div>
+  <button class="btn sm blue" data-view="${i}">Đội</button><button class="bdanh" data-i="${i}">${btn || "Đánh"}</button></div>`;
+function drawPick() {
+  const head = `<div class="paper" style="padding:8px"><div class="ptitle">Luận Kiếm PvP<small>${rankHtml()}<br>Thắng ${A.win} / Thua ${A.lose} · hôm nay ${A.today}/10 lượt thưởng · Lực chiến ${fmt(myPow)} · ${season.name} (còn ${season.left} ngày)</small></div>
+  <div class="small">Đối thủ xếp hạng/bracket/cao thủ là <b>mô phỏng local</b> (không phải người chơi online thật). Đấu thật với bạn bè qua <b>mã đội hình</b> hoặc <b>2 người cùng máy</b> ở tab dưới.</div>
+  <div class="ptabs">${[["rank","🏆 Xếp hạng"],["bracket","🥇 Giải đấu"],["master","⚔️ Cao thủ"],["code","📋 Mã đội hình"],["local2p","👥 2 người"],["history","📜 Lịch sử"]].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+  let body = "";
+  if (tab === "rank") body = `<div class="row" style="gap:6px;align-items:center"><span class="small">Thể thức:</span>
+    ${[3, 6].map((n) => `<button class="btn sm ${P.size === n ? "red" : ""}" data-size="${n}">${n}v${n}</button>`).join("")}
+    <span class="small">Cấm phái:</span><select id="ban" style="padding:4px;border-radius:4px"><option value="">Không cấm</option>
+    ${SECTS.map((s) => `<option value="${s.id}" ${P.banSect === s.id ? "selected" : ""}>${s.name}</option>`).join("")}</select></div>
+    <div class="small">Cấm phái áp cho cả hai đội (đệ tử phái bị cấm không ra trận).</div>
+    ${list.map((o, i) => oppRow(o, i)).join("")}
+    <div class="center mt"><button class="btn sm" id="ref">Đổi đối thủ</button> <a class="btn sm blue" href="xep-hang.html">Xếp hạng</a></div>`;
+  else if (tab === "bracket") { const bMax = vipPerks(S).bracketMax;
+    body = `<div class="small">Bracket loại trực tiếp mô phỏng local, đối thủ mạnh dần theo vòng. Vô địch ${S.bracket?.cups || 0} lần · hôm nay ${S.bracket?.day === day ? S.bracket.n : 0}/${bMax} lượt.</div>
+    <div class="center mt">${[8, 16, 32].map((n) => `<button class="btn ${n === 8 ? "red" : ""}" data-bracket="${n}">Giải ${n} người</button>`).join(" ")}</div>
+    <div class="ptitle" style="margin-top:10px">Thưởng mùa theo hạng</div>
+    ${RANKS.map((r) => `<div class="goldrow" style="padding:4px 8px"><div class="grow"><b style="color:${r.color}">${r.name}</b> <span class="small">từ ${fmt(r.pts)} điểm</span><br><span class="small">⚪ ${fmt(r.reward.gold)}${r.reward.ingot ? ` · 🔶 ${r.reward.ingot}` : ""}${r.reward.items ? " · " + r.reward.items.map(([id, n]) => (ITEMS[id]?.name || id) + "×" + n).join(", ") : ""}</span></div></div>`).join("")}
+    ${P.season !== season.idx ? `<div class="center mt"><button class="btn red" id="seasonClaim">Nhận thưởng mùa trước + reset điểm mềm</button></div>` : `<div class="small center mt">Đang trong ${season.name}, thưởng nhận khi sang mùa mới.</div>`}`;
+  }
+  else if (tab === "master") body = `<div class="small">Thách đấu chưởng môn 14 phái (mô phỏng), cấp 30→200. Thắng lần đầu nhận thưởng lớn. Đã thắng ${P.masters.length}/14 phái.</div>
+    ${sectMasters(S).map((o, i) => oppRow({ ...o, pow: myPow * o.k, label: (P.masters.includes(o.sect) ? "✅ đã thắng · " : "") + "Cao thủ" }, i, "Thách đấu")).join("")}`;
+  else if (tab === "code") body = `<div class="small"><b>Mã đội hình của bạn</b> — gửi cho bạn bè (chat/tin nhắn), họ nhập vào máy họ để đấu đội của bạn offline thật:</div>
+    <textarea class="code" id="myCode" readonly>${encodeTeamCode(S)}</textarea>
+    <div class="center mt"><button class="btn sm" id="copyCode">Sao chép mã</button></div>
+    <div class="small mt"><b>Nhập mã đội bạn bè:</b></div>
+    <textarea class="code" id="inCode" placeholder="Dán mã MVL15.… vào đây"></textarea>
+    <div class="center mt"><button class="btn sm blue" id="checkCode">Xem đội</button>
+    ${codeData ? `<button class="btn red" id="fightCode">Đấu với ${codeData.name}</button>` : ""}</div>
+    ${codeData ? `<div class="small mt">Đội <b>${codeData.name}</b> · ${SECT[codeData.sect].name} cấp ${codeData.lv} · lực chiến ~${fmt(foesPower(codeFoes(codeData)))}<br>${codeData.team.map((t) => `${HERO[t.id].name} Lv${t.lv} ★${t.star} chiêu tầng ${t.sk}`).join("<br>")}</div>` : ""}
+    <div class="small mt">Đã đấu mã: ${P.codeFights} trận · thắng ${P.codeWins}.</div>`;
+  else if (tab === "local2p") body = `<div class="small"><b>2 người cùng máy:</b> người 2 chạm chọn tối đa 6 đệ tử bên dưới (chỉ số cân bằng theo lực chiến đội 1), đặt tên rồi xuất chiến. Người 1 bấm chiêu ở thanh chiêu, đội người 2 tự tung tuyệt kỹ/liên chiêu.</div>
+    <div class="row mt" style="gap:6px"><input id="p2name" value="${p2name}" maxlength="16" style="flex:1;padding:6px;border:2px solid #a07a3a;border-radius:6px">
+    <button class="btn sm" id="p2rand">Chọn ngẫu nhiên</button></div>
+    <div class="small mt">Đã chọn ${p2team.length}/6: ${p2team.map((id) => HERO[id].name).join(", ") || "—"} · Tỉ số cùng máy: ${C.name} ${P.local2p.a} — ${P.local2p.b} ${p2name}</div>
+    <div class="draft mt">${HEROES.filter((h) => h.q >= 1).slice(0, 36).map((h) => `<div class="por ${p2team.includes(h.id) ? "sel" : ""}" data-draft="${h.id}" title="${h.name}" style="background-image:url(${por(h.id)});border-color:${qColor(h.q)}"></div>`).join("")}</div>
+    <div class="center mt"><button class="btn red" id="fight2p" ${p2team.length ? "" : "disabled"}>Xuất chiến 2 người</button></div>`;
+  else body = P.history.length ? P.history.map((h) => `<div class="goldrow" style="padding:4px 8px"><b style="color:${h.win ? "#2a8a2a" : "#c8200e"};width:52px">${h.win ? "THẮNG" : "THUA"}</b><span class="grow small">${h.mode} · ${h.opp}${h.pts ? ` · điểm ${h.pts > 0 ? "+" : ""}${h.pts}` : ""}</span><span class="small">${new Date(h.t).toLocaleDateString("vi-VN")}</span></div>`).join("")
+    : `<div class="small center">Chưa có trận PvP nào. Vào tab Xếp hạng đánh trận đầu tiên!</div>`;
+  $("#pick").innerHTML = head + body + `</div>`;
+  $("#pick").querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; viewOpp = -1; drawPick(); }));
+  $("#pick").querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { viewOpp = viewOpp === +b.dataset.view ? -1 : +b.dataset.view; drawPick(); }));
+  if (tab === "rank") {
+    $("#ref").onclick = () => { list = genOpponents(S, myPow, { size: P.size, banSect: P.banSect }); viewOpp = -1; drawPick(); };
+    $("#pick").querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => { P.size = +b.dataset.size; save(); list = genOpponents(S, myPow, { size: P.size, banSect: P.banSect }); drawPick(); }));
+    $("#ban").onchange = (e) => { P.banSect = e.target.value; save(); list = genOpponents(S, myPow, { size: P.size, banSect: P.banSect }); drawPick(); };
+    $("#pick").querySelectorAll(".bdanh").forEach((b) => (b.onclick = () => fight(list[+b.dataset.i])));
+  }
+  if (tab === "bracket") {
+    $("#pick").querySelectorAll("[data-bracket]").forEach((b) => (b.onclick = () => runBracket(+b.dataset.bracket)));
+    const sc = $("#seasonClaim"); if (sc) sc.onclick = async () => { const r = rankOf(A.pts); const g = grant(r.reward);
+      P.season = season.idx; A.pts = Math.round(1000 + (A.pts - 1000) * 0.4); save();
+      await rewardPopup(g.lines, `Thưởng mùa · hạng ${r.name}`); drawPick(); };
+  }
+  if (tab === "master") $("#pick").querySelectorAll(".bdanh").forEach((b) => (b.onclick = () => fight(sectMasters(S)[+b.dataset.i])));
+  if (tab === "code") {
+    $("#copyCode").onclick = () => { navigator.clipboard?.writeText($("#myCode").value); toast("Đã sao chép mã đội hình"); };
+    $("#checkCode").onclick = () => { const d = decodeTeamCode($("#inCode").value);
+      if (d.err) { codeData = null; Audio.error(); return toast(d.err); } codeData = d; drawPick(); };
+    const fc = $("#fightCode"); if (fc) fc.onclick = () => fight({ name: codeData.name, mode: "code", lv: codeData.lv,
+      sect: codeData.sect, sectName: SECT[codeData.sect].name, foes: codeFoes(codeData), pts: A.pts });
+  }
+  if (tab === "local2p") {
+    $("#p2name").onchange = (e) => { p2name = e.target.value.trim() || "Người chơi 2"; };
+    $("#p2rand").onclick = () => { p2team = HEROES.filter((h) => h.q >= 1).sort(() => Math.random() - 0.5).slice(0, 6).map((h) => h.id); drawPick(); };
+    $("#pick").querySelectorAll("[data-draft]").forEach((el) => (el.onclick = () => { const id = el.dataset.draft;
+      p2team = p2team.includes(id) ? p2team.filter((x) => x !== id) : p2team.length < 6 ? [...p2team, id] : p2team; drawPick(); }));
+    $("#fight2p").onclick = () => { const foes = draftFoes(p2team, C.lv);
+      const sc = myPow / Math.max(1, foesPower(foes));
+      fight({ name: p2name, mode: "local2p", lv: C.lv, foes: foes.map((f) => ({ ...f, hp: Math.round(f.hp * sc), atk: Math.round(f.atk * sc), def: Math.round(f.def * sc) })), pts: A.pts }); };
+  }
+}
+async function runBracket(n) {
   S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 };
   if (S.bracket.day !== day) { S.bracket.day = day; S.bracket.n = 0; }
   const bMax = vipPerks(S).bracketMax; if (S.bracket.n >= bMax) return toast(`Hôm nay đã vào giải đủ ${bMax} lượt`);
   if (!S.team.filter(Boolean).length) return toast("Đội hình trống");
   S.bracket.n++; save();
-  const rounds = [["Tứ kết", 0.72], ["Bán kết", 0.92], ["Chung kết", 1.12]];
+  const rounds = { 8: ["Tứ kết", "Bán kết", "Chung kết"], 16: ["Vòng 16", "Tứ kết", "Bán kết", "Chung kết"],
+    32: ["Vòng 32", "Vòng 16", "Tứ kết", "Bán kết", "Chung kết"] }[n];
   for (let i = 0; i < rounds.length; i++) {
-    const [nm, k] = rounds[i], opp = opps()[i]; opp.k = k; opp.name = opp.name + " · " + nm;
-    const go = await paper(`<div class="center">🏆 <b>${nm}</b><br>Đối thủ: <b>${opp.name}</b><br>~${fmt(myPow * k)} lực chiến</div>`, [["Bỏ giải", "red", 0], ["Xuất chiến", "", 1]], "Giải Luận Kiếm");
+    const k = 0.68 + i * (0.52 / Math.max(1, rounds.length - 1)) + (n >= 16 ? 0.06 : 0);
+    const opp = genOpponents(S, myPow, { size: 6 })[Math.min(4, i + 1)]; opp.k = k; opp.mode = "bracket";
+    opp.name = opp.name + " · " + rounds[i]; opp.pow = Math.round(myPow * k);
+    const go = await paper(`<div class="center">🏆 <b>Giải ${n} người · ${rounds[i]}</b><br>Đối thủ: <b>${opp.name}</b> (${opp.sectName})<br>~${fmt(myPow * k)} lực chiến</div>`, [["Bỏ giải", "red", 0], ["Xuất chiến", "", 1]], "Giải Luận Kiếm");
     if (go !== 1) { drawPick(); return; }
     const win = await fight(opp, true);
-    if (!win) { await paper(`<div class="center">Dừng bước ở <b>${nm}</b>. Hẹn giải sau!</div>`, [["Đóng", "", 1]], "Giải Luận Kiếm"); drawPick(); return; }
-    S.bracket.wins++;
-    const g = grant(i < 2 ? { gold: 8000 * (i + 1), items: [["linhdan", 5 * (i + 1)]] } : { ingot: 120, gold: 30000, items: [["ruongbaovat", 1]] });
-    if (i === 2) S.bracket.cups++;
-    save(); await rewardPopup(g.lines, i === 2 ? "🏆 VÔ ĐỊCH LUẬN KIẾM" : `Thắng ${nm}`);
+    if (!win) { await paper(`<div class="center">Dừng bước ở <b>${rounds[i]}</b>. Hẹn giải sau!</div>`, [["Đóng", "", 1]], "Giải Luận Kiếm"); drawPick(); return; }
+    S.bracket.wins++; const last = i === rounds.length - 1;
+    const g = grant(last ? { ingot: 100 + n * 8, gold: 25000 + n * 2500, items: [["ruongbaovat", n >= 16 ? 2 : 1]] }
+      : { gold: 7000 * (i + 1), items: [["linhdan", 4 * (i + 1)]] });
+    if (last) S.bracket.cups++;
+    save(); await rewardPopup(g.lines, last ? `🏆 VÔ ĐỊCH GIẢI ${n} NGƯỜI` : `Thắng ${rounds[i]}`);
   }
   drawPick();
 }
-scr.innerHTML = `<div id="pick"></div>`; $("#app").insertAdjacentHTML("beforeend", `<div id="bw"><canvas id="c"></canvas><div id="ov"></div></div>`); drawPick();
 let W, M;
 async function fight(opp, inBracket = false) {
-  if (!S.team.filter(Boolean).length) return toast("Đội hình trống");
+  const size = opp.size || (opp.foes ? opp.foes.length : 6);
+  let allyIds = S.team.filter(Boolean);
+  if (P.banSect && opp.mode === "rank") allyIds = allyIds.filter((id) => HERO[id].sect !== P.banSect);
+  allyIds = allyIds.slice(0, size);
+  if (!allyIds.length) return toast(P.banSect ? "Đội trống sau khi cấm phái" : "Đội hình trống");
   $("#bw").style.display = "block";
   if (!W) { const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]); M = { BM, HM, CM };
     document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`); W = await World.create({ shadow: S.settings.shadow !== false }); W.run(); M.H = HM.mountBattleHUD(S); }
-  const needModels = [...new Set([...S.team.filter(Boolean).map((id) => HERO[id].model), ...opp.pool.map((h) => h.model), ...(S.pet === "kylan" ? ["ngua"] : [])])].filter((k) => !W.res[k]);
+  const pool = opp.pool || opp.foes;
+  const needModels = [...new Set([...allyIds.map((id) => HERO[id].model), ...pool.map((h) => h.model), ...(S.pet === "kylan" ? ["ngua"] : [])])].filter((k) => !W.res[k]);
   if (needModels.length) { const ld = showLoading("Đang tải model trận đấu…", () => {}); await W.loadModels(needModels, (k) => ld.set(k, `Tải model ${Math.round(k * needModels.length)}/${needModels.length}`)); ld.done(); }
   M.CM.buildCourtyard(W, { theme: { sand: "#b8a888", sand2: "#8a7a60", cloth: "#8a2a2a" } }); W.engine.canvas.resizeByClientSize(W.dpr); M.HM.battleCamera(W);
   const b = new M.BM.Battle(W, {}); M.H.bind(b, C.name, opp.name);
-  const allies = S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean);
-  const slots = [1, 0, 2, 4, 3, 5]; let foes = opp.pool.map((h, i) => { const R = ROLES[h.role], kq = HQ[h.q].mul * (1 + 0.09 * (opp.lv - 1));
-    return { id: h.id, name: h.name, lv: opp.lv, model: h.model, tint: h.tint, melee: h.melee, role: h.role, slot: slots[i], hp: R.hp * kq, atk: R.atk * kq, def: R.def * kq, spd: R.spd + h.q * 3, crit: 0.1, skill: h.skill, vfx: h.sect, q: h.q }; });
-  const fp = foes.reduce((a, f) => a + unitPower(f), 0), sc = Math.max(0.3, (myPow * opp.k) / fp); foes = foes.map((f) => ({ ...f, hp: Math.round(f.hp * sc), atk: Math.round(f.atk * sc), def: Math.round(f.def * sc) }));
+  const allies = allyIds.map((id, slot) => ({ ...heroStats(id), slot: [1, 0, 2, 4, 3, 5][slot], vfx: HERO[id].sect }));
+  let foes;
+  if (opp.foes) foes = opp.foes;
+  else { const slots = [1, 0, 2, 4, 3, 5];
+    foes = opp.pool.map((h, i) => { const R = ROLES[h.role], kq = HQ[h.q].mul * (1 + 0.09 * (opp.lv - 1));
+      return { id: h.id, name: h.name, sect: h.sect, lv: opp.lv, model: h.model, tint: h.tint, melee: h.melee, role: h.role, slot: slots[i], hp: R.hp * kq, atk: R.atk * kq, def: R.def * kq, spd: R.spd + h.q * 3, crit: 0.1, skill: h.skill, vfx: h.sect, q: h.q }; });
+    const fp = foesPower(foes), allyPow = allies.reduce((a, f) => a + unitPower(f), 0);
+    const sc = Math.max(0.3, (allyPow * opp.k) / fp);
+    foes = foes.map((f) => ({ ...f, hp: Math.round(f.hp * sc), atk: Math.round(f.atk * sc), def: Math.round(f.def * sc) })); }
   b.setup(allies, foes); const res = await b.run(); b.setSpeed(1); M.H.show(false);
-  const d = res.win ? Math.round(25 * (0.6 + opp.k * 0.6)) : -Math.round(15 * (1.6 - opp.k * 0.6)); A.pts = Math.max(0, A.pts + d); res.win ? A.win++ : A.lose++; const rw = A.today < 10; A.today++; questProgress("arena", null, 1); dq("arena");
-  const silver = rw ? (res.win ? 600 + C.lv * 30 : 150) : 0, exp = rw && res.win ? 30 + C.lv * 3 : 0; grant({ gold: silver, exp }); save();
-  const r = await M.HM.resultScreen({ win: res.win, stars: res.win ? 3 - Math.min(2, res.deaths) : 0, silver, exp, heroes: S.team.filter(Boolean).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })), extra: `Điểm luận kiếm ${d >= 0 ? "+" : ""}${d} → ${fmt(A.pts)}${rw ? "" : " · hết lượt thưởng hôm nay"}` });
-  b.clear(); $("#bw").style.display = "none"; list = opps(); drawPick(); if (r === "again" && !inBracket) fight(opp); return res.win;
+  const modeName = { rank: "Xếp hạng", bracket: "Giải đấu", master: "Cao thủ", code: "Mã đội hình", local2p: "2 người cùng máy" }[opp.mode || "rank"];
+  let d = 0, extra = "";
+  if (opp.mode === "rank" || opp.mode === "bracket") {
+    d = eloDelta(A.pts, opp.pts ?? A.pts, res.win); A.pts = Math.max(0, A.pts + d);
+    res.win ? A.win++ : A.lose++; extra = `Điểm luận kiếm ${d >= 0 ? "+" : ""}${d} → ${fmt(A.pts)} (${rankOf(A.pts).name})`;
+  } else if (opp.mode === "master") {
+    if (res.win && !P.masters.includes(opp.sect)) { P.masters.push(opp.sect); const g = grant(opp.reward);
+      extra = `Thắng chưởng môn ${opp.sectName} lần đầu: ${g.lines.join(" · ")}`; }
+    else extra = res.win ? `Đã thắng chưởng môn ${opp.sectName}` : `Chưa qua được chưởng môn ${opp.sectName}`;
+  } else if (opp.mode === "code") { P.codeFights++; if (res.win) P.codeWins++;
+    extra = `Đấu mã đội hình ${opp.name}: thắng ${P.codeWins}/${P.codeFights}`; }
+  else if (opp.mode === "local2p") { res.win ? P.local2p.a++ : P.local2p.b++;
+    extra = `Tỉ số cùng máy: ${C.name} ${P.local2p.a} — ${P.local2p.b} ${opp.name}`; }
+  recordHistory(S, { mode: modeName, opp: opp.name, win: res.win, pts: d });
+  const rw = A.today < 10; A.today++; questProgress("arena", null, 1); dq("arena");
+  const silver = rw ? (res.win ? 600 + C.lv * 30 : 150) : 0, exp = rw && res.win ? 30 + C.lv * 3 : 0;
+  grant({ gold: silver, exp }); save();
+  const r = await M.HM.resultScreen({ win: res.win, stars: res.win ? 3 - Math.min(2, res.deaths) : 0, silver, exp,
+    heroes: allyIds.map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })),
+    extra: extra + (rw ? "" : " · hết lượt thưởng hôm nay") });
+  b.clear(); $("#bw").style.display = "none";
+  if (tab === "rank") list = genOpponents(S, myPow, { size: P.size, banSect: P.banSect });
+  drawPick(); if (r === "again" && !inBracket) fight(opp); return res.win;
 }
+drawPick();
+window.PVP = { fight, drawPick, genOpponents, S };
 </script></body></html>

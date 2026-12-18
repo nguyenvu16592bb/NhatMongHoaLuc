@@ -15,6 +15,7 @@ import { mountShell, $, por, qColor, toast, paper, itemIco } from "./js/shell.js
 import { load, save, count, useItem, addGold } from "./js/state.js";
 import { HERO, SECT, SECTS, ITEMS, BOOK_ITEMS, SKILL_KIT, skillInfo, skillUpCost, SKILL_MAX } from "./js/data.js";
 import { CHAINS, COMBO_TIERS, REACTIONS, chainUnlockLv } from "./js/combo.js";
+import { Audio } from "./js/audio.js";
 const scr = mountShell({ nav: "mphai" }); const S = load();
 let sel = new URLSearchParams(location.search).get("h") || S.team.find(Boolean); let fill = [];
 scr.innerHTML = `<div id="bk"><div id="row"></div><div class="bt">Thông Tin Bí Kíp</div><div class="small" style="color:#5a2a00" id="hint"></div>
@@ -46,7 +47,7 @@ function choose() {
 }
 $("#go").onclick = () => { const my = S.heroes[sel]; if ((my.sk || 1) >= 10) return toast("Đã tối đa"); if (!fill.length) return toast("Hãy chọn tàn chương võ công");
   for (const id of fill) useItem(id); const ok = Math.random() * 100 < Math.min(100, fill.length * 22); fill = [];
-  if (ok) { my.sk = (my.sk || 1) + 1; toast(`✨ Tham ngộ thành công! ${HERO[sel].skill.name} tầng ${my.sk}`); } else toast("Tham ngộ thất bại, tàn chương đã tiêu hao"); save(); draw(); };
+  if (ok) { my.sk = (my.sk || 1) + 1; Audio.skillUp(my.sk); toast(`✨ Tham ngộ thành công! ${HERO[sel].skill.name} tầng ${my.sk}`); } else { Audio.error(); toast("Tham ngộ thất bại, tàn chương đã tiêu hao"); } save(); draw(); };
 $("#info").onclick = () => { const h = HERO[sel]; paper(`<div class="row"><div class="ico">💥</div><div><b>${h.skill.name}</b><br><span class="small">Chiêu thức: ${{ single: "Đơn thể", stun: "Đơn thể", drain: "Đơn thể", row: "Hàng", col: "Cột", all: "Toàn thể", poison: "Toàn thể", heal: "Hỗ trợ", buff: "Hỗ trợ", guard: "Hỗ trợ" }[h.skill.kind]}</span></div></div>
   <div class="paper mt small" style="padding:6px;background:#e8cc94">${h.skill.name}, tuyệt kĩ của phái ${SECT[h.sect].name}. Mỗi tầng tham ngộ tăng 15% uy lực.</div><div class="paper mt small" style="padding:6px;background:#e8cc94">${{ stun: "Khiến kẻ địch bị choáng 2 giây.", poison: "Trúng độc mất máu trong 4 giây.", drain: "Hút 60% sát thương thành máu.", heal: "Hồi máu toàn đội.", buff: "Tăng 35% công toàn đội trong 8 giây.", guard: "Tăng 60% phòng thủ toàn đội trong 8 giây." }[h.skill.kind] || "Gây sát thương lớn lên kẻ địch."}</div>`, [["Đóng", "red"]]); };
 function drawSectSkills() {
@@ -59,7 +60,7 @@ function drawSectSkills() {
     if (S.char.gold < cost.gold) return toast("Không đủ bạc");
     if (cost.book && count("bitich") < cost.book) return toast("Không đủ Bí Tịch Phong Vân");
     addGold(-cost.gold); for (let j = 0; j < cost.book; j++) useItem("bitich");
-    S.skills[i]++; save(); toast(`✨ ${skillInfo(S.char.sect, i, S.skills[i]).name} lên cấp ${S.skills[i]}`); drawSectSkills(); }));
+    S.skills[i]++; save(); Audio.skillUp(S.skills[i]); toast(`✨ ${skillInfo(S.char.sect, i, S.skills[i]).name} lên cấp ${S.skills[i]}`); drawSectSkills(); }));
 }
 function drawChains() { const sid = $("#chainSect").value;
   $("#chainList").innerHTML = (CHAINS[sid] || []).map((c) => { const need = chainUnlockLv(c), lock = S.char.lv < need;

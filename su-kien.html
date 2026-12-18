@@ -60,11 +60,11 @@ function draw() {
       for (const [lv] of LVR) { const g = claimLevelReward(lv); if (g) { n++; lines.push(...g.lines); } }
       save(); refreshTop(); await rewardPopup(lines.slice(0, 40).concat(lines.length > 40 ? [`…và ${lines.length - 40} phần thưởng nữa`] : []), `Nhận ${n} mốc thăng cấp`); draw(); return; }
     if (e.target.closest("#visitAll")) { const r = visitAll(); if (r.err) { Audio.error(); return toast(r.err); }
-      Audio.coin?.(); save(); refreshTop(); await rewardPopup(r.lines.slice(0, 48).concat(r.lines.length > 48 ? [`…và ${r.lines.length - 48} dòng nữa`] : []), `Thăm nhanh ${r.n} cao thủ`, `Còn ${r.left} lượt hôm nay`); draw(); return; }
+      Audio.visit(true); save(); refreshTop(); await rewardPopup(r.lines.slice(0, 48).concat(r.lines.length > 48 ? [`…và ${r.lines.length - 48} dòng nữa`] : []), `Thăm nhanh ${r.n} cao thủ`, `Còn ${r.left} lượt hôm nay`); draw(); return; }
     const m = e.target.closest(".medal,#spin"); if (!m || m.classList.contains("off") || m.classList.contains("done")) return;
     if (m.dataset.sta) { S.ev.sta.push(+m.dataset.sta); stamina(); S.stamina.v = Math.min(99, S.stamina.v + 15); toast("+15 thể lực"); }
     if (m.dataset.visit) { const r = visitMaster(m.dataset.visit); if (r.err) { Audio.error(); return toast(r.err); }
-      Audio.coin?.(); await rewardPopup(r.lines, `Thăm bái ${r.master.name}`, `${r.master.line}<br>Thân mật ${r.aff} · ${r.tier}${r.tierUp ? " 🎉 lên bậc!" : ""} · chuỗi ${r.streak} ngày · còn ${r.left} lượt${r.holiday ? " · 🎉 " + r.holiday + " quà ×2" : ""}`); }
+      Audio.visit(!!r.tierUp); await rewardPopup(r.lines, `Thăm bái ${r.master.name}`, `${r.master.line}<br>Thân mật ${r.aff} · ${r.tier}${r.tierUp ? " 🎉 lên bậc!" : ""} · chuỗi ${r.streak} ngày · còn ${r.left} lượt${r.holiday ? " · 🎉 " + r.holiday + " quà ×2" : ""}`); }
     if (m.dataset.sign) { const i = +m.dataset.sign; if (i !== (S.signN || 0) || S.signDay === day) return; S.signN = i + 1; S.signDay = day; await rewardPopup(grant(SIGN[i]).lines); }
     if (m.dataset.lv) { const g = claimLevelReward(+m.dataset.lv); if (!g) { Audio.error(); return toast("Chưa đủ cấp hoặc đã nhận mốc này"); } Audio.levelup(); await rewardPopup(g.lines, "Thưởng thăng cấp"); }
     if (m.dataset.on) { (S.onlineClaimed ||= []).push(+m.dataset.on); await rewardPopup(grant(JSON.parse(m.dataset.r)).lines); }

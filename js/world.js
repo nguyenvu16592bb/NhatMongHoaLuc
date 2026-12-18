@@ -5,7 +5,7 @@ import { applyLook } from "./looks.js";
 import { VLVfx, SECT as VSECT } from "./vfx/vl-vfx.js";
 VSECT.magiao ||= { ...VSECT.thiennhan, id: "magiao", name: "Ma Giáo" };
 VSECT.tieudao ||= { ...VSECT.vodang, id: "tieudao", name: "Tiêu Dao", colors: { core: "#f2fffa", main: "#7ff0d0", edge: "#1fa886" }, motif: "taiji", buff: "taiji" };
-import { SECT, SECT_BUFF, SECT_DEBUFF, skillInfo, MOBS } from "./data.js";
+import { SECT, SECT_BUFF, SECT_DEBUFF, skillInfo, MOBS, fmtDmg } from "./data.js";
 import { quality, FpsGovernor } from "./perf.js";
 const { Vector3, Vector2, Color } = G;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -285,12 +285,13 @@ export class World {
     if (!opt.fixed && tgt.dodge && Math.random() < tgt.dodge) { this.floatText(tgt, "Né", "#bfe8ff", false, "miss"); this.emit?.("dodge", src, tgt); return 0; }
     if (opt.fixed) dmg = opt.fixed; else {
       const atk = src.stat("atk"), def = tgt.stat("def"); crit = Math.random() < src.stat("crit") + (src.buffs.tangtoc?.crit || 0);
-      dmg = atk * mult * (100 + src.lv * 8) / (100 + src.lv * 8 + def * 2.2) * rand(0.92, 1.08) * (crit ? 1.8 : 1);
+      // v1.5 thang damage lớn: hệ số cấp lớn hơn, thủ đỡ ít hơn, kháng giảm trực tiếp
+      dmg = atk * mult * (200 + src.lv * 30) / (200 + src.lv * 30 + def * 1.5) * (1 - Math.min(0.45, tgt.resist || 0)) * rand(0.92, 1.08) * (crit ? 1.8 : 1);
     }
     dmg = Math.max(1, Math.round(dmg)); tgt.hp = Math.max(0, tgt.hp - dmg); tgt.lastHit = this.t; tgt.hitBy = src;
     const mine = tgt.team === "p" || tgt.side === "A";
-    this.floatText(tgt, dmg.toLocaleString("vi-VN"), opt.color || (mine ? "#ff5a4a" : crit ? "#ffd23a" : "#ffffff"), crit, crit ? "crit" : mine ? "hurt" : "hit");
-    if (src && src.lifesteal && !opt.reflected && !src.dead) { const v = Math.round(dmg * src.lifesteal); if (v > 0) { src.hp = Math.min(src.maxHp, src.hp + v); this.floatText(src, "+" + v.toLocaleString("vi-VN"), "#6aff7a", false, "heal"); } }
+    this.floatText(tgt, fmtDmg(dmg), opt.color || (mine ? "#ff5a4a" : crit ? "#ffd23a" : "#ffffff"), crit, crit ? "crit" : mine ? "hurt" : "hit");
+    if (src && src.lifesteal && !opt.reflected && !src.dead) { const v = Math.round(dmg * src.lifesteal); if (v > 0) { src.hp = Math.min(src.maxHp, src.hp + v); this.floatText(src, "+" + fmtDmg(v), "#6aff7a", false, "heal"); } }
     tgt.hitFlash();
     if (tgt.buffs.phandon?.reflect && src && !src.dead && !opt.reflected) this.damage(tgt, src, 0, { fixed: Math.round(dmg * tgt.buffs.phandon.reflect), reflected: true, color: "#ff7ab0" });
     if (tgt.team === "m" && !tgt.target && src) tgt.target = src;
@@ -305,7 +306,7 @@ export class World {
     this.emit("death", a, by);
     if (a.team === "m") this.after(2.4, () => this.remove(a));
   }
-  heal(a, n) { if (a.dead) return; const v = Math.round(Math.min(n, a.maxHp - a.hp)); a.hp += v; if (v > 0) this.floatText(a, "+" + v.toLocaleString("vi-VN"), "#5ff08a", false, "heal"); }
+  heal(a, n) { if (a.dead) return; const v = Math.round(Math.min(n, a.maxHp - a.hp)); a.hp += v; if (v > 0) { this.floatText(a, "+" + v.toLocaleString("vi-VN"), "#5ff08a", false, "heal"); this.emit("heal", a, v); } }
   addDebuff(a, id, src, dur = 4) {
     if (!id || a.dead) return; const old = a.debuffs[id]; old?.fx?.stop?.();
     const b = { t: dur, src }; if (id === "trungdoc" || id === "bong") b.dot = Math.round(src.stat("atk") * 0.25);

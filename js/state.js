@@ -1,5 +1,5 @@
 // Lưu trữ người chơi (localStorage) + công thức chỉ số. Dùng chung mọi trang.
-import { TITLES, MOUNT_BUFF, PET_BUFF, SECT, ITEMS, makeEquip, expNeed, MAX_LV, QUALITY, MAIN_QUESTS, DAILY_QUESTS, GUILD_SKILLS, VIP, VIP_MAX, vipPerksAt, LEVEL_REWARDS, SPAWN, HERO, HEROES, HQ, ROLES, FATES, RECRUIT, STAMINA_MAX, STAMINA_REGEN_MIN, heroUpCost, starCost, SECT_LEADER, LOCATIONS, EQ_SET, recruitPoolAt, RECRUIT_COST, RECRUIT_PITY, recruitEventSect, recruitStartLv, VISIT_MASTERS, VISIT_TIERS, visitTierAt, VISIT_STREAK } from "./data.js";
+import { TITLES, MOUNT_BUFF, PET_BUFF, SECT, ITEMS, makeEquip, expNeed, MAX_LV, QUALITY, MAIN_QUESTS, DAILY_QUESTS, GUILD_SKILLS, VIP, VIP_MAX, vipPerksAt, LEVEL_REWARDS, SPAWN, HERO, HEROES, HQ, ROLES, FATES, RECRUIT, STAMINA_MAX, STAMINA_REGEN_MIN, heroUpCost, starCost, SECT_LEADER, LOCATIONS, EQ_SET, recruitPoolAt, RECRUIT_COST, RECRUIT_PITY, recruitEventSect, recruitStartLv, VISIT_MASTERS, VISIT_TIERS, visitTierAt, VISIT_STREAK, heroStatsAt, heroBaseStats, HERO_VARIANTS, rollVariant } from "./data.js";
 
 const KEY = "mvl_save_v1";
 let S = null;
@@ -30,10 +30,13 @@ export function load() {
   if (S.char && S.heroes && !S.v11gift) { S.v11gift = true;
     if (Object.keys(S.heroes).length < 2) { const disc = HEROES.filter((h) => h.sect === S.char.sect && !S.heroes[h.id]).sort((a, b) => a.q - b.q)[0];
       if (disc) { S.heroes[disc.id] = { lv: 1, exp: 0, star: 1, shards: 0 }; const i = (S.team || []).indexOf(null); if (i >= 0) S.team[i] = disc.id; } } }
-  S.settings = { shadow: true, auto: false, speed: 1, quality: "auto", ...(S.settings || {}) };
+  S.settings = { shadow: true, auto: false, speed: 1, quality: "auto", seMode: "full", skillVol: 1, ...(S.settings || {}) };
   S.skills = Array.from({ length: 9 }, (_, i) => S.skills?.[i] || 1); S.achv ||= {};
+  if (S.heroes) for (const id of Object.keys(S.heroes)) if (S.heroes[id].var === undefined)
+    S.heroes[id].var = Math.max(HERO[id]?.q === 3 ? 1 : 0, rollVariant(((id.split("").reduce((x, c) => x * 31 + c.charCodeAt(0), 7) % 1000) / 1000)));
   S.combo = { best: 0, chains: 0, joints: 0, reactions: 0, elem: 0, role: 0, ...(S.combo || {}) };
-  try { const rec = JSON.parse(localStorage.getItem("mvl_combo_v1")) || {}; for (const k of Object.keys(S.combo)) S.combo[k] = Math.max(S.combo[k] || 0, rec[k] || 0); } catch {} S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 }; S.vantieu ||= { day: "", n: 0, total: 0 };
+  try { const rec = JSON.parse(localStorage.getItem("mvl_combo_v1")) || {}; for (const k of Object.keys(S.combo)) S.combo[k] = Math.max(S.combo[k] || 0, rec[k] || 0); } catch {} S.bracket ||= { wins: 0, cups: 0, day: "", n: 0 }; S.pvp = { season: 0, streak: 0, bestStreak: 0, history: [], codeWins: 0, codeFights: 0, masters: [], local2p: { a: 0, b: 0 }, banSect: "", size: 6, seasonReward: null, ...(S.pvp || {}) };
+  S.pve = { diff: "thuong", diffCleared: {}, weekly: { week: -1, dmg: 0, claimed: [] }, challenge: { day: "", done: false }, challengesDone: 0, endlessBest: 0, acmongClears: 0, ...(S.pve || {}) }; S.vantieu ||= { day: "", n: 0, total: 0 };
   if (S.trip?.li === 4 && S.trip.stars?.["thanmoc-5"] && LOCATIONS.length > 5) { S.trip.li = 5; S.trip.si = 0; }
   if (S.team && S.team.includes("leader") && S.char) { const L = SECT_LEADER[S.char.sect]?.hero; if (L) { if (!S.heroes[L]) S.heroes[L] = { lv: S.char.lv, exp: 0, star: 1, shards: 0 }; const i = S.team.indexOf("leader"); if (S.team.includes(L)) S.team[i] = null; else S.team[i] = L; } else S.team[S.team.indexOf("leader")] = null; }
   S.lvGot = Array.isArray(S.lvGot) ? S.lvGot : [];
@@ -71,7 +74,8 @@ export function setBonus(items) {
 }
 export function stats(s = load()) {
   const c = s.char, d = SECT[c.sect], L = c.lv - 1;
-  const o = { hp: d.base.hp + d.grow.hp * L, mp: d.base.mp + d.grow.mp * L, atk: d.base.atk + d.grow.atk * L, def: d.base.def + d.grow.def * L, crit: d.base.crit, speed: 5.2, range: d.range };
+  const late = 1 + Math.max(0, c.lv - 40) / 160 * 4.2; // v1.5 thang damage lớn cuối game
+  const o = { hp: d.base.hp + d.grow.hp * L * late * 3.2, mp: d.base.mp + d.grow.mp * L * late, atk: d.base.atk + d.grow.atk * L * late * 3.4, def: d.base.def + d.grow.def * L * late * 2.6, crit: d.base.crit, speed: 5.2, range: d.range };
   for (const it of Object.values(s.equip)) { if (!it) continue; const k = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) o[a] += v * k; }
   const sb = setBonus(Object.values(s.equip)); o.atk *= 1 + sb.atk; o.hp *= 1 + sb.hp; o.def *= 1 + sb.def; o.crit += sb.crit;
   if (s.guild) for (const g of GUILD_SKILLS) o[g.id] *= 1 + g.per * (s.guildSkills[g.id] || 0);
@@ -202,7 +206,7 @@ export function fatesOf(id, team = load().team) { return FATES.filter((f) => (f.
 export function heroStats(id, team = load().team) {
   const s = load();
   if (id === "leader") { const o = stats(); return { id, name: s.char.name, sect: s.char.sect, lv: s.char.lv, hp: Math.round(o.hp * 1.6), atk: o.atk, def: o.def, spd: 100, crit: o.crit, q: 3, role: "dps", model: "hero", melee: SECT[s.char.sect].range < 4, skill: { name: SECT[s.char.sect].skills[3], kind: "all", mult: 1.3 + 0.05 * (s.skills[3] - 1) }, leader: true }; }
-  const h = HERO[id], my = s.heroes[id], R = ROLES[h.role], q = HQ[h.q].mul, lv = my.lv, k = q * (1 + 0.09 * (lv - 1)) * (1 + 0.22 * (my.star - 1));
+  const h = HERO[id], my = s.heroes[id], lv = my.lv, base = heroStatsAt(h, lv, my.star, my.var || 0); // v1.5 chỉ số riêng theo hạng/vai trò/phái/biến thể
   const fate = fatesOf(id, team).length * 0.15;
   const cb = titleCollectBuff(s), tb0 = TITLES.find((t) => t.id === s.title)?.buff || {}, mb = MOUNT_BUFF[s.ride] || {}, pb0 = PET_BUFF[s.pet] || {}, pk = 1 + 0.08 * ((s.pets?.[s.pet]?.lv || 1) - 1), tb = { atk: (tb0.atk || 0) + cb + (mb.atk || 0) + (pb0.atk || 0) * pk, hp: (tb0.hp || 0) + cb + (mb.hp || 0) + (pb0.hp || 0) * pk, def: (tb0.def || 0) + (pb0.def || 0) * pk }, bd = 1 + 0.02 * (my.bd || 0);
   const eqs = { atk: 0, hp: 0, def: 0, crit: 0 }; for (const it of Object.values(my.eq || {})) { const pk = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) eqs[a] = (eqs[a] || 0) + v * pk; }
@@ -210,13 +214,20 @@ export function heroStats(id, team = load().team) {
   if (s.stance === "cuong") { tb.atk += 0.08; tb.def -= 0.05; } else if (s.stance === "tiem") { tb.def += 0.08; tb.atk -= 0.05; }
   if ((s.buffUntil || 0) > Date.now()) tb.atk += 0.1; // Chiến Cổ Lệnh: +10% Công đệ tử khi còn hiệu lực
   return { id, name: h.name, sect: h.sect, lv, star: my.star, q: h.q, role: h.role, model: h.model, tint: h.tint, melee: h.melee,
-    hp: Math.round((R.hp * k * (1 + fate) * bd + eqs.hp) * (1 + (tb.hp || 0))), atk: Math.round((R.atk * k * (1 + fate) * bd + eqs.atk) * (1 + (tb.atk || 0))), def: Math.round((R.def * k * bd + eqs.def) * (1 + (tb.def || 0))), spd: R.spd + h.q * 3, crit: 0.08 + h.q * 0.02 + eqs.crit, eq: my.eq || {}, skill: { ...h.skill, mult: h.skill.mult * (1 + 0.15 * ((my.sk || 1) - 1)), lv: my.sk || 1 }, fate, tactic: s.tactics?.[id] || "near" };
+    var: my.var || 0, varName: HERO_VARIANTS[my.var || 0].name, base,
+    hp: Math.round((base.hp * (1 + fate) * bd + eqs.hp) * (1 + (tb.hp || 0))),
+    mp: base.mp, atk: Math.round((base.atk * (1 + fate) * bd + eqs.atk) * (1 + (tb.atk || 0))),
+    def: Math.round((base.def * bd + eqs.def) * (1 + (tb.def || 0))),
+    spd: Math.round(base.spd), crit: Math.min(0.75, base.crit + eqs.crit), dodge: base.dodge,
+    lifesteal: base.lifesteal, resist: base.resist,
+    eq: my.eq || {}, skill: { ...h.skill, mult: h.skill.mult * (1 + 0.15 * ((my.sk || 1) - 1)), lv: my.sk || 1 }, fate, tactic: s.tactics?.[id] || "near" };
 }
 export const unitPower = (u) => Math.round(u.hp * 0.5 + u.atk * 8 + u.def * 6 + u.spd * 2);
 export function teamPower() { const s = load(); return (s.team || []).filter(Boolean).reduce((a, id) => a + unitPower(heroStats(id)), 0); }
 export function addHeroOrShards(id, shardsIfOwned = null, startLv = 1) {
   const s = load(), h = HERO[id];
-  if (!s.heroes[id]) { s.heroes[id] = { lv: Math.max(1, startLv), exp: 0, star: 1, shards: 0 }; return { new: true, lv: s.heroes[id].lv }; }
+  if (!s.heroes[id]) { const v = rollVariant(); s.heroes[id] = { lv: Math.max(1, startLv), exp: 0, star: 1, shards: 0, var: v };
+    return { new: true, lv: s.heroes[id].lv, var: v, varName: HERO_VARIANTS[v].name }; }
   const n = shardsIfOwned ?? HQ[h.q].shards; s.heroes[id].shards += n; return { shards: n };
 }
 export function recruit(kind, times = 1) {

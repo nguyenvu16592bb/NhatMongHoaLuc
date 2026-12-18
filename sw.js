@@ -1,6 +1,6 @@
 // Cache v1.1: model/ảnh (GLB/PNG/JPG) cache-first để chuyển trang không tải lại hàng chục MB;
 // code/html network-first để luôn nhận bản mới, mất mạng mới dùng bản cache.
-const VER = "mvl-v11-1";
+const VER = "mvl-v15-1";
 const ASSET = /\.(glb|png|jpg|jpeg|webp)$/i;
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

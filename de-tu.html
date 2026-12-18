@@ -16,7 +16,7 @@
 <script type="module">
 import { mountShell, $, fmt, por, qColor, paper, toast, refreshTop } from "./js/shell.js";
 import { load, save, heroStats, unitPower, count, nurture, nurtureCost, swapHeroes, fatesOf } from "./js/state.js";
-import { HERO, HQ, ROLES, SECT, FATES, heroBio, expNeed } from "./js/data.js";
+import { HERO, HQ, ROLES, SECT, FATES, heroBio, expNeed, heroBaseStats, heroStatsAt, HERO_VARIANTS, RANK_STATS, fmtDmg } from "./js/data.js";
 const scr = mountShell({ nav: "mphai", sub: "de-tu.html" }); const S = load();
 const ids = Object.keys(S.heroes).sort((a, b) => HERO[b].q - HERO[a].q || S.heroes[b].lv - S.heroes[a].lv);
 let sel = new URLSearchParams(location.search).get("h"); if (!S.heroes[sel]) sel = S.team.find(Boolean) || ids[0];
@@ -27,9 +27,18 @@ function draw() {
   const h = HERO[sel], my = S.heroes[sel], u = heroStats(sel), inT = S.team.includes(sel), bd = my.bd || 0;
   const fates = FATES.filter((f) => f.a === sel || f.b === sel);
   $("#card").innerHTML = `<div class="top"><div class="big" style="background-image:url(${por(sel)});border-color:${qColor(h.q)}"></div><div class="grow"><div class="nm">${h.name}</div>
-      <div class="small"><span style="color:${qColor(h.q)};font-weight:800">${HQ[h.q].name}</span> · ${ROLES[h.role].name} · ${SECT[h.sect].name} · <span class="stars">${"★".repeat(my.star)}</span></div>
-      <table><tr><td>❤️ ${fmt(u.hp)}</td><td>⚔️ ${fmt(u.atk)}</td></tr><tr><td>🧱 ${fmt(u.def)}</td><td>💨 ${(u.spd / 100).toFixed(2)}</td></tr><tr><td>🎯 ${(u.crit * 100).toFixed(1)}%</td><td>🔥 ${fmt(unitPower(u))}</td></tr></table>
+      <div class="small"><span style="color:${qColor(h.q)};font-weight:800">${HQ[h.q].name}</span> · ${ROLES[h.role].name} · ${SECT[h.sect].name} · <span class="stars">${"★".repeat(my.star)}</span> · <b style="color:${HERO_VARIANTS[u.var].color === "#d8d8d8" ? "#8a6a4a" : HERO_VARIANTS[u.var].color}">✦ ${u.varName}</b></div>
+      <table><tr><td>❤️ Máu ${fmt(u.hp)}</td><td>⚔️ Công ${fmt(u.atk)}</td></tr>
+      <tr><td>🧱 Thủ ${fmt(u.def)}</td><td>🔵 Nội lực ${fmt(u.mp)}</td></tr>
+      <tr><td>💨 Tốc ${(u.spd / 100).toFixed(2)}</td><td>🎯 Bạo ${(u.crit * 100).toFixed(1)}%</td></tr>
+      <tr><td>🌀 Né ${(u.dodge * 100).toFixed(1)}%</td><td>🩸 Hút máu ${(u.lifesteal * 100).toFixed(1)}%</td></tr>
+      <tr><td>🛡️ Kháng ${(u.resist * 100).toFixed(1)}%</td><td>🔥 Lực chiến ${fmt(unitPower(u))}</td></tr></table>
       <div class="small">Lv ${my.lv} · ${fmt(my.exp)}/${fmt(expNeed(my.lv))} ${inT ? '· <b style="color:#c8200e">Đang ra trận</b>' : ""}</div></div></div>
+    <div class="sec"><h5>Chỉ số riêng · hạng ${HQ[h.q].name}</h5><br>${(() => { const bs = heroBaseStats(h), avg = heroStatsAt(h, my.lv, 1, 0);
+      const row = (n, v, a, pct) => `<div class="fate">${n}: <b>${pct ? (v * 100).toFixed(1) + "%" : fmt(v)}</b> <span class="small">(gốc ${pct ? (bs.base[n === "🎯 Bạo" ? "crit" : n === "🌀 Né" ? "dodge" : n === "🩸 Hút máu" ? "lifesteal" : "resist"] * 100).toFixed(1) + "%" : fmt(bs.base[{ "❤️ Máu": "hp", "⚔️ Công": "atk", "🧱 Thủ": "def" }[n]])} + tăng trưởng ${pct ? "" : fmt(bs.grow[{ "❤️ Máu": "hp", "⚔️ Công": "atk", "🧱 Thủ": "def" }[n]]) + "/cấp"}${my.lv >= 40 ? ", tăng tốc sau Lv40 ×" + (1 + (my.lv - 40) / 160 * RANK_STATS[h.q].accel).toFixed(2) : ""})</span> ${v >= a ? '<b style="color:#1a8a1a">▲ hơn chuẩn hạng</b>' : '<b style="color:#c8200e">▼ dưới chuẩn hạng</b>'}</div>`;
+      return row("❤️ Máu", u.hp, avg.hp) + row("⚔️ Công", u.atk, avg.atk) + row("🧱 Thủ", u.def, avg.def)
+        + row("🎯 Bạo", u.crit, avg.crit, 1) + row("🌀 Né", u.dodge, avg.dodge, 1) + row("🩸 Hút máu", u.lifesteal, avg.lifesteal, 1) + row("🛡️ Kháng", u.resist, avg.resist, 1)
+        + `<div class="small">Biến thể <b>${u.varName}</b> ×${HERO_VARIANTS[u.var].mul} (chiêu mộ roll: Thường 70% · Tốt 22% · Cực phẩm 8%). Ở Lv200 dự kiến: ❤️ ${fmt(heroStatsAt(h, 200, my.star, u.var).hp)} · ⚔️ ${fmt(heroStatsAt(h, 200, my.star, u.var).atk)} · damage tuyệt kỹ ~${fmtDmg(heroStatsAt(h, 200, my.star, u.var).atk * 2.5)}.</div>`; })()}</div>
     <div class="sec">${heroBio(sel)}</div>
     <div class="sec"><h5>Tuyệt kỹ</h5><br><b>${h.skill.name}</b> (Lv ${my.sk || 1}) – ${KIND[h.skill.kind]}${h.skill.mult ? `, ${Math.round(u.skill.mult * 100)}% công` : ""}.</div>
     <div class="sec"><h5>Duyên phận</h5> <a class="btn sm blue" href="doi-hinh.html" style="float:right">Đội hình</a><br>${fates.length ? fates.map((f) => { const o = f.a === sel ? f.b : f.a, on = inT && S.team.includes(o);

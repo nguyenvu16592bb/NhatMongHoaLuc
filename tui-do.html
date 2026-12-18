@@ -7,7 +7,7 @@
 .chip.on{background:linear-gradient(#ffe9a0,#e8b84a);color:#4a2a00}
 .goldrow .hc{font-size:10.5px;color:#3a2000}.goldrow .bb{display:flex;flex-direction:column;gap:4px;align-items:flex-end}</style></head><body>
 <script type="module">
-import { mountShell, $, fmt, toast, paper, rewardPopup, itemIco, refreshTop, qColor } from "./js/shell.js";
+import { mountShell, $, fmt, toast, paper, rewardPopup, itemIco, refreshTop, qColor, Audio } from "./js/shell.js";
 import { load, save, count, openBox, useConsumable, removeUid, addGold, useItem, pickBook, bagMax } from "./js/state.js";
 import { ITEMS, QUALITY, SLOT, SELL_EQUIP, enhanceCost, EQ_SET, ITEM_GROUPS, itemMeta } from "./js/data.js";
 const scr = mountShell({ nav: "mphai" }); const S = load(); let tab = "vp", group = "all";
@@ -53,7 +53,8 @@ function draw() {
         if (r && pickBook(r)) await rewardPopup([`${ITEMS[r].icon} ${ITEMS[r].name} ×1`]); }
       else if (d.type === "chest") { const lines = []; let opened = 0;
         for (let i = 0; i < Math.min(n, 50); i++) { const g = openBox(id); if (!g) break; if (g.err) { toast(g.err); break; } opened++; lines.push(...g.lines); }
-        if (lines.length) await rewardPopup(lines.slice(0, 40).concat(lines.length > 40 ? [`…và ${lines.length - 40} phần thưởng nữa (đã mở ${opened} rương)`] : []), `Mở ${d.name}`); }
+        if (lines.length) { Audio.chest(d.chestLv >= 80 ? 3 : d.chestLv || id === "ruongvang" || id === "ruongbaovat" || id === "hopmanhss" ? 2 : id === "ruongbac" ? 1 : 0);
+          await rewardPopup(lines.slice(0, 40).concat(lines.length > 40 ? [`…và ${lines.length - 40} phần thưởng nữa (đã mở ${opened} rương)`] : []), `Mở ${d.name}`); } }
       else { const k = useConsumable(id, n); toast(k ? `Đã dùng ${d.name} ×${k}` : "Không dùng được"); } }
     if (b.dataset.sell) { const it = removeUid(b.dataset.sell); addGold(SELL_EQUIP(it)); toast(`Bán được ${SELL_EQUIP(it)} bạc`); }
     if (b.dataset.enh) { const it = S.bag.find((x) => x.uid === b.dataset.enh), c = enhanceCost(it.plus || 0, it.lv || 1);

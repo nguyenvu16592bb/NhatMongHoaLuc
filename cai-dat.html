@@ -16,6 +16,8 @@ scr.innerHTML = `<div id="cd"><div class="opt"><span class="grow">Nhập gift co
   <div class="opt"><span class="grow">Âm lượng nhạc</span><input type="range" id="bgmVol" min="0" max="100" style="flex:1"></div>
   <div class="opt"><span class="grow">🔊 Hiệu ứng âm thanh (SE)</span><button class="btn sm" id="seOn"></button></div>
   <div class="opt"><span class="grow">Âm lượng hiệu ứng</span><input type="range" id="seVol" min="0" max="100" style="flex:1"></div>
+  <div class="opt"><span class="grow">⚔️ Chế độ âm thanh kỹ năng<br><small>Đầy đủ: 3 lớp vận–tung–trúng · Nhẹ: bớt lớp cho máy yếu · Tắt: tắt mọi hiệu ứng</small></span><button class="btn sm" id="seMode"></button></div>
+  <div class="opt"><span class="grow">Âm lượng SE kỹ năng</span><input type="range" id="skillVol" min="0" max="100" style="flex:1"></div>
   <div class="opt"><span class="grow">Chất lượng đồ họa<br><small id="qInfo"></small></span><button class="btn sm" id="ql"></button></div>
   <div class="opt"><span class="grow">Bóng đổ (tắt cho máy yếu)</span><button class="btn sm" id="sh">${S.settings.shadow === false ? "Tắt" : "Bật"}</button></div>
   <div class="opt"><span class="grow">Đo FPS màn hình này<br><small id="fpsInfo">Bấm Đo để kiểm tra độ mượt</small></span><button class="btn sm" id="fpsB">Đo</button></div>
@@ -43,6 +45,8 @@ $("#fpsB").onclick = () => { let n = 0; const t0 = performance.now(); $("#fpsInf
 const drawSnd = () => { $("#bgmOn").textContent = S.settings.bgmOn === false ? "Tắt" : "Bật";
   $("#seOn").textContent = S.settings.seOn === false ? "Tắt" : "Bật";
   $("#bgmVol").value = Math.round((S.settings.bgmVol ?? 1) * 100); $("#seVol").value = Math.round((S.settings.seVol ?? 1) * 100);
+  $("#skillVol").value = Math.round((S.settings.skillVol ?? 1) * 100);
+  $("#seMode").textContent = { full: "Đầy đủ", light: "Nhẹ", off: "Tắt" }[S.settings.seMode || "full"];
   const tr = Audio.track(); $("#bgmInfo").textContent = tr ? "Đang phát: " + (Audio.tracks[tr]?.name || tr) : "Chạm màn hình để bắt đầu phát nhạc"; };
 drawSnd();
 $("#bgmOn").onclick = () => { S.settings.bgmOn = S.settings.bgmOn === false; S.settings.sound = true; save(); Audio.applySettings(); drawSnd(); };
@@ -50,6 +54,11 @@ $("#seOn").onclick = () => { S.settings.seOn = S.settings.seOn === false; S.sett
 $("#bgmVol").oninput = (e) => { S.settings.bgmVol = e.target.value / 100; save(); Audio.applySettings(); };
 $("#seVol").oninput = (e) => { S.settings.seVol = e.target.value / 100; save(); Audio.applySettings(); };
 $("#seVol").onchange = () => Audio.coin();
+$("#seMode").onclick = () => { S.settings.seMode = { full: "light", light: "off", off: "full" }[S.settings.seMode || "full"];
+  if (S.settings.seMode !== "off") { S.settings.seOn = true; S.settings.sound = true; } save(); Audio.applySettings(); drawSnd();
+  if (S.settings.seMode !== "off") Audio.skillSect(S.char.sect, 3, { lv: S.skills?.[3] || 1 }); };
+$("#skillVol").oninput = (e) => { S.settings.skillVol = e.target.value / 100; save(); Audio.applySettings(); };
+$("#skillVol").onchange = () => Audio.skillSect(S.char.sect, 0, { lv: S.skills?.[0] || 1 });
 $("#logout").onclick=()=>{S.account=null;save();location.href="dang-nhap.html"};
 $("#sh").onclick = () => { S.settings.shadow = S.settings.shadow === false; save(); location.reload(); };
 $("#sp").onclick = () => { S.settings.speed = { 1: 2, 2: 3, 3: 1 }[S.settings.speed || 1]; save(); location.reload(); };

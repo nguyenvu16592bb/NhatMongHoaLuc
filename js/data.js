@@ -1,5 +1,5 @@
 // Dữ liệu tĩnh của Nhất Mộng Hoa Lục (prototype, tên cũ Mộng Võ Lâm). Mọi trang đều import file này.
-export const GAME = { name: "Nhất Mộng Hoa Lục", publisher: "SohaGame (prototype)", version: "1.4.0" };
+export const GAME = { name: "Nhất Mộng Hoa Lục", publisher: "SohaGame (prototype)", version: "1.5.0" };
 
 /* ---------------------------------------------------------------- MÁY CHỦ */
 export const SERVERS = [
@@ -305,6 +305,75 @@ export const HEROES = [
   Hh("tieudaode", "Đệ Tử Tiêu Dao", "tieudao", 0, "ctrl", "kiemkhach", [0.85, 1, 1.0], "Chiết Mai Thủ", "stun", 1.4, true)
 ];
 export const HERO = Object.fromEntries(HEROES.map((h) => [h.id, h]));
+/* ============================================================ v1.5 THIẾT KẾ LẠI CHỈ SỐ ĐỆ TỬ
+   Mỗi đệ tử một bộ chỉ số riêng sinh từ ARRAY chỉ số lớn theo hạng B<A<S<SS (SS vượt trội),
+   vai trò và phái; random trong khoảng hạng, cố định seed theo id nên ổn định mọi máy.
+   Tăng trưởng tăng tốc sau cấp 40 theo hạng → cấp 200 damage hàng chục/trăm nghìn.
+   Biến thể chiêu mộ: 0 Thường ×1 · 1 Tốt ×1,12 · 2 Cực phẩm ×1,28 (roll khi nhận đệ tử). */
+export const HERO_VARIANTS = [
+  { id: 0, name: "Thường", mul: 1, color: "#d8d8d8", rate: 0.7 },
+  { id: 1, name: "Tốt", mul: 1.12, color: "#5ab0ff", rate: 0.22 },
+  { id: 2, name: "Cực phẩm", mul: 1.28, color: "#ff9a2a", rate: 0.08 }
+];
+export const rollVariant = (r = Math.random()) => r < 0.08 ? 2 : r < 0.3 ? 1 : 0;
+/** array chỉ số theo hạng: [min,max] gốc cấp 1 và tăng trưởng mỗi cấp */
+export const RANK_STATS = [
+  { name: "B", accel: 2.2, base: { hp: [560, 720], mp: [90, 125], atk: [52, 68], def: [20, 30], spd: [88, 102], crit: [0.03, 0.06], dodge: [0.02, 0.045], lifesteal: [0, 0.012], resist: [0.01, 0.03] },
+    grow: { hp: [48, 60], mp: [7, 10], atk: [4.6, 5.8], def: [1.9, 2.7], spd: [0.02, 0.05], crit: [0.0002, 0.0004], dodge: [0.0001, 0.00025], lifesteal: [0, 0.00006], resist: [0.0001, 0.0002] } },
+  { name: "A", accel: 2.9, base: { hp: [720, 920], mp: [118, 158], atk: [64, 84], def: [28, 40], spd: [94, 110], crit: [0.05, 0.09], dodge: [0.03, 0.065], lifesteal: [0.004, 0.02], resist: [0.02, 0.05] },
+    grow: { hp: [64, 80], mp: [9, 13], atk: [6.2, 7.8], def: [2.7, 3.7], spd: [0.03, 0.06], crit: [0.0003, 0.0005], dodge: [0.00015, 0.0003], lifesteal: [0.00003, 0.0001], resist: [0.00015, 0.0003] } },
+  { name: "S", accel: 3.7, base: { hp: [940, 1200], mp: [150, 198], atk: [86, 112], def: [38, 54], spd: [100, 118], crit: [0.08, 0.13], dodge: [0.05, 0.085], lifesteal: [0.01, 0.035], resist: [0.04, 0.08] },
+    grow: { hp: [86, 108], mp: [12, 16], atk: [8.4, 10.6], def: [3.7, 5.1], spd: [0.04, 0.08], crit: [0.0004, 0.0007], dodge: [0.0002, 0.0004], lifesteal: [0.00006, 0.00016], resist: [0.0002, 0.0004] } },
+  { name: "SS", accel: 4.8, base: { hp: [1260, 1620], mp: [192, 258], atk: [118, 156], def: [52, 74], spd: [108, 130], crit: [0.12, 0.19], dodge: [0.07, 0.12], lifesteal: [0.025, 0.06], resist: [0.07, 0.13] },
+    grow: { hp: [120, 152], mp: [16, 22], atk: [12, 15.6], def: [5.4, 7.6], spd: [0.05, 0.1], crit: [0.0006, 0.001], dodge: [0.0003, 0.00055], lifesteal: [0.0001, 0.00025], resist: [0.0003, 0.00055] } }
+];
+const ROLE_MUL = {
+  tank: { hp: 1.45, atk: 0.72, def: 1.5, spd: 0.86, mp: 0.9 },
+  dps: { hp: 0.92, atk: 1.28, def: 0.82, spd: 1.02, crit: 1.1 },
+  heal: { hp: 1.0, atk: 0.88, def: 0.95, spd: 0.98, mp: 1.4, lifesteal: 1.2 },
+  ctrl: { hp: 0.98, atk: 1.02, def: 0.9, spd: 1.13, crit: 1.15, dodge: 1.15 }
+};
+const SECT_MUL = {
+  thieulam: { hp: 1.1, def: 1.12, resist: 1.2 }, thienvuong: { atk: 1.08, hp: 1.05 },
+  duongmon: { crit: 1.25, spd: 1.08, dodge: 1.2 }, ngudoc: { lifesteal: 1.5, resist: 1.25 },
+  ngami: { mp: 1.15, crit: 1.1 }, thuyyen: { spd: 1.07, dodge: 1.15 },
+  caibang: { hp: 1.08, atk: 1.05 }, thiennhan: { atk: 1.1, crit: 1.15, lifesteal: 1.3 },
+  vodang: { def: 1.06, resist: 1.2, mp: 1.08 }, conlon: { crit: 1.12, atk: 1.05 },
+  minhgiao: { atk: 1.09, lifesteal: 1.2 }, doanthi: { crit: 1.18, spd: 1.05 },
+  magiao: { atk: 1.1, lifesteal: 1.6 }, tieudao: { mp: 1.18, dodge: 1.18, resist: 1.15 }
+};
+const _seedOf = (id) => { let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const _rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const _heroCache = {};
+/** bộ chỉ số riêng của đệ tử: {base, grow} đã nhân vai trò/phái, seed cố định theo id */
+export function heroBaseStats(h) {
+  if (_heroCache[h.id]) return _heroCache[h.id];
+  const R = RANK_STATS[h.q], r = _rng(_seedOf(h.id) % 2147483646 + 1);
+  const pick = (obj) => Object.fromEntries(Object.entries(obj).map(([k, [a, b]]) =>
+    [k, (a + r() * (b - a)) * (ROLE_MUL[h.role]?.[k] || 1) * (SECT_MUL[h.sect]?.[k] || 1)]));
+  return (_heroCache[h.id] = { base: pick(R.base), grow: pick(R.grow), accel: R.accel });
+}
+/** chỉ số đệ tử ở cấp/sao/biến thể (chưa buff/equip/duyên phận) */
+export function heroStatsAt(h, lv = 1, star = 1, variant = 0) {
+  const { base, grow, accel } = heroBaseStats(h);
+  const L = Math.max(0, lv - 1), late = 1 + Math.max(0, lv - 40) / 160 * accel;
+  const vm = HERO_VARIANTS[variant]?.mul || 1, sm = 1 + 0.22 * (star - 1);
+  const o = {};
+  for (const k of Object.keys(base)) {
+    const v = base[k] + grow[k] * L * (["hp", "mp", "atk", "def"].includes(k) ? late : 1);
+    o[k] = ["crit", "dodge", "lifesteal", "resist"].includes(k)
+      ? Math.min(k === "crit" ? 0.65 : 0.45, v * (1 + (vm - 1) * 0.5))
+      : Math.round(v * vm * sm);
+  }
+  o.spd = Math.round(o.spd * 100) / 100;
+  return o;
+}
+/** số damage gọn cho mobile: 999 · 12,8K · 128K · 1,2M */
+export const fmtDmg = (n) => { n = Math.round(Math.abs(n));
+  if (n < 10000) return n.toLocaleString("vi-VN");
+  if (n < 1e6) return (n / 1000).toFixed(n < 100000 ? 1 : 0).replace(".", ",") + "K";
+  return (n / 1e6).toFixed(n < 1e7 ? 2 : 1).replace(".", ",") + "M"; };
+
 /* duyên phận: cùng ra trận → +15% công & sinh lực cho cả hai */
 export const FATES = [
   { a: "kieuphong", b: "hutruc", name: "Kết nghĩa huynh đệ" }, { a: "hongthat", b: "hoangdung", name: "Thầy trò Cái Bang" },
@@ -957,3 +1026,29 @@ ACHIEVEMENTS.push(
   { id: "a_visitstreak7", name: "Ngày ngày thăm bái", desc: "Thăm bái 7 ngày liên tục", test: (s) => [s.visit?.streakBest || 0, 7], reward: { ingot: 200, items: [["vechieumo", 5]] } });
 /* NPC đại diện 14 phái trong thành → nối thẳng tab Thăm bái */
 for (const n of CITY_NPCS) if (n.group === "phai") { n.href = "su-kien.html#thambai"; if (!n.title.includes("Thăm bái")) n.title += " · Thăm bái"; }
+
+/* ===== v1.5 PvP/PvE local: danh hiệu + thành tựu mới (đối thủ mô phỏng local) ===== */
+TITLES.push(
+  _tt("pvp_bachkim", "Luận Kiếm Bạch Kim", "chiendau", 3, "Đạt 1.500 điểm luận kiếm (hạng Bạch Kim)", (s) => s.arena?.pts || 0, 1500),
+  _tt("pvp_tongsu", "Luận Kiếm Tông Sư", "chiendau", 5, "Đạt 2.000 điểm luận kiếm (hạng Tông Sư)", (s) => s.arena?.pts || 0, 2000),
+  _tt("pvp_chiton", "Luận Kiếm Chí Tôn", "chiendau", 6, "Đạt 2.400 điểm luận kiếm (hạng Chí Tôn)", (s) => s.arena?.pts || 0, 2400),
+  _tt("pvp_cup5", "Ngũ Quan Vương", "chiendau", 3, "Vô địch Giải Luận Kiếm 5 lần", (s) => s.bracket?.cups || 0, 5),
+  _tt("pvp_cup20", "Thập Nhị Liên Quan", "chiendau", 5, "Vô địch Giải Luận Kiếm 20 lần", (s) => s.bracket?.cups || 0, 20),
+  _tt("pvp_code1", "Giao Hữu Tỉ Võ", "chiendau", 2, "Thắng 1 trận mã đội hình bạn bè", (s) => s.pvp?.codeWins || 0, 1),
+  _tt("pvp_code10", "Bách Chiến Giao Hữu", "chiendau", 4, "Thắng 10 trận mã đội hình bạn bè", (s) => s.pvp?.codeWins || 0, 10),
+  _tt("pvp_master14", "Bại Tận Thập Tứ Phái", "chiendau", 6, "Thắng chưởng môn cả 14 phái", (s) => s.pvp?.masters?.length || 0, 14),
+  _tt("pvp_streak10", "Thập Liên Thắng", "chiendau", 4, "Chuỗi thắng luận kiếm 10 trận", (s) => s.pvp?.bestStreak || 0, 10),
+  _tt("pve_acmong1", "Ác Mộng Sơ Phá", "chiendau", 3, "Qua 1 phụ bản độ khó Ác Mộng", (s) => s.pve?.acmongClears || 0, 1),
+  _tt("pve_acmong10", "Ác Mộng Chi Vương", "chiendau", 6, "Qua 10 lượt phụ bản Ác Mộng", (s) => s.pve?.acmongClears || 0, 10),
+  _tt("pve_endless30", "Đăng Tháp Tam Thập", "chiendau", 3, "Leo tháp vô tận tới tầng 30", (s) => Math.max(s.pve?.endlessBest || 0, s.tower?.best || 0), 30),
+  _tt("pve_endless50", "Đoạt Đỉnh Vô Song", "chiendau", 5, "Leo tháp vô tận tới tầng 50", (s) => Math.max(s.pve?.endlessBest || 0, s.tower?.best || 0), 50),
+  _tt("pve_chal20", "Thử Thách Vô Song", "chiendau", 4, "Hoàn thành 20 thử thách PvE ngày", (s) => s.pve?.challengesDone || 0, 20)
+);
+ACHIEVEMENTS.push(
+  { id: "a_pvp1500", name: "Hạng Bạch Kim", desc: "Đạt 1.500 điểm luận kiếm", test: (s) => [s.arena?.pts || 0, 1500], reward: { ingot: 300, items: [["ruongvang", 2]] } },
+  { id: "a_pvp2400", name: "Hạng Chí Tôn", desc: "Đạt 2.400 điểm luận kiếm", test: (s) => [s.arena?.pts || 0, 2400], reward: { ingot: 1200, items: [["ruongbaovat", 3], ["hopmanhss", 2]] } },
+  { id: "a_pvpcode5", name: "Tỉ võ giao hữu", desc: "Thắng 5 trận mã đội hình", test: (s) => [s.pvp?.codeWins || 0, 5], reward: { ingot: 250, items: [["ruongvang", 2]] } },
+  { id: "a_pvpmaster7", name: "Khiêu chiến thất phái", desc: "Thắng chưởng môn 7 phái", test: (s) => [s.pvp?.masters?.length || 0, 7], reward: { ingot: 400, items: [["ruongbaovat", 2]] } },
+  { id: "a_pveacmong5", name: "Phá Ác Mộng", desc: "Qua 5 lượt phụ bản Ác Mộng", test: (s) => [s.pve?.acmongClears || 0, 5], reward: { ingot: 600, items: [["ruongbaovat", 3]] } },
+  { id: "a_pvechal10", name: "Thử thách ngày", desc: "Hoàn thành 10 thử thách PvE ngày", test: (s) => [s.pve?.challengesDone || 0, 10], reward: { ingot: 300, items: [["linhqua", 20]] } }
+);

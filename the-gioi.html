@@ -29,6 +29,7 @@ import { SECT, SKILL_KIT, skillInfo, MOBS, ZONES, NPCS, SPAWN, ITEMS, makeEquip,
 import { matchChain, nextHints, tierOf } from "./js/combo.js";
 import { quality } from "./js/perf.js";
 import { toast, fmt, PAGES } from "./js/ui.js";
+import { Audio } from "./js/audio.js";
 const $ = (id) => document.getElementById(id);
 document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}</style>`);
 const S = requireChar(); if (!S) await new Promise(() => {}); // dang chuyen trang dang nhap/tao nhan vat
@@ -94,15 +95,22 @@ let comboN = 0, comboT = 0, comboBestW = 0, seqW = [], seqTW = 0;
 const comboEl = document.createElement("div"); comboEl.id = "comboW";
 comboEl.style.cssText = "position:fixed;right:10px;top:30%;z-index:46;text-align:right;pointer-events:none;display:none;font:900 italic 34px 'Noto Serif',serif;color:#ffe14a;text-shadow:0 0 10px #ff8a00,0 3px 0 #5a1a00";
 document.body.appendChild(comboEl);
-w.on("damage", (src, tgt, d) => { if (src !== P || !tgt || tgt.team === "p") return; comboN++; comboT = 2.4; comboBestW = Math.max(comboBestW, comboN);
-  const tr = tierOf(comboN); comboEl.style.display = comboN >= 3 ? "block" : "none";
+let _lastHitS = 0, _lastDieS = 0, _lastHealS = 0;
+w.on("cast", (a, slot) => { if (a === P) Audio.skillSect(C.sect, slot, { lv: S.skills?.[slot] || 1 }); }); // v1.5 SE chiêu thế giới mở
+w.on("dodge", () => Audio.dodge());
+w.on("heal", (a) => { const n = performance.now(); if (n - _lastHealS > 550) { _lastHealS = n; a === P ? Audio.heal() : Audio.mobHeal(); } });
+w.on("damage", (src, tgt, d, crit) => { const _n = performance.now();
+  if (tgt === P && _n - _lastHitS > 120) { _lastHitS = _n; Audio.hurt(); }
+  else if (src === P && tgt && tgt.team !== "p" && (_n - _lastHitS > 120 || crit)) { _lastHitS = _n; Audio.mobHit(crit); }
+  if (src !== P || !tgt || tgt.team === "p") return; comboN++; comboT = 2.4; comboBestW = Math.max(comboBestW, comboN);
+  const tr = tierOf(comboN); if (tr && tr.n === comboN) Audio.comboTier(comboN); comboEl.style.display = comboN >= 3 ? "block" : "none";
   comboEl.innerHTML = `x${comboN}<div style="font-size:13px;color:#fff">${tr ? tr.title + " · +" + Math.round(tr.bonus * 100) + "%" : "LIÊN KÍCH"}</div>`;
   try { const rec = JSON.parse(localStorage.getItem("mvl_combo_v1")) || {}; if (comboBestW > (rec.best || 0)) { rec.best = comboBestW; localStorage.setItem("mvl_combo_v1", JSON.stringify(rec)); } } catch {} });
 setInterval(() => { if (comboN && (comboT -= 0.25) <= 0) { comboN = Math.floor(comboN / 2); comboT = 0.7; if (comboN < 3) { comboN = 0; comboEl.style.display = "none"; } else comboEl.firstChild.textContent = "x" + comboN; }
   if (seqW.length && (seqTW -= 0.25) <= 0) seqW = []; }, 250);
 function useSkill(i) { const k = skillInfo(C.sect, i, S.skills[i]); if (C.lv < k.unlock) return toast(`Đạt cấp ${k.unlock} để mở ${k.name}`); w.order("skill", i);
   seqW = [...seqW, i].slice(-6); seqTW = 9; const chain = matchChain(C.sect, seqW);
-  if (chain) { seqW = []; toast(`<b>Liên chiêu: ${chain.name}</b>`); log(`<b style="color:#ffd23a">Liên chiêu ${chain.name}</b> — ${chain.desc}`);
+  if (chain) { seqW = []; Audio.chainBurst(C.sect, chain.seq.length, chain.seq.includes(8) || chain.seq.length >= 4); toast(`<b>Liên chiêu: ${chain.name}</b>`); log(`<b style="color:#ffd23a">Liên chiêu ${chain.name}</b> — ${chain.desc}`);
     try { const rec = JSON.parse(localStorage.getItem("mvl_combo_v1")) || {}; rec.chains = (rec.chains || 0) + 1; localStorage.setItem("mvl_combo_v1", JSON.stringify(rec)); } catch {} }
   else { const h = nextHints(C.sect, seqW); if (h.length) log(`Gợi ý chiêu tiếp: <b>${h.map((x) => x + 1).join("/")}</b>`); } }
 w.on("castResult", (i, r) => { const m = { mp: "Không đủ nội lực", notarget: "Không có mục tiêu", lock: "Chưa mở kỹ năng" }[r]; if (m) toast(m); });
@@ -122,6 +130,7 @@ function teleport(x, z) { const p = w.nav.nearest(x, z); P.path = null; P.order 
 w.on("death", (a, by) => {
   if (a === P) return onDead(by);
   if (a.team !== "m") return;
+  const _nd = performance.now(); if (_nd - _lastDieS > 280) { _lastDieS = _nd; Audio.mobDie(); }
   const d = MOBS[a.mobId]; if (by !== P) return;
   const zi = a.zi; if (zi != null) { zoneMobs[zi] = zoneMobs[zi].filter((m) => m !== a); w.after(d.respawn || 8, () => spawnZone(zi)); }
   // kinh nghiệm theo chênh lệch cấp

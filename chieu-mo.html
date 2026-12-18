@@ -86,7 +86,7 @@ async function revealMany(results) {
   const best = results.slice().sort((a, b) => b.q - a.q)[0]; Audio.card(best.q);
   $("#rname").textContent = results.length === 1 ? HERO[best.id].name : `Chiêu mộ x${results.length}`;
   const cnt = [0, 0, 0, 0]; results.forEach((r) => cnt[r.q]++);
-  $("#rq").innerHTML = `<span class="goldtx">${["B", "A", "S", "SS"].map((n, q) => cnt[q] ? `${n} ×${cnt[q]}` : "").filter(Boolean).join(" · ")} · bảo hiểm S còn ${RECRUIT_PITY.s - S.rec.pityS} · SS còn ${RECRUIT_PITY.ss - S.rec.pitySS}</span>`;
+  $("#rq").innerHTML = `<span class="goldtx">${["B", "A", "S", "SS"].map((n, q) => cnt[q] ? `${n} ×${cnt[q]}` : "").filter(Boolean).join(" · ")} ${results.filter((r) => r.new && r.var > 0).length ? "· ✦ " + results.filter((r) => r.new && r.var > 0).map((r) => HERO[r.id].name + " " + r.varName).join(", ") : ""} · bảo hiểm S còn ${RECRUIT_PITY.s - S.rec.pityS} · SS còn ${RECRUIT_PITY.ss - S.rec.pitySS}</span>`;
   $("#rgrid").innerHTML = results.map((r, i) => { const h = HERO[r.id];
     return `<div class="rcard ${skipAnim || low ? "" : "flip"}" style="animation-delay:${Math.min(i * 60, 1200)}ms">
       <div class="por" style="background-image:url(${por(r.id)});border-color:${qColor(r.q)};${r.q >= 3 ? "box-shadow:0 0 14px #ffa23a" : r.q === 2 ? "box-shadow:0 0 10px #c06bff" : ""}"></div>
@@ -115,7 +115,7 @@ async function recruit(i) {
 }
 async function reveal(h, res) {
   $("#reveal").style.display = "block"; $("#rname").textContent = h.name;
-  $("#rq").innerHTML = `<span class="tier" style="background:${qColor(h.q)};width:auto;padding:0 10px;border-radius:10px;font-size:12px">${HQ[h.q].name} · ${SECT[h.sect].name} · ${ROLES[h.role].name}</span> <span class="goldtx">${res.new ? "Thu nhận đệ tử mới!" : `Trùng đệ tử → +${res.shards} tàn hồn`}</span>`;
+  $("#rq").innerHTML = `<span class="tier" style="background:${qColor(h.q)};width:auto;padding:0 10px;border-radius:10px;font-size:12px">${HQ[h.q].name} · ${SECT[h.sect].name} · ${ROLES[h.role].name}</span> <span class="goldtx">${res.new ? `Thu nhận đệ tử mới! ✦ Biến thể ${res.varName || "Thường"}${res.var === 2 ? " (×1,28 chỉ số!)" : res.var === 1 ? " (×1,12)" : ""}` : `Trùng đệ tử → +${res.shards} tàn hồn`}</span>`;
   $("#rgrid").innerHTML = Object.keys(S.heroes).slice(0, 6).map((id) => `<div class="por" style="background-image:url(${por(id)});border-color:${id === h.id ? "#ffd66a" : qColor(HERO[id].q)};${id === h.id ? "box-shadow:0 0 12px #ffd66a" : ""}"></div>`).join("");
   if (!W) { const { World } = await import("./js/world.js"); W = await World.create({ canvas: "rv3", overlay: "ovR", shadow: false, alpha: true, dpr: 1.25 }); W.scene.background.solidColor.set(0, 0, 0, 0); W.scene.fogMode = 0;
     W.camFocus = { x: 0, z: 0, y: 0.2 }; Object.assign(W.view, { dist: 6.5, pitch: 6, yaw: 0 }); W.cam.fieldOfView = 34; W.sunFollow = false; W.scene.ambientLight.diffuseIntensity = 1.1; W.run(); }

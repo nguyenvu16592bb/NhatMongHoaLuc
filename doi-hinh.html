@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Môn phái · Đội hình</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#mp{position:absolute;inset:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 38%,#d8fbff 0,#7ad8e8 30%,#2a9ab8 62%,#0e5a7a)}
+#mp::before{content:"";position:absolute;left:50%;top:34%;width:420px;height:420px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ffffff22 0 6deg,#ffffff00 6deg 18deg);border-radius:50%;animation:spin 40s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#teamRow{display:flex;gap:5px;padding:6px 6px 0;align-items:center;position:relative;z-index:2}
+#teamRow .por{width:50px;height:50px;cursor:pointer}#teamRow .por.sel{border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}
+#teamRow .q{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font:900 28px serif;color:#fff;text-shadow:0 2px 0 #8a5a0a}
+#teamRow .lk{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font-size:24px}
+#mid{flex:1;position:relative}
+#v3{position:absolute;left:20%;right:20%;top:0;bottom:0;width:60%;height:100%}
+#ov2{position:absolute;inset:0;pointer-events:none;display:none}
+.col{position:absolute;top:6px;display:flex;flex-direction:column;gap:8px;z-index:2}.col.l{left:6px}.col.r{right:6px}
+.slotb{width:48px;height:48px;border-radius:8px;border:2px solid #ffe9a0;background:linear-gradient(#ffd66a,#d89a1a);display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;position:relative;box-shadow:0 2px 4px #0006}
+.slotb.has{background:radial-gradient(#5a3a7a,#2a1a3a)}.slotb .p{position:absolute;right:2px;bottom:0;font:700 10px sans-serif;color:#fff;text-shadow:0 1px 1px #000}
+.slotb.sk{background:radial-gradient(#ff9a3a,#a81a0a)}
+#hname{position:absolute;left:0;right:0;bottom:6px;text-align:center;z-index:2}
+#hname .n{font:700 italic 20px "Noto Serif",serif;color:#5a1a3a;text-shadow:0 0 4px #fff,0 1px 0 #fff}
+#hname .xp{width:150px;height:9px;margin:2px auto 0;background:#1a2a3a;border:1px solid #c8a05a;border-radius:5px;overflow:hidden}#hname .xp i{display:block;height:100%;background:linear-gradient(#ffb03a,#e86a0a)}
+#stats{margin:0 6px 4px;position:relative;z-index:2}
+#stats table{width:100%;border-collapse:collapse;font:700 12px sans-serif;color:#3a1a00}#stats td{padding:1px 4px}#stats th{font:700 italic 12px "Noto Serif",serif;color:#5a2a00;text-align:left}
+#acts{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:4px 0 6px;position:relative;z-index:2}
+</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, qColor, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, heroStats, teamPower, heroLevelUp, heroStarUp, fatesOf, heroEquip, heroUnequip, HERO_SLOTS, teamSlots, unitPower } from "./js/state.js";
+import { HERO, HQ, ROLES, SECT, FATES, heroUpCost, starCost, expNeed, QUALITY, TARGET_RULES } from "./js/data.js";
+import { World } from "./js/world.js";
+const scr = mountShell({ nav: "mphai" }); const S = load();
+scr.innerHTML = `<div id="mp"><div id="teamRow"></div><div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div class="col l" id="colL"></div><div class="col r" id="colR"></div><div id="hname"></div></div>
+  <div id="stats" class="paper"></div><div id="acts"></div></div>`;
+let sel = S.team.find(Boolean) || Object.keys(S.heroes)[0];
+/* ---------- 3D */
+const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0);
+w.scene.fogMode = 0;
+await w.loadModels([...new Set(Object.keys(S.heroes).map((id) => HERO[id].model))]);
+w.camFocus = { x: 0, z: 0, y: 0 }; Object.assign(w.view, { dist: 6.8, pitch: 8, yaw: 0 }); w.cam.fieldOfView = 32; w.sunFollow = false; w._treeFade = () => {};
+w.sunE.transform.setPosition(3, 6, 8); w.sunE.transform.lookAt(new (await import("@galacean/engine")).Vector3(0, 1, 0)); w.scene.ambientLight.diffuseIntensity = 1;
+let actor = null, spin = 0;
+w.on("tick", (dt) => { if (actor) { spin += dt * 0.6; actor.face(Math.sin(spin) * 0.5, true); } });
+async function show3d(id) { const h = HERO[id]; if (!w.res[h.model]) await w.loadModels([h.model]); actor?.destroy(); w.actors = []; actor = w.spawn(h.model, { team: "n", hid: id, name: "", h: 2.1, x: 0, z: 0, maxHp: 1, tint: h.tint }); actor.ui.remove(); actor.ui = null; w.camFocus = { x: 0, z: 0, y: 0.15 }; }
+w.run();
+/* ---------- giao diện */
+const slotsOpen = teamSlots();
+function draw() {
+  const T = S.team;
+  $("#teamRow").innerHTML = `<span style="color:#ffd66a;font-size:18px">◀</span>` + T.map((id, i) => i >= slotsOpen ? `<div class="por lk" title="Mở ở cấp ${(i - 1) * 4}">🔒</div>` : id ? `<div class="por ${id === sel ? "sel" : ""}" data-id="${id}" style="background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].lv}</span></div>` : `<div class="por q" data-slot="${i}">?</div>`).join("") + `<span style="color:#ffd66a;font-size:18px">▶</span>`;
+  $("#teamRow").querySelectorAll(".por[data-id]").forEach((e) => (e.onclick = () => { sel = e.dataset.id; draw(); show3d(sel); }));
+  $("#teamRow").querySelectorAll(".por[data-slot]").forEach((e) => (e.onclick = () => pickHero(+e.dataset.slot)));
+  if (!sel) return;
+  const u = heroStats(sel), h = HERO[sel], my = S.heroes[sel];
+  $("#colL").innerHTML = `<div class="slotb sk" title="${h.skill.name}">💥<span class="p">${my.sk || 1}</span></div>` + ["📕", "📕", "📕"].map((ic, i) => `<div class="slotb ${i < (my.sk || 1) - 1 ? "has" : ""}" data-bk="1">${ic}</div>`).join("");
+  $("#colR").innerHTML = HERO_SLOTS.map(([k, n, ic]) => { const it = my.eq?.[k]; return `<div class="slotb ${it ? "has" : ""}" data-eq="${k}" title="${n}" style="${it ? `border-color:${QUALITY[it.q].color}` : ""}">${ic}${it?.plus ? `<span class="p">+${it.plus}</span>` : ""}</div>`; }).join("");
+  $("#colL").querySelector(".sk").onclick = () => paper(`<div class="row"><div class="ico">💥</div><div><b>${h.skill.name}</b> <span class="small">Lv ${my.sk || 1}</span><br><span class="small">Chiêu thức: ${{ single: "Đơn thể", stun: "Đơn thể + choáng", drain: "Đơn thể + hút máu", row: "Hàng trước", col: "Một cột", all: "Toàn thể", poison: "Toàn thể + độc", heal: "Hồi máu cả đội", buff: "Tăng công cả đội", guard: "Tăng thủ cả đội" }[h.skill.kind]}</span></div></div><div class="paper mt small" style="padding:6px;background:#e8cc94">Tuyệt kỹ của ${SECT[h.sect].name}. Sát thương ${Math.round(u.skill.mult * 100)}% công.</div>`, [["Tham ngộ", "", 1], ["Đóng", "red", 0]]).then((r) => r === 1 && (location.href = "bi-kip.html?h=" + sel));
+  $("#colL").querySelectorAll("[data-bk]").forEach((e) => (e.onclick = () => (location.href = "bi-kip.html?h=" + sel)));
+  $("#colR").querySelectorAll("[data-eq]").forEach((e) => (e.onclick = () => equipSlot(e.dataset.eq)));
+  $("#hname").innerHTML = `<div class="n">${h.name} <span style="color:${qColor(h.q)};font-size:14px">${HQ[h.q].name}</span> <span class="stars" style="font-size:13px">${"★".repeat(my.star)}</span></div><div class="xp"><i style="width:${Math.min(100, my.exp / expNeed(my.lv) * 100)}%"></i></div><div class="small" style="color:#fff;text-shadow:0 1px 2px #000">Lv ${my.lv} · ${fmt(my.exp)}/${fmt(expNeed(my.lv))}</div>`;
+  const apt = [Math.round(u.atk / 2), Math.round(u.hp / 10), Math.round(u.def), u.spd];
+  $("#stats").innerHTML = `<table><tr><th colspan="2">Tư Chất</th><th colspan="2">Thực Lực</th><th colspan="2"></th></tr>
+    <tr><td>💪</td><td>${apt[0]}</td><td>❤️</td><td>${fmt(u.hp)}</td><td>🎯</td><td>${(u.crit * 100).toFixed(1)}%</td></tr>
+    <tr><td>🛡️</td><td>${apt[1]}</td><td>⚔️</td><td>${fmt(u.atk)}</td><td>💨</td><td>${(u.spd / 100).toFixed(2)}</td></tr>
+    <tr><td>🌀</td><td>${apt[2]}</td><td>🧱</td><td>${fmt(u.def)}</td><td>⭐</td><td>${my.star}</td></tr>
+    <tr><td>☯️</td><td>${apt[3]}</td><td>🔥</td><td>${fmt(unitPower(u))}</td><td>🤝</td><td>${u.fate ? "+" + Math.round(u.fate * 100) + "%" : "—"}</td></tr></table>
+    <div class="small center" style="color:#5a2a00">Lực chiến đội: <b>${fmt(teamPower())}</b> · ${ROLES[h.role].name} · ${SECT[h.sect].name}</div>`;
+  const inT = T.includes(sel);
+  $("#acts").innerHTML = `<button class="btn sm" id="aLv">Truyền công (${fmt(heroUpCost(my.lv))} ⚪)</button><button class="btn sm" id="aStar">Thăng sao ${my.shards}/${starCost(my.star, h.q)}</button><button class="btn sm ${inT ? "red" : "green"}" id="aTeam">${inT ? "Nghỉ" : "Ra trận"}</button><button class="btn blue sm" id="aList">Đệ tử</button><a class="btn blue sm" href="de-tu.html?h=${sel}">Chi tiết</a>`;
+  $("#aLv").onclick = () => { toast({ ok: `${h.name} lên Lv ${my.lv + 0}`, cap: "Không vượt cấp chưởng môn", gold: "Không đủ bạc" }[heroLevelUp(sel)]); save(); draw(); refreshTop(); };
+  $("#aStar").onclick = () => { toast({ ok: `${h.name} thăng ${my.star} sao!`, shards: "Chưa đủ mảnh", max: "Đã 5 sao" }[heroStarUp(sel)]); save(); draw(); };
+  $("#aTeam").onclick = () => { if (inT) { if (T.filter(Boolean).length <= 1) return toast("Cần ít nhất 1 đệ tử ra trận"); T[T.indexOf(sel)] = null; } else { const e = T.findIndex((x, i) => !x && i < slotsOpen); if (e < 0) return toast("Đội đã đủ người (mở thêm ô theo cấp)"); T[e] = sel; } save(); draw(); };
+  $("#aList").onclick = listHeroes;
+  $("#hname").style.cursor = "pointer"; $("#hname").onclick = () => (location.href = "de-tu.html?h=" + sel);
+}
+async function equipSlot(slot) {
+  const my = S.heroes[sel], cur = my.eq?.[slot], list = S.bag.filter((b) => b.kind === "equip" && (b.slot === slot || (slot === "vukhi" && b.slot === "baotay") || (slot === "giay" && b.slot === "dai") || (slot === "mu" && b.slot === "daychuyen") || (slot === "ao" && b.slot === "nhan")));
+  const fmtIt = (it) => `<span style="color:${QUALITY[it.q].color};font-weight:700">${it.name}${it.plus ? " +" + it.plus : ""}</span> <span class="small">Lv${it.lv} · ${Object.entries(it.stats).map(([k, v]) => ({ atk: "Công", hp: "Máu", def: "Thủ", crit: "Bạo" })[k] + " " + (k === "crit" ? (v * 100).toFixed(1) + "%" : fmt(v))).join(", ")}</span>`;
+  const html = (cur ? `<div class="itemrow"><div class="ico">${HERO_SLOTS.find((x) => x[0] === slot)[2]}</div><div class="grow">Đang mặc: ${fmtIt(cur)}</div><button class="btn red sm" data-off="1">Tháo</button></div>` : "") +
+    (list.length ? list.map((it) => `<div class="itemrow"><div class="ico">🎽</div><div class="grow">${fmtIt(it)}</div><button class="btn sm" data-uid="${it.uid}">Trang bị</button></div>`).join("") : `<div class="center small mt">Túi nải chưa có trang bị phù hợp. Đánh phụ bản, mở rương để nhận.</div>`);
+  const m = document.createElement("div"); m.className = "mvmodal"; m.innerHTML = `<div class="paper"><div class="ptitle">Trang bị ${HERO_SLOTS.find((x) => x[0] === slot)[1]}</div>${html}<div class="center mt"><button class="btn red" data-x="1">Đóng</button></div></div>`;
+  m.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.uid) { heroEquip(sel, b.dataset.uid); toast("Đã trang bị"); } if (b.dataset.off) heroUnequip(sel, slot); save(); m.remove(); draw(); };
+  $("#app").appendChild(m);
+}
+function pickHero(slot) {
+  const free = Object.keys(S.heroes).filter((id) => !S.team.includes(id));
+  if (!free.length) { paper(`<div class="center">Không còn đệ tử rảnh. Hãy <b>thu nhận đệ tử</b> ở Chợ › Đệ tử.</div>`, [["Đóng", "red", 0], ["Thu nhận", "", 1]]).then((r) => r === 1 && (location.href = "chieu-mo.html")); return; }
+  const m = document.createElement("div"); m.className = "mvmodal";
+  m.innerHTML = `<div class="paper"><div class="ptitle">Chọn đệ tử</div>${free.map((id) => { const h = HERO[id]; return `<div class="goldrow"><div class="por" style="background-image:url(${por(id)});border-color:${qColor(h.q)}"><span class="lv">${S.heroes[id].lv}</span></div><div class="grow"><h4>${h.name}</h4><div class="ds">${SECT[h.sect].name} · ${ROLES[h.role].name} · ${HQ[h.q].name}</div></div><button class="btn sm" data-id="${id}">Chọn</button></div>`; }).join("")}<div class="center mt"><button class="btn red" data-x="1">Hủy</button></div></div>`;
+  m.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.id) { S.team[slot] = b.dataset.id; sel = b.dataset.id; save(); show3d(sel); toast("Đã chọn vị trí ra trận cho đệ tử"); } m.remove(); draw(); };
+  $("#app").appendChild(m);
+}
+function listHeroes() {
+  const ids = Object.keys(S.heroes).sort((a, b) => HERO[b].q - HERO[a].q);
+  const m = document.createElement("div"); m.className = "mvmodal";
+  m.innerHTML = `<div class="paper"><div class="tabs"><button class="on">Đệ tử (${ids.length})</button><button id="tabTH">Tàn hồn</button></div><div id="dl">${ids.map((id) => { const h = HERO[id], inT = S.team.includes(id);
+    return `<div class="goldrow"><div class="por" style="background-image:url(${por(id)});border-color:${qColor(h.q)}"><span class="lv">${S.heroes[id].lv}</span></div><div class="grow"><h4>${h.name}</h4><div class="ds">${inT ? "Đang ra trận" : "Nghỉ ngơi"} · mảnh ${S.heroes[id].shards}</div></div><button class="btn sm" data-id="${id}">${inT ? "Xem" : "Ra trận"}</button></div>`; }).join("")}</div><div class="center mt"><button class="btn red" data-x="1">Đóng</button></div></div>`;
+  m.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.id === "tabTH") { m.querySelector("#dl").innerHTML = `<div class="small center mt">Tàn hồn (mảnh) dùng để thăng sao đệ tử. Trùng đệ tử khi thu nhận sẽ nhận tàn hồn.</div>`; return; }
+    if (b.dataset.id) { const id = b.dataset.id; if (!S.team.includes(id)) { const e2 = S.team.findIndex((x, i) => !x && i < slotsOpen); if (e2 >= 0) S.team[e2] = id; else toast("Đội đã đủ người"); save(); } sel = id; show3d(id); } m.remove(); draw(); };
+  $("#app").appendChild(m);
+}
+draw(); show3d(sel);
+if (S.bag.some((b) => b.kind === "equip") && !Object.values(S.heroes).some((h) => h.eq && Object.keys(h.eq).length)) guide("Trang bị vũ khí cho đệ tử ngay — bấm ô vũ khí bên phải.", document.querySelector('#colR [data-eq="vukhi"]'));
+window.READY = true;
+</script></body></html>

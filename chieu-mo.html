@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Thu nhận đệ tử</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#cm{position:absolute;inset:0;background:linear-gradient(#0003,#0006),url() center/cover;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:6px}
+#pavil{position:absolute;inset:0;background:linear-gradient(#0000 40%,#0008),url(assets/bg/city_quangtruong.jpg) center/cover;}
+#pavil::after{content:"Phục Hổ Lâu";position:absolute;left:50%;top:30%;transform:translateX(-50%);font:700 italic 22px "Noto Serif",serif;color:#fff;text-shadow:0 2px 4px #000}
+.cards{display:flex;gap:6px;padding:0 6px;position:relative}
+.cd{flex:1;border-radius:6px;background:linear-gradient(#2a6a7a,#123a46);border:3px solid #c8282a;box-shadow:0 0 0 2px #ffd66a,0 4px 10px #000a;padding:8px 4px 6px;text-align:center;position:relative}
+.cd::before{content:"";position:absolute;left:-6px;right:-6px;top:-10px;height:16px;background:linear-gradient(#e83a2a,#8a0a0a);border-radius:4px;box-shadow:0 2px 0 #5a0000}
+.cd .sil{font-size:64px;line-height:90px;filter:brightness(0) drop-shadow(0 0 6px #7ff0ff);opacity:.85}
+.cd .sil.q2{filter:brightness(0) drop-shadow(0 0 8px #c06bff)}.cd .sil.q3{filter:brightness(0) drop-shadow(0 0 8px #ffa23a)}
+.cd .qm{position:absolute;left:0;right:0;top:34px;font:900 40px serif;color:#e8f8ff;text-shadow:0 0 8px #000}
+.cd .tt{font:700 11px "Noto Serif",serif;color:#ffe9b0}.tier{display:inline-block;width:20px;height:20px;border-radius:50%;font:700 9px/20px sans-serif;color:#fff;margin:2px 1px}
+.cd .fr{font-size:10.5px;color:#fff;min-height:28px}.cd .btn{margin-top:4px;min-width:0;width:100%}
+#reveal{position:absolute;inset:0;z-index:70;display:none;background:radial-gradient(ellipse at 50% 40%,#2a3a6a,#0a0e1e 60%,#020308)}
+#reveal::before{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 20%,#fff,transparent),radial-gradient(2px 2px at 40% 70%,#aef,transparent),radial-gradient(1px 1px at 85% 60%,#fff,transparent),radial-gradient(1px 1px at 10% 80%,#fff,transparent);background-size:200px 200px;opacity:.8}
+#rv3{position:absolute;left:0;right:0;top:8%;height:58%;width:100%}#ovR{display:none}
+#rname{position:absolute;left:0;right:0;top:4%;text-align:center;font:700 italic 30px "Noto Serif",serif;color:#ffe9b0;text-shadow:0 0 12px #ffb03a,0 2px 0 #5a2a00}
+#rq{position:absolute;left:0;right:0;top:64%;text-align:center}
+#rgrid{position:absolute;left:0;right:0;top:70%;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 40px}#rgrid .por{width:52px;height:52px}
+#rok{position:absolute;left:50%;bottom:6%;transform:translateX(-50%)}
+</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, qColor, refreshTop } from "./js/shell.js";
+import { load, save, addHeroOrShards, addIngot, dq } from "./js/state.js";
+import { HEROES, HERO, HQ, SECT, ROLES } from "./js/data.js";
+const scr = mountShell({ nav: "cho" }); const S = load(); const C = S.char;
+const day = new Date().toISOString().slice(0, 10); S.rec ||= {}; if (S.rec.day !== day) S.rec = { day, free1: 0, t2: S.rec.t2 || 0, t3: S.rec.t3 || 0 };
+// 3 loại thu nhận như video: Bính-Ất miễn phí 5 lần/ngày · Ất-Giáp miễn phí mỗi 24h (200 KNB) · Ất-Giáp-thượng phẩm miễn phí mỗi 72h (500 KNB)
+const KINDS = [{ tiers: [0, 1], rates: [0.8, 0.2, 0, 0], label: ["Bính", "Ất"], free: () => S.rec.free1 < 5, freeTxt: () => `Miễn phí! Đã lấy ${S.rec.free1}/5 lần`, cost: 30 },
+  { tiers: [0, 1, 2], rates: [0.35, 0.5, 0.15, 0], label: ["Bính", "Ất", "Giáp"], free: () => Date.now() - S.rec.t2 > 864e5, freeTxt: () => Date.now() - S.rec.t2 > 864e5 ? "Miễn phí!" : cd(S.rec.t2 + 864e5) + " nữa sẽ được dùng miễn phí", cost: 200 },
+  { tiers: [1, 2, 3], rates: [0, 0.6, 0.32, 0.08], label: ["Ất", "Giáp", "Thượng"], free: () => Date.now() - S.rec.t3 > 3 * 864e5, freeTxt: () => Date.now() - S.rec.t3 > 3 * 864e5 ? "Miễn phí!" : cd(S.rec.t3 + 3 * 864e5) + " nữa sẽ được dùng miễn phí", cost: 500 }];
+const cd = (t) => { const s = Math.max(0, (t - Date.now()) / 1000); return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}s`; };
+scr.innerHTML = `<div id="cm"><div id="pavil"></div><div class="cards" id="cards"></div></div>
+  <div id="reveal"><canvas id="rv3"></canvas><div id="ovR"></div><div id="rname"></div><div id="rq"></div><div id="rgrid"></div><button class="btn red" id="rok">Nhận</button></div>`;
+const tierCol = ["#3ab02a", "#1a6ae0", "#c02ad0", "#e8700e"];
+function draw() {
+  $("#cards").innerHTML = KINDS.map((k, i) => `<div class="cd"><div class="sil q${i + 1}">🧍</div><div class="qm">?</div><div class="tt">Đệ tử phẩm chất</div>
+    <div>${k.label.map((l, j) => `<span class="tier" style="background:${tierCol[k.tiers[j]]}">${l}</span>`).join("")}</div>
+    <div class="fr">${k.freeTxt()}${k.free() ? "" : `<br>🔶 ${k.cost}`}</div><button class="btn sm" data-i="${i}">Thu Nhận</button></div>`).join("");
+  $("#cards").querySelectorAll("button").forEach((b) => (b.onclick = () => recruit(+b.dataset.i)));
+}
+setInterval(draw, 1000); draw();
+let W = null, actor = null;
+async function recruit(i) {
+  const k = KINDS[i];
+  if (k.free()) { if (i === 0) S.rec.free1++; if (i === 1) S.rec.t2 = Date.now(); if (i === 2) S.rec.t3 = Date.now(); }
+  else { if (C.ingot < k.cost) return paper(`<div class="center">Không đủ KNB (cần 🔶 ${k.cost}).</div>`, [["Đóng", "red", 0], ["Nạp", "", 1]]).then((r) => r === 1 && (location.href = "mong-minh-chu.html#goi")); addIngot(-k.cost); }
+  dq("recruit");
+  let r = Math.random(), q = 0; for (let j = 0; j < 4; j++) { if (r < k.rates[j]) { q = j; break; } r -= k.rates[j]; }
+  const pool = HEROES.filter((h) => h.q === q && !(S.heroes[h.id] && Math.random() < 0.4)), h = (pool.length ? pool : HEROES.filter((x) => x.q === q))[Math.floor(Math.random() * (pool.length || 1))];
+  const res = addHeroOrShards(h.id); save(); refreshTop(); clearGuide(); await reveal(h, res);
+}
+async function reveal(h, res) {
+  $("#reveal").style.display = "block"; $("#rname").textContent = h.name;
+  $("#rq").innerHTML = `<span class="tier" style="background:${qColor(h.q)};width:auto;padding:0 10px;border-radius:10px;font-size:12px">${HQ[h.q].name} · ${SECT[h.sect].name} · ${ROLES[h.role].name}</span> <span class="goldtx">${res.new ? "Thu nhận đệ tử mới!" : `Trùng đệ tử → +${res.shards} tàn hồn`}</span>`;
+  $("#rgrid").innerHTML = Object.keys(S.heroes).slice(0, 6).map((id) => `<div class="por" style="background-image:url(${por(id)});border-color:${id === h.id ? "#ffd66a" : qColor(HERO[id].q)};${id === h.id ? "box-shadow:0 0 12px #ffd66a" : ""}"></div>`).join("");
+  if (!W) { const { World } = await import("./js/world.js"); W = await World.create({ canvas: "rv3", overlay: "ovR", shadow: false, alpha: true, dpr: 1.25 }); W.scene.background.solidColor.set(0, 0, 0, 0); W.scene.fogMode = 0;
+    W.camFocus = { x: 0, z: 0, y: 0.2 }; Object.assign(W.view, { dist: 6.5, pitch: 6, yaw: 0 }); W.cam.fieldOfView = 34; W.sunFollow = false; W.scene.ambientLight.diffuseIntensity = 1.1; W.run(); }
+  await W.loadModels([h.model]); actor?.destroy(); W.actors = []; actor = W.spawn(h.model, { team: "n", hid: h.id, name: "", h: 2.1, x: 0, z: 0, maxHp: 1, tint: h.tint }); actor.ui.remove(); actor.ui = null; actor.face(0.3, true);
+  try { W.vfx.play(h.sect === "magiao" ? "thiennhan" : h.sect === "tieudao" ? "vodang" : h.sect, "buff", { caster: actor.e }); } catch {}
+  await new Promise((r) => ($("#rok").onclick = r)); $("#reveal").style.display = "none"; draw();
+  if (Object.keys(S.heroes).length >= 2 && S.guide < 5) { S.guide = 5; save(); guide("Ấn vào <b>Đội hình</b> rồi chọn vị trí ra trận cho đệ tử mới.", document.querySelector('#nav a[data-k="mphai"]')); }
+}
+if (Object.keys(S.heroes).length < 2) setTimeout(() => guide("Chiêu mộ đệ tử mới ngay — lần thu nhận đầu tiên miễn phí!", document.querySelector('#cards button')), 300);
+window.READY = true;
+</script></body></html>

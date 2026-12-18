@@ -1,0 +1,235 @@
+// Lưu trữ người chơi (localStorage) + công thức chỉ số. Dùng chung mọi trang.
+import { TITLES, MOUNT_BUFF, PET_BUFF, SECT, ITEMS, makeEquip, expNeed, MAX_LV, QUALITY, MAIN_QUESTS, DAILY_QUESTS, GUILD_SKILLS, VIP, SPAWN, HERO, HEROES, HQ, ROLES, FATES, RECRUIT, STAMINA_MAX, STAMINA_REGEN_MIN, heroUpCost, starCost, SECT_LEADER, LOCATIONS } from "./data.js";
+
+const KEY = "mvl_save_v1";
+let S = null;
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function blank() {
+  return { v: 1, account: null, server: null, char: null, created: Date.now(), playMs: 0, onlineDay: today(), onlineMin: 0, onlineClaimed: [],
+    bag: [], equip: {}, skills: [1, 1, 1, 1], quest: { main: 0, prog: 0, done: false }, daily: { day: today(), prog: {}, claimed: [] },
+    unlock: {}, guild: null, guildSkills: { atk: 0, hp: 0, def: 0 }, contrib: 0, arena: { pts: 1000, win: 0, lose: 0, today: 0 },
+    dungeon: { best: 0, clears: 0 }, checkin: { last: "", n: 0 }, codes: [], vipSpent: 0, kills: 0, mail: [], pos: { ...SPAWN }, settings: { shadow: true, auto: false, speed: 1 },
+    heroes: null, team: null, camp: { ch: 1, st: 1, stars: {} }, stamina: { v: 30, t: Date.now() }, trip: { li: 0, si: 0, stars: {}, wins: {} }, tactics: {}, guide: 0, news: [], title: null, mmc: { topup: 0, got: [], spentGot: [], card: {}, cardDay: {} }, chat: [], topVisit: { day: "", n: [] } };
+}
+export function load() {
+  if (S) return S;
+  try { S = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch { S = blank(); }
+  S = Object.assign(blank(), S);
+  if (S.daily.day !== today()) S.daily = { day: today(), prog: {}, claimed: [] }, S.arena.today = 0;
+  if (S.onlineDay !== today()) S.onlineDay = today(), S.onlineMin = 0, S.onlineClaimed = [];
+  if (S.char && !S.heroes) initHeroes();
+  if (S.team && S.team.includes("leader") && S.char) { const L = SECT_LEADER[S.char.sect]?.hero; if (L) { if (!S.heroes[L]) S.heroes[L] = { lv: S.char.lv, exp: 0, star: 1, shards: 0 }; const i = S.team.indexOf("leader"); if (S.team.includes(L)) S.team[i] = null; else S.team[i] = L; } else S.team[S.team.indexOf("leader")] = null; }
+  if (S.stamina && S.stamina.v > STAMINA_MAX) S.stamina.v = STAMINA_MAX;
+  return S;
+}
+export function save() { if (S) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.warn("Không lưu được", e); } }
+export function reset() { localStorage.removeItem(KEY); S = null; return load(); }
+export const st = () => load();
+
+/* -------------------------------------------------- tạo nhân vật */
+export function newChar(name, sect) {
+  const s = load();
+  s.char = { name, sect, lv: 1, exp: 0, gold: 500, ingot: 50, hp: null, mp: null };
+  s.bag = []; s.equip = {}; s.skills = [1, 1, 1, 1]; s.quest = { main: 0, prog: 0, done: false }; s.pos = { ...SPAWN };
+  s.equip.vukhi = makeEquip("vukhi", 1, 0); s.equip.ao = makeEquip("ao", 1, 0);
+  addItem("hp1", 10); addItem("mp1", 5); addItem("tp", 2);
+  s.camp = { ch: 1, st: 1, stars: {} }; s.trip = { li: 0, si: 0, stars: {}, wins: {} }; s.tactics = {}; s.guide = 0; s.stamina = { v: STAMINA_MAX, t: Date.now() }; s.char.gold = 10000; s.char.ingot = 200; initHeroes();
+  save(); return s.char;
+}
+
+/* -------------------------------------------------- chỉ số */
+export function stats(s = load()) {
+  const c = s.char, d = SECT[c.sect], L = c.lv - 1;
+  const o = { hp: d.base.hp + d.grow.hp * L, mp: d.base.mp + d.grow.mp * L, atk: d.base.atk + d.grow.atk * L, def: d.base.def + d.grow.def * L, crit: d.base.crit, speed: 5.2, range: d.range };
+  for (const it of Object.values(s.equip)) { if (!it) continue; const k = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) o[a] += v * k; }
+  if (s.guild) for (const g of GUILD_SKILLS) o[g.id] *= 1 + g.per * (s.guildSkills[g.id] || 0);
+  const vip = vipLv(s); o.atk *= 1 + vip * 0.02; o.hp *= 1 + vip * 0.02;
+  o.hp = Math.round(o.hp); o.mp = Math.round(o.mp); o.atk = Math.round(o.atk); o.def = Math.round(o.def); o.crit = Math.min(0.75, o.crit);
+  return o;
+}
+export const power = (s = load()) => { const o = stats(s); return Math.round(o.hp * 0.6 + o.mp * 0.2 + o.atk * 9 + o.def * 7 + o.crit * 3000 + s.skills.reduce((a, b) => a + b, 0) * 120); };
+export const vipLv = (s = load()) => VIP.reduce((v, need, i) => (s.vipSpent >= need ? i : v), 0);
+
+/* -------------------------------------------------- tiền + exp */
+export function addGold(n) { load().char.gold = Math.max(0, Math.round(load().char.gold + n)); }
+export function addIngot(n) { const s = load(); s.char.ingot = Math.max(0, Math.round(s.char.ingot + n)); if (n < 0) s.vipSpent += -n; }
+/** trả về số cấp vừa lên */
+export function addExp(n) {
+  const c = load().char; let up = 0; c.exp += Math.round(n);
+  while (c.lv < MAX_LV && c.exp >= expNeed(c.lv)) { c.exp -= expNeed(c.lv); c.lv++; up++; }
+  if (c.lv >= MAX_LV) c.exp = Math.min(c.exp, expNeed(c.lv));
+  if (up) { c.hp = null; c.mp = null; }
+  return up;
+}
+
+/* -------------------------------------------------- túi đồ */
+export const BAG_MAX = 60;
+export function count(id) { return load().bag.filter((b) => b.id === id).reduce((a, b) => a + b.n, 0); }
+export function addItem(id, n = 1) {
+  const s = load();
+  if (id === "equip") { for (let i = 0; i < n; i++) addEquip(makeEquip(null, s.char.lv)); return; }
+  const slot = s.bag.find((b) => b.id === id); if (slot) slot.n += n; else s.bag.push({ uid: "s_" + id, kind: "item", id, n });
+  if (s.quest && MAIN_QUESTS[s.quest.main]?.type === "collect" && MAIN_QUESTS[s.quest.main].item === id) questProgress("collect", id, 0);
+}
+export function addEquip(it) { const s = load(); if (s.bag.length >= BAG_MAX) { addGold(20); return false; } s.bag.push(it); return true; }
+export function useItem(id, n = 1) { const s = load(), b = s.bag.find((x) => x.id === id); if (!b || b.n < n) return false; b.n -= n; if (b.n <= 0) s.bag.splice(s.bag.indexOf(b), 1); return true; }
+export function removeUid(u) { const s = load(), i = s.bag.findIndex((x) => x.uid === u); if (i >= 0) return s.bag.splice(i, 1)[0]; return null; }
+export function equipItem(u) { const s = load(), it = removeUid(u); if (!it) return; const old = s.equip[it.slot]; s.equip[it.slot] = it; if (old) s.bag.push(old); }
+export function unequip(slot) { const s = load(), it = s.equip[slot]; if (!it || s.bag.length >= BAG_MAX) return false; delete s.equip[slot]; s.bag.push(it); return true; }
+/** phát thưởng: {exp,gold,ingot,items:[[id,n]],equip:[slot,q]} → mảng dòng mô tả */
+export function grant(r = {}) {
+  const s = load(), lines = []; let up = 0;
+  if (r.gold) { addGold(r.gold); lines.push(`🪙 ${r.gold.toLocaleString("vi-VN")} bạc`); }
+  if (r.ingot) { s.char.ingot += r.ingot; lines.push(`🔶 ${r.ingot} nguyên bảo`); }
+  for (const [id, n] of r.items || []) { addItem(id, n); lines.push(`${ITEMS[id].icon} ${ITEMS[id].name} ×${n}`); }
+  if (r.equip) { const it = makeEquip(r.equip[0], s.char.lv, r.equip[1]); addEquip(it); lines.push(`<span style="color:${QUALITY[it.q].color}">${it.name}</span>`); }
+  if (r.exp) { up = addExp(r.exp); lines.push(`✨ ${r.exp.toLocaleString("vi-VN")} kinh nghiệm`); }
+  return { lines, up };
+}
+export function openChest() {
+  if (!useItem("chest")) return null;
+  const s = load(), r = { gold: 200 + Math.round(Math.random() * 400), items: [["stone", 1 + Math.floor(Math.random() * 3)]] };
+  if (Math.random() < 0.6) r.equip = [null, Math.random() < 0.15 ? 3 : 2];
+  if (Math.random() < 0.3) r.items.push(["book", 1]);
+  return grant(r);
+}
+
+/* -------------------------------------------------- nhiệm vụ */
+export const curQuest = () => MAIN_QUESTS[load().quest.main] || null;
+/** gọi khi giết quái / nói chuyện / nhặt đồ. trả về true nếu nhiệm vụ chính vừa đủ điều kiện */
+export function questProgress(type, key, n = 1) {
+  const s = load(), q = curQuest(); let hit = false;
+  if (type === "kill") { s.kills++; dailyAdd("killany", null, 1); dailyAdd("kill", key, 1); }
+  if (type === "dungeon" || type === "arena" || type === "enhance") dailyAdd(type, null, n);
+  if (!q || s.quest.done) return false;
+  if (q.type === "kill" && type === "kill" && q.mob === key) { s.quest.prog = Math.min(q.n, s.quest.prog + n); hit = true; }
+  if (q.type === "collect" && (type === "collect" || type === "kill")) { s.quest.prog = Math.min(q.n, count(q.item)); hit = true; }
+  if (q.type === "talk" && type === "talk" && q.npc === key) { s.quest.prog = 1; hit = true; }
+  if (hit && s.quest.prog >= (q.n || 1)) { s.quest.done = true; return true; }
+  return false;
+}
+/** nộp nhiệm vụ chính → thưởng */
+export function questTurnIn() {
+  const s = load(), q = curQuest(); if (!q || !s.quest.done) return null;
+  if (q.type === "collect") useItem(q.item, q.n);
+  const g = grant(q.reward); for (const u of q.unlock || []) s.unlock[u] = true;
+  s.quest = { main: s.quest.main + 1, prog: 0, done: false };
+  const nq = curQuest(); if (nq && nq.type === "collect") s.quest.prog = Math.min(nq.n, count(nq.item)), s.quest.done = s.quest.prog >= nq.n;
+  return g;
+}
+function dailyAdd(type, key, n) {
+  const s = load();
+  for (const d of DAILY_QUESTS) if (d.type === type && (!d.mob || d.mob === key)) s.daily.prog[d.id] = Math.min(d.n, (s.daily.prog[d.id] || 0) + n);
+}
+export function dailyClaim(id) {
+  const s = load(), d = DAILY_QUESTS.find((x) => x.id === id);
+  if (!d || s.daily.claimed.includes(id) || (s.daily.prog[id] || 0) < d.n) return null;
+  s.daily.claimed.push(id); return grant(d.reward);
+}
+export function requireChar(to = "tao-nhan-vat.html") { const s = load(); if (!s.account) { location.href = "dang-nhap.html"; return null; } if (!s.char) { location.href = to; return null; } return s; }
+
+/* ================================================================ THẺ TƯỚNG (Mộng Võ Lâm) */
+export function initHeroes() {
+  const s = S || load(); const L = SECT_LEADER[s.char.sect]?.hero || HEROES.find((h) => h.sect === s.char.sect)?.id || "khatcai";
+  s.heroes = { [L]: { lv: Math.max(1, s.char.lv), exp: 0, star: 1, shards: 0 } };
+  s.team = [null, L, null, null, null, null];
+  if (!s.camp) s.camp = { ch: 1, st: 1, stars: {} }; if (!s.stamina) s.stamina = { v: STAMINA_MAX, t: Date.now() };
+}
+export function stamina() {
+  const s = load(), st = s.stamina, per = STAMINA_REGEN_MIN * 60000;
+  if (st.v < STAMINA_MAX) { const n = Math.floor((Date.now() - st.t) / per); if (n > 0) { st.v = Math.min(STAMINA_MAX, st.v + n); st.t += n * per; } } else st.t = Date.now();
+  return st.v;
+}
+export function useStamina(n) { stamina(); const s = load(); if (s.stamina.v < n) return false; if (s.stamina.v >= STAMINA_MAX) s.stamina.t = Date.now(); s.stamina.v -= n; return true; }
+const inTeam = (id) => (load().team || []).includes(id);
+export function fatesOf(id, team = load().team) { return FATES.filter((f) => (f.a === id || f.b === id) && team.includes(f.a) && team.includes(f.b)); }
+/** chỉ số chiến đấu của 1 đệ tử (hoặc "leader" = chưởng môn) */
+export function heroStats(id, team = load().team) {
+  const s = load();
+  if (id === "leader") { const o = stats(); return { id, name: s.char.name, sect: s.char.sect, lv: s.char.lv, hp: Math.round(o.hp * 1.6), atk: o.atk, def: o.def, spd: 100, crit: o.crit, q: 3, role: "dps", model: "hero", melee: SECT[s.char.sect].range < 4, skill: { name: SECT[s.char.sect].skills[3], kind: "all", mult: 1.3 + 0.05 * (s.skills[3] - 1) }, leader: true }; }
+  const h = HERO[id], my = s.heroes[id], R = ROLES[h.role], q = HQ[h.q].mul, lv = my.lv, k = q * (1 + 0.09 * (lv - 1)) * (1 + 0.22 * (my.star - 1));
+  const fate = fatesOf(id, team).length * 0.15;
+  const tb0 = TITLES.find((t) => t.id === s.title)?.buff || {}, mb = MOUNT_BUFF[s.ride] || {}, pb0 = PET_BUFF[s.pet] || {}, pk = 1 + 0.08 * ((s.pets?.[s.pet]?.lv || 1) - 1), tb = { atk: (tb0.atk || 0) + (mb.atk || 0) + (pb0.atk || 0) * pk, hp: (tb0.hp || 0) + (mb.hp || 0) + (pb0.hp || 0) * pk, def: (tb0.def || 0) + (pb0.def || 0) * pk }, bd = 1 + 0.02 * (my.bd || 0);
+  const eqs = { atk: 0, hp: 0, def: 0, crit: 0 }; for (const it of Object.values(my.eq || {})) { const pk = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) eqs[a] = (eqs[a] || 0) + v * pk; }
+  return { id, name: h.name, sect: h.sect, lv, star: my.star, q: h.q, role: h.role, model: h.model, tint: h.tint, melee: h.melee,
+    hp: Math.round((R.hp * k * (1 + fate) * bd + eqs.hp) * (1 + (tb.hp || 0))), atk: Math.round((R.atk * k * (1 + fate) * bd + eqs.atk) * (1 + (tb.atk || 0))), def: Math.round((R.def * k * bd + eqs.def) * (1 + (tb.def || 0))), spd: R.spd + h.q * 3, crit: 0.08 + h.q * 0.02 + eqs.crit, eq: my.eq || {}, skill: { ...h.skill, mult: h.skill.mult * (1 + 0.15 * ((my.sk || 1) - 1)), lv: my.sk || 1 }, fate, tactic: s.tactics?.[id] || "near" };
+}
+export const unitPower = (u) => Math.round(u.hp * 0.5 + u.atk * 8 + u.def * 6 + u.spd * 2);
+export function teamPower() { const s = load(); return (s.team || []).filter(Boolean).reduce((a, id) => a + unitPower(heroStats(id)), 0); }
+export function addHeroOrShards(id, shardsIfOwned = null) {
+  const s = load(), h = HERO[id];
+  if (!s.heroes[id]) { s.heroes[id] = { lv: 1, exp: 0, star: 1, shards: 0 }; return { new: true }; }
+  const n = shardsIfOwned ?? HQ[h.q].shards; s.heroes[id].shards += n; return { shards: n };
+}
+export function recruit(kind, times = 1) {
+  const s = load(), R = RECRUIT[kind], cost = R.price * times * (times === 10 ? 0.9 : 1);
+  if ((R.cur === "gold" ? s.char.gold : s.char.ingot) < cost) return null;
+  if (R.cur === "gold") addGold(-cost); else addIngot(-cost);
+  const out = [];
+  for (let i = 0; i < times; i++) {
+    let r = Math.random(), q = 0; for (let k = 0; k < 4; k++) { if (r < R.rates[k]) { q = k; break; } r -= R.rates[k]; }
+    if (times === 10 && i === 9 && !out.some((o) => o.q >= 2) && kind === "caocap") q = 2; // bảo hiểm
+    const pool = HEROES.filter((h) => h.q === q), h = pool[Math.floor(Math.random() * pool.length)];
+    out.push({ id: h.id, q, ...addHeroOrShards(h.id) });
+  }
+  return out;
+}
+export function heroLevelUp(id) { const s = load(), my = s.heroes[id], c = heroUpCost(my.lv); if (my.lv >= s.char.lv) return "cap"; if (s.char.gold < c) return "gold"; addGold(-c); my.lv++; return "ok"; }
+export function heroStarUp(id) { const s = load(), my = s.heroes[id], c = starCost(my.star, HERO[id].q); if (my.star >= 5) return "max"; if (my.shards < c) return "shards"; my.shards -= c; my.star++; return "ok"; }
+/** exp sau trận cho các đệ tử ra trận (không vượt cấp chưởng môn) */
+export function heroExp(ids, n) {
+  const s = load();
+  for (const id of ids) { if (id === "leader" || !s.heroes[id]) continue; const my = s.heroes[id]; my.exp += n;
+    while (my.lv < s.char.lv && my.exp >= expNeed(my.lv)) { my.exp -= expNeed(my.lv); my.lv++; } if (my.lv >= s.char.lv) my.exp = Math.min(my.exp, expNeed(my.lv)); }
+}
+
+/* ================================================================ v0.4 tiện ích */
+export function openBox(id) {
+  const s = load(), d = ITEMS[id]; if (!d) return null;
+  if (d.key && !useItem(d.key)) return { err: "Cần " + ITEMS[d.key].name };
+  if (!useItem(id)) return null;
+  const r = { gold: id === "ruongvang" ? 2000 + Math.round(Math.random() * 3000) : 500 + Math.round(Math.random() * 1000), items: [] };
+  const books = ["kanglong", "dauchuyen", "batphuong"];
+  if (Math.random() < (id === "ruongvang" ? 0.8 : 0.4)) r.items.push([books[Math.floor(Math.random() * 3)], 1]);
+  if (Math.random() < 0.5) r.items.push(["linhdan", 2]);
+  if (id === "ruongvang" && Math.random() < 0.35) r.equip = [null, Math.random() < 0.2 ? 3 : 2];
+  if (id === "ruongbaovat") { const pool = HEROES.filter((h) => h.q >= 1); const h = pool[Math.floor(Math.random() * pool.length)]; const x = addHeroOrShards(h.id, 10); const g = grant(r); g.lines.push(`🎴 ${h.name} ${x.new ? "gia nhập!" : "×10 mảnh"}`); return g; }
+  return grant(r);
+}
+export function useConsumable(id, n = 1) {
+  const s = load(), d = ITEMS[id]; let done = 0;
+  for (let i = 0; i < n; i++) { if (!count(id)) break;
+    if (d.stamina) { stamina(); useItem(id); s.stamina.v = Math.min(99, s.stamina.v + d.stamina); done++; }
+    else if (d.heroExp) { useItem(id); heroExp(s.team.filter(Boolean), d.heroExp); done++; }
+    else if (d.exp) { useItem(id); addExp(d.exp); done++; }
+    else break; }
+  return done;
+}
+export const tripKey = (li, si) => `${LOCATIONS[li].id}-${si}`;
+export function tripUnlocked(li, si) { const t = load().trip; return li < t.li || (li === t.li && si <= t.si); }
+/** dòng chữ chạy giả lập hoạt động người chơi khác */
+export function fakeNews() { const N = ["Thiên Long Huynh Đệ", "Kiều Vân", "Hỏa Long Gia", "Thái Cực Thành", "Bông Lai Kiếm Phái", "Đoàn Thạch Kiếm Phái", "Hàn Lâm Viện", "Phá Quân Nhai", "Tử Hà Kiếm Phái", "Trường Sinh Giáo"];
+  const P = ["Thần Mộc Đỉnh", "Vụ Trúc Cốc", "Cửu Lí Nhai", "Lan Cốc", "Thái Hồ", "Phong Linh Cốc", "Ngọc Truy Lâm", "Đào Hoa Đảo"];
+  const H = ["A Phi", "Kim Địch", "Hàn Sương Thủ", "Bích Nhân Phù", "Liên Tinh", "Lý Thu Thủy"]; const r = (a) => a[Math.floor(Math.random() * a.length)];
+  return [`${r(N)} sử dụng ${r([50, 300])} KNB quay Thần tài, nhận được ngay ${50 + Math.floor(Math.random() * 550)} KNB, lợi nhuận cực lớn`, `${r(N)} hành tẩu vượt qua giang hồ ${r(P)}.`, `${r(N)} mở bảo rương, bất ngờ nhận được võ lâm chí bảo ${r(H)}`, `${r(N)} miệt mài vạn dặm tìm kiếm, bất ngờ thu nhập được đệ tử ${r(H)}`][Math.floor(Math.random() * 4)]; }
+
+export const HERO_SLOTS = [["vukhi", "Vũ khí", "🗡️"], ["mu", "Nón", "🎩"], ["ao", "Áo", "🥋"], ["giay", "Giày", "👢"]];
+export function heroEquip(id, uid) { const s = load(), it = removeUid(uid); if (!it) return; const my = s.heroes[id]; my.eq ||= {}; const old = my.eq[it.slot]; my.eq[it.slot] = it; if (old) s.bag.push(old); }
+export function heroUnequip(id, slot) { const s = load(), my = s.heroes[id]; const it = my.eq?.[slot]; if (!it) return; delete my.eq[slot]; s.bag.push(it); }
+export const teamSlots = () => Math.min(6, 2 + Math.floor(load().char.lv / 4));
+
+/* ---------- v0.5 */
+export const titlesOwned = () => { const s = load(); return TITLES.filter((t) => { try { return t.test(s); } catch { return false; } }); };
+/** bồi dưỡng tư chất: mỗi bậc +2% chỉ số, tốn Bồi Dưỡng Đan = 5*(bậc+1) */
+export const nurtureCost = (b) => 5 * (b + 1);
+export function nurture(id) { const s = load(), my = s.heroes[id], c = nurtureCost(my.bd || 0); if ((my.bd || 0) >= 20) return "max"; if (!useItem("boiduong", c)) return "item"; my.bd = (my.bd || 0) + 1; return "ok"; }
+/** đổi đệ tử (truyền thừa): hoán đổi cấp, kinh nghiệm, bồi dưỡng, bí kíp giữa 2 đệ tử; tốn 50 KNB */
+export function swapHeroes(a, b) { const s = load(); if (s.char.ingot < 50) return "knb"; addIngot(-50); const A = s.heroes[a], B = s.heroes[b];
+  for (const k of ["lv", "exp", "bd", "sk"]) [A[k], B[k]] = [B[k], A[k]]; return "ok"; }
+/** Bí Tịch Phong Vân: chọn 1 trong 3 bí kíp */
+export function pickBook(book) { if (!useItem("bitich")) return false; addItem(book, 1); return true; }
+/** nạp giả lập (prototype không có thanh toán thật) */
+export function mockTopup(knb) { const s = load(); s.char.ingot += knb; s.mmc.topup += knb; save(); }
+/** đếm việc hằng ngày cho Nhiệm vụ (bản MVL) */
+export function dq(type, n = 1) { const s = load(), d = new Date().toISOString().slice(0, 10); if (!s.dq || s.dq.day !== d) s.dq = { day: d, got: [] }; s.dq[type] = (s.dq[type] || 0) + n; }

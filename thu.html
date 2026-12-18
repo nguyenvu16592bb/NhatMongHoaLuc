@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Thư</title><link rel="stylesheet" href="css/mvl.css">
+<style>#th{position:absolute;inset:0;background:linear-gradient(#bfe8f0,#e8f4f0 40%,#a8d0d8);display:flex;flex-direction:column}#list{flex:1;overflow-y:auto;padding:6px}
+.mail{background:linear-gradient(#f3dca8,#e0bd80);border:2px solid #c8a05a;border-radius:6px;padding:8px;margin-bottom:8px;color:#4a2a00;font-size:12px}.mail .tm{font-size:10.5px;color:#8a6a4a}</style></head><body>
+<script type="module">
+import { mountShell, $, toast, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant } from "./js/state.js";
+const scr = mountShell({ nav: "hthanh" }); const S = load(); let tab = "pt";
+if (!S.mailInit2) { S.mailInit2 = true; S.mail = [...(S.mail || []), { id: 11, kind: "pt", title: "Quà tặng tân thủ", body: "Bạc x20000, KNB x200, Rương vàng x10, Chìa khóa rương vàng x10, Gà quay x5.", r: { gold: 20000, ingot: 200, items: [["ruongvang", 10], ["chiakhoa", 10], ["gaquay", 5]] } },
+  { id: 12, kind: "pt", title: "Mộng Minh Chủ", body: "Đền bù bảo trì: KNB x100, Bí Tịch Phong Vân x5.", r: { ingot: 100, items: [["kanglong", 2], ["dauchuyen", 2], ["batphuong", 1]] } },
+  { id: 13, kind: "ht", title: "Hệ thống", body: "Chào mừng chưởng môn gia nhập giang hồ! Hãy hành tẩu, thu nhận đệ tử và tranh hùng Luận Kiếm." }]; save(); }
+scr.innerHTML = `<div id="th"><div class="tabs"><button data-t="ht">Hệ thống</button><button data-t="pt">Phần thưởng</button><button data-t="tn">Tin nhắn</button><button data-t="moi" style="margin-left:auto">Thư mới</button></div><div id="list"></div></div>`;
+function draw() {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  const L = (S.mail || []).filter((m) => (m.kind || "pt") === tab);
+  $("#list").innerHTML = L.length ? L.map((m) => `<div class="mail"><b>${m.title}</b><div>${m.body}</div><div class="row mt"><span class="tm grow">${tab === "pt" ? "11 phút trước" : "Hệ thống"}</span>${m.r ? `<button class="btn sm" data-id="${m.id}">Nhận thưởng</button>` : ""}</div></div>`).join("") : `<div class="center mt" style="color:#3a5a6a">Không có thư.</div>`;
+  $("#list").onclick = async (e) => { const b = e.target.closest("button[data-id]"); if (!b) return; const m = S.mail.find((x) => x.id == b.dataset.id); S.mail = S.mail.filter((x) => x !== m); save(); await rewardPopup(grant(m.r).lines); refreshTop(); draw(); };
+}
+document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { if (b.dataset.t === "moi") return toast("Chức năng gửi thư cần máy chủ (Phase 5)"); tab = b.dataset.t; draw(); }));
+draw();
+</script></body></html>

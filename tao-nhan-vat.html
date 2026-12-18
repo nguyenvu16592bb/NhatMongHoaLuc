@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Chọn phe phái</title><link rel="stylesheet" href="css/mvl.css">
+<style>#app{background:#000}
+#step1{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+#step1 h2{font:700 italic 24px "Brush Script MT","Noto Serif",serif;color:#ff8a3a;text-shadow:0 0 8px #c82a0a;margin:0}
+.flags{display:flex;gap:40px}.flag{cursor:pointer;text-align:center;transition:transform .2s}.flag:hover{transform:scale(1.08)}
+.flag .bn{width:92px;height:110px;margin:auto;clip-path:polygon(0 0,100% 0,100% 82%,50% 100%,0 82%);display:flex;align-items:center;justify-content:center;font:900 40px "Noto Serif",serif;color:#ffe14a;text-shadow:0 2px 0 #000;border-top:8px solid #ffd66a}
+.flag.c .bn{background:linear-gradient(#e8401a,#8a0a00)}.flag.t .bn{background:linear-gradient(#2a8a3a,#0a3a14)}
+.flag b{display:block;margin-top:6px;font:700 italic 20px "Brush Script MT","Noto Serif",serif;color:#fff}
+#step2{position:absolute;inset:0;display:none;flex-direction:column;padding:10px 0;gap:12px}
+#step2 .top{display:flex;justify-content:space-around}#step2 .top .flag .bn{width:54px;height:64px;font-size:22px}.flag.dim{opacity:.4}
+.sc{position:relative;margin:0 6px;height:120px;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);cursor:pointer;display:flex;align-items:center;transition:transform .15s}
+.sc:active{transform:scale(.98)}.sc.sel{outline:3px solid #fff;filter:brightness(1.15)}
+.sc .ph{width:110px;height:120px;flex:none;background:center/cover;mask-image:linear-gradient(90deg,#000 70%,transparent)}
+.sc .tx{padding:6px 14px 6px 4px;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}.sc .tx b{display:block;font:700 italic 22px "Noto Serif",serif;color:#fff;text-shadow:0 2px 2px #000;text-align:right}
+.sc .tx em{color:#ffe14a;font-style:normal}
+#step3{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#0008}
+#step3 .paper{width:92%;padding:14px}.in{width:100%;height:34px;border-radius:17px;border:2px solid #6a3a14;background:#3a1a08;color:#fff;font:700 13px sans-serif;text-align:center}
+#reveal{position:absolute;inset:0;display:none;z-index:20;background:radial-gradient(ellipse at 50% 45%,#ffffffcc 0,#c8b8ff66 12%,transparent 30%),radial-gradient(ellipse at 30% 30%,#6a3ad0aa,transparent 50%),radial-gradient(ellipse at 70% 70%,#2a5ad0aa,transparent 55%),linear-gradient(#0a0624,#1a0a3a 50%,#06021a)}
+#stars{position:absolute;inset:0;width:100%;height:100%}#rv3{position:absolute;left:0;right:0;top:12%;height:56%;width:100%}#rov{display:none}
+#reveal h3{position:absolute;left:0;right:0;top:5%;margin:0;text-align:center;font:900 italic 30px "Brush Script MT","Noto Serif",serif;color:#fff;text-shadow:0 0 10px #a8f,0 2px 0 #3a0a6a}
+#reveal .ds{position:absolute;left:8%;right:8%;bottom:16%;text-align:center;color:#e8e0ff;font:12.5px/1.45 "Noto Serif",serif;text-shadow:0 1px 3px #000}
+#reveal .go{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);min-width:120px;background:linear-gradient(#ffb0d8,#e8408a);color:#fff;border-color:#ffe0f0}
+#reveal .bk{position:absolute;right:8px;top:8px}
+</style></head><body>
+<div id="bgBlur"></div><div id="app">
+  <div id="step1"><h2>Chọn phe phái nhờ tương trợ</h2><div class="flags"><div class="flag c" data-f="chinh"><div class="bn">正</div><b>Chính phái</b></div><div class="flag t" data-f="ta"><div class="bn">邪</div><b>Tà phái</b></div></div></div>
+  <div id="step2"><div class="top"><div class="flag c" data-f="chinh"><div class="bn">正</div></div><div class="flag t" data-f="ta"><div class="bn">邪</div></div></div><div id="cards"></div></div>
+  <div id="reveal"><canvas id="stars"></canvas><canvas id="rv3"></canvas><div id="rov"></div><h3 id="rvN"></h3><div class="ds" id="rvD"></div><button class="btn sm bk" id="rvB">Quay lại</button><button class="btn go" id="rvG">Chọn</button></div>
+  <div id="step3"><div class="paper"><div class="small" style="font:700 13px 'Noto Serif',serif">Mời chưởng môn đặt tên môn phái :</div>
+    <div class="row mt"><input class="in grow" id="nm" maxlength="14"><button class="btn sm" id="rnd">Ngẫu nhiên</button></div>
+    <div class="row mt"><span class="grow" style="font:700 12px 'Noto Serif',serif">Nhập mã giới thiệu ( nếu có )</span><input class="in" style="width:110px" id="ref"></div>
+    <div class="row mt"><span style="font:700 12px 'Noto Serif',serif">Được nhận ngay :</span><div class="ico">🎴</div><div class="ico">🔶<span class="badge">200</span></div><div class="ico">⚪<span class="badge">1v</span></div></div>
+    <div class="center mt"><button class="btn" id="ok">Đồng ý</button></div></div></div>
+</div>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { load, save, newChar } from "./js/state.js";
+import { FACTIONS, SECT, SECT_LEADER, HERO } from "./js/data.js";
+const S = load(); if (!S.account) location.href = "dang-nhap.html"; const $ = (s) => document.querySelector(s);
+let fac = null, sect = null;
+const pick = (f) => { fac = f; $("#step1").style.display = "none"; $("#step2").style.display = "flex"; document.querySelectorAll("#step2 .flag").forEach((x) => x.classList.toggle("dim", x.dataset.f !== f)); draw(); };
+document.querySelectorAll(".flag").forEach((x) => (x.onclick = () => pick(x.dataset.f)));
+const BG = ["linear-gradient(90deg,#0a5a8a,#1a9ad0 60%,#7ad8ff)", "linear-gradient(90deg,#a84a0a,#f08a1a 60%,#ffc85a)", "linear-gradient(90deg,#3a6a0a,#7ab02a 60%,#c8e86a)"];
+function draw() {
+  $("#cards").innerHTML = FACTIONS[fac].sects.map((id, i) => { const L = SECT_LEADER[id], h = HERO[L.hero];
+    return `<div class="sc ${sect === id ? "sel" : ""}" data-id="${id}" style="background:${BG[i]};margin-top:${i ? 6 : 0}px"><div class="ph" style="background-image:url(assets/portraits/${L.hero}.png)"></div><div class="tx"><b>${SECT[id].name}</b><em>${h.name}</em> - ${L.text.split(" - ")[1]}</div></div>`; }).join("");
+  document.querySelectorAll(".sc").forEach((c) => (c.onclick = () => { sect = c.dataset.id; draw(); reveal(sect); }));
+}
+/* màn ra mắt chưởng môn trên nền tinh vân (giống video) */
+let V = null; function stars() { const c = $("#stars"), W = (c.width = c.clientWidth), H = (c.height = c.clientHeight), g = c.getContext("2d");
+  for (let i = 0; i < 260; i++) { const r = Math.random() * 1.6; g.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.7})`; g.beginPath(); g.arc(Math.random() * W, Math.random() * H, r, 0, 7); g.fill(); }
+  const rg = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, W * 0.5); rg.addColorStop(0, "rgba(255,255,255,.55)"); rg.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = rg; g.fillRect(0, 0, W, H); }
+async function reveal(id) { const L = SECT_LEADER[id], h = HERO[L.hero]; $("#reveal").style.display = "block"; stars();
+  $("#rvN").textContent = h.name; $("#rvD").innerHTML = `${L.text}<br><b style="color:#ffe14a">${SECT[id].name}</b> · tuyệt kỹ ${h.skill.name}`;
+  try { if (!V) { const { heroViewer } = await import("./js/hero3d.js"); V = await heroViewer("rv3", "rov", 6.4); } await V.show(L.hero); } catch (e) { console.warn(e); } }
+$("#rvB").onclick = () => ($("#reveal").style.display = "none");
+$("#rvG").onclick = () => { $("#reveal").style.display = "none"; $("#step3").style.display = "flex"; };
+const A = ["Bạch Long", "Thiên Long", "Thất Sát", "Phong Vân", "Hàn Lâm", "Phá Quân", "Tử Hà", "Đoàn Thạch", "Bông Lai", "Thái Cực"], B = ["Đạo", "Môn", "Kiếm Phái", "Thành", "Viện", "Giáo", "Cung", "Nhai"];
+$("#rnd").onclick = () => ($("#nm").value = A[Math.floor(Math.random() * A.length)] + " " + B[Math.floor(Math.random() * B.length)]); $("#rnd").onclick();
+$("#ok").onclick = () => { const n = $("#nm").value.trim(); if (n.length < 2) return; newChar(n, sect); S.refCode = $("#ref").value.trim(); save(); location.href = "thanh-chinh.html"; };
+</script><script type="module">import { Audio } from "./js/audio.js"; Audio.bgm("city");</script></body></html>

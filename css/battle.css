@@ -1,0 +1,24 @@
+/* HUD trận đấu kiểu video Mộng Võ Lâm */
+#bt{position:fixed;inset:0;z-index:15;pointer-events:none;display:none}#bt>*{pointer-events:auto}
+#dim{position:fixed;inset:0;z-index:6;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 0,#000a 55%,#000d 100%);opacity:0;transition:opacity .25s}
+#dim.on{opacity:1}
+#bTime{position:fixed;left:50%;top:58px;transform:translateX(-50%);font:700 13px sans-serif;background:#0008;border-radius:10px;padding:2px 10px;color:#ffe9b0}
+#bar2{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:6px;padding:0 6px 4px;background:linear-gradient(#0000,#000c 40%)}
+.side{flex:1;min-width:0}.side.r{text-align:right}
+.kt{font:900 italic 17px "Noto Serif","Times New Roman",serif;color:#ffd23a;text-shadow:0 0 6px #ff6a00,0 2px 0 #5a1a00;letter-spacing:1px;display:flex;align-items:center;gap:6px}
+.side.r .kt{justify-content:flex-end}
+.kt .kb{flex:1;max-width:120px;height:6px;background:#000;border:1px solid #8a5a1a;border-radius:3px;overflow:hidden}.kt .kb i{display:block;height:100%;background:linear-gradient(90deg,#ff8a1a,#ffe14a)}
+.tn{font:700 12.5px sans-serif;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tn small{color:#ffe9b0;margin:0 4px}
+.thp{height:10px;background:#111;border:1px solid #6a4a1a;border-radius:2px;overflow:hidden;margin-top:2px}.thp i{display:block;height:100%;transition:width .2s}
+.side.l .thp i{background:linear-gradient(#7aff4a,#1a9a0a)}.side.r .thp i{background:linear-gradient(#ff5a3a,#a00a0a);margin-left:auto}
+#apche{flex:none;width:34px;height:42px;margin-bottom:14px;background:linear-gradient(#c8201a,#7a0a0a);border:1px solid #ffb08a;border-radius:4px;color:#fff;font:900 13px/1.05 "Noto Serif",serif;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:0 0 8px #f004;visibility:hidden}
+#spdB{position:fixed;right:10px;bottom:62px;width:46px;height:46px;border-radius:50%;padding:0;background:radial-gradient(#5a0a2a,#2a0010);border:2px solid #ff6ab0;color:#fff;font:900 italic 18px serif;box-shadow:0 0 8px #ff3a8a88}
+#bBtns{position:fixed;right:8px;top:58px;display:flex;flex-direction:column;gap:6px}#bBtns button{font-size:12px;padding:5px 9px}#bBtns button.on{background:linear-gradient(#2f9a72,#1a5e44);border-color:#7ff0c4}
+#por{position:fixed;left:6px;bottom:66px;display:flex;gap:5px;flex-wrap:wrap;max-width:60vw}
+.pt{width:44px;height:44px;border-radius:50%;border:2px solid #6a5a3a;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;font:700 11px serif;color:#fff;text-shadow:0 1px 2px #000;background:#222}
+.pt svg{position:absolute;inset:-4px;width:52px;height:52px;transform:rotate(-90deg)}.pt.full{border-color:#ffd23a;box-shadow:0 0 12px #ffd23a;animation:ptp 0.8s infinite}
+@keyframes ptp{50%{box-shadow:0 0 20px #ffd23a}}.pt.q{border-color:#7ff0c4}.pt.dead{filter:grayscale(1);opacity:.4}
+#skName{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:12;font:900 italic 40px "Noto Serif","Times New Roman",serif;color:#c46cff;-webkit-text-stroke:1px #fff;text-shadow:0 0 14px #b04dff,0 0 28px #6a1aff,0 3px 0 #2a0050;pointer-events:none;white-space:nowrap;display:none}
+#skName small{display:block;font:700 14px sans-serif;color:#fff;-webkit-text-stroke:0;text-align:center;text-shadow:0 1px 3px #000}
+#bLog{position:fixed;left:8px;top:96px;width:min(52vw,280px);font-size:11px;text-shadow:0 1px 2px #000;pointer-events:none;opacity:.85}
+@media (max-width:640px){#skName{font-size:28px}.kt{font-size:14px}}

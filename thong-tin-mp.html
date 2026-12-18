@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Thông tin môn phái</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#mp{position:absolute;inset:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 42%,#d8fbff 0,#7ad8e8 30%,#2a9ab8 62%,#0e5a7a)}
+#mp::before{content:"";position:absolute;left:50%;top:40%;width:420px;height:420px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ffffff22 0 6deg,#ffffff00 6deg 18deg);border-radius:50%;animation:spin 40s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#hd{text-align:center;position:relative;z-index:2}#hd .t{font:700 italic 21px "Noto Serif",serif;color:#5a1a3a;text-shadow:0 0 4px #fff}#hd .s{font-size:11.5px;color:#0a2a3a;font-weight:700}
+#row{display:flex;gap:4px;justify-content:center;padding:4px;position:relative;z-index:2}#row .por{width:48px;height:48px;cursor:pointer}#row .por.sel{border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}
+#mid{flex:1;position:relative}#v3{position:absolute;left:18%;width:64%;top:0;height:100%}#ov2{display:none}
+.col{position:absolute;top:6px;display:flex;flex-direction:column;gap:7px;z-index:2}.col.l{left:6px}.col.r{right:6px}
+.slotb{width:44px;height:44px;border-radius:8px;border:2px solid #ffe9a0;background:linear-gradient(#ffd66a,#d89a1a);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 2px 4px #0006}.slotb.has{background:radial-gradient(#5a3a7a,#2a1a3a)}
+#hn{position:absolute;left:0;right:0;bottom:4px;text-align:center;z-index:2;font:700 italic 19px "Noto Serif",serif;color:#5a1a3a;text-shadow:0 0 4px #fff}
+#st{margin:0 6px 4px;padding:6px;position:relative;z-index:2}#st table{width:100%;font:700 12px sans-serif;color:#3a1a00}
+</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, por, qColor, toast } from "./js/shell.js";
+import { HERO, HQ, ROLES, SECT } from "./js/data.js";
+import { fakeSect } from "./js/fakesects.js";
+import { heroViewer } from "./js/hero3d.js";
+const scr = mountShell({ nav: "hdong", sub: "top-mon-phai.html" });
+const F = fakeSect(+(new URLSearchParams(location.search).get("i") || 0));
+scr.innerHTML = `<div id="mp"><div id="hd"><div class="t">Thông tin môn phái</div><div class="s">${F.name} · Cấp ${F.lv} · Lực chiến ${fmt(F.power)} · VIP ${F.vip} · Bang: ${F.guild}</div></div><div id="row"></div>
+  <div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div class="col l" id="cl"></div><div class="col r" id="cr"></div><div id="hn"></div></div><div id="st" class="paper"></div>
+  <div class="center" style="padding:4px 0 6px;position:relative;z-index:2"><button class="btn blue sm" id="pk">Luận kiếm</button> <button class="btn sm" id="fr">Kết bạn</button> <button class="btn red sm" onclick="history.back()">Đóng</button></div></div>`;
+const V = await heroViewer("v3", "ov2"); let sel = 0;
+function draw() { const u = F.team[sel], h = HERO[u.id];
+  $("#row").innerHTML = F.team.map((t, i) => `<div class="por ${i === sel ? "sel" : ""}" data-i="${i}" style="background-image:url(${por(t.id)});border-color:${qColor(HERO[t.id].q)}"><span class="lv">${t.lv}</span></div>`).join("");
+  $("#cl").innerHTML = `<div class="slotb" style="background:radial-gradient(#ff9a3a,#a81a0a)">💥</div>` + [0, 1, 2].map((k) => `<div class="slotb ${k < u.star - 2 ? "has" : ""}">📕</div>`).join("");
+  $("#cr").innerHTML = ["🗡️", "🎩", "🥋", "👢"].map((ic, k) => `<div class="slotb ${k < u.eq ? "has" : ""}">${ic}</div>`).join("");
+  $("#hn").innerHTML = `${h.name} <span style="color:${qColor(h.q)};font-size:13px">${HQ[h.q].name}</span> <span class="stars" style="font-size:13px">${"★".repeat(u.star)}</span>`;
+  $("#st").innerHTML = `<table><tr><td>❤️ Sinh lực</td><td>${fmt(u.hp)}</td><td>⚔️ Công</td><td>${fmt(u.atk)}</td></tr><tr><td>🧱 Thủ</td><td>${fmt(u.def)}</td><td>💨 Tốc</td><td>${(u.spd / 100).toFixed(2)}</td></tr><tr><td>🎯 Bạo kích</td><td>${(u.crit * 100).toFixed(1)}%</td><td>🏷️</td><td>${ROLES[h.role].name} · ${SECT[h.sect].name}</td></tr></table><div class="small center">Tuyệt kỹ: <b>${h.skill.name}</b></div>`;
+  $("#row").querySelectorAll(".por").forEach((e) => (e.onclick = () => { sel = +e.dataset.i; draw(); V.show(F.team[sel].id); })); }
+draw(); V.show(F.team[0].id);
+$("#pk").onclick = () => (location.href = "loi-dai.html"); $("#fr").onclick = () => toast("Đã gửi lời mời kết bạn tới " + F.name);
+window.READY = true;
+</script></body></html>

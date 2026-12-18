@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Top Môn Phái</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#bg{position:absolute;inset:0;background:linear-gradient(#2a8aa8,#0e3a4a 40%,#0a2028)}
+#ban{margin:8px auto 4px;width:78%;height:38px;display:flex;align-items:center;justify-content:center;font:900 italic 22px "Noto Serif",serif;color:#ffe9b0;text-shadow:0 2px 0 #5a0a00;background:linear-gradient(90deg,transparent,#a81a0a 12%,#e8400e 50%,#a81a0a 88%,transparent);position:relative}
+#list{position:absolute;top:56px;left:0;right:0;bottom:30px;overflow-y:auto;padding:0 6px}
+.tr{display:flex;align-items:center;gap:8px;margin:6px 0;padding:6px 8px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(90deg,#f6e6bf,#e4c992);color:#3a1a00;cursor:pointer}
+.tr.me{background:linear-gradient(90deg,#ffe07a,#ffb02a)}
+.tr .rk{width:26px;text-align:center;font:900 16px serif;color:#c8200e}.tr .nm{font:700 13px "Noto Serif",serif}.tr .sm{font-size:11px;color:#6a4a2a}
+.gift{width:38px;height:38px;border-radius:6px;border:2px solid #ffd66a;background:radial-gradient(#ff5a3a,#a81a0a);font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer}.gift.off{filter:grayscale(1);opacity:.55}
+#foot{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:11.5px;color:#e8f6ff}
+</style></head><body>
+<script type="module">
+import { mountShell, $, fmt, por, toast, rewardPopup } from "./js/shell.js";
+import { load, save, grant, teamPower } from "./js/state.js";
+import { fakeSect } from "./js/fakesects.js";
+const scr = mountShell({ nav: "hdong", sub: "top-mon-phai.html" }); const S = load(), C = S.char, day = new Date().toISOString().slice(0, 10);
+S.topVisit ||= { day: "", n: [] }; if (S.topVisit.day !== day) S.topVisit = { day, n: [] };
+const L = Array.from({ length: 30 }, (_, i) => fakeSect(i)); const me = { me: 1, name: C.name, lv: C.lv, exp: C.exp, power: teamPower(), team: S.team.filter(Boolean).map((id) => ({ id })) };
+const all = [...L, me].sort((a, b) => b.lv - a.lv || b.exp - a.exp);
+scr.innerHTML = `<div id="bg"></div><div id="ban">Top Môn Phái</div><div id="list"></div><div id="foot">Thăm bái môn phái top nhận quà · còn ${5 - S.topVisit.n.length}/5 lượt hôm nay</div>`;
+$("#list").innerHTML = all.map((s, r) => `<div class="tr ${s.me ? "me" : ""}" data-i="${s.me ? "me" : s.i}"><div class="rk">${r + 1}</div><div class="por" style="background-image:url(${por(s.team[0]?.id || "phuongchan")})"></div>
+  <div class="grow"><div class="nm">${s.name}</div><div class="sm">Cấp ${s.lv} · EXP ${fmt(s.exp)}<br>Lực chiến ${fmt(s.power)}</div></div>${s.me ? "" : `<div class="gift ${S.topVisit.n.includes(s.i) ? "off" : ""}" data-g="${s.i}">🎁</div>`}</div>`).join("");
+$("#list").onclick = async (e) => { const g = e.target.closest("[data-g]");
+  if (g) { const i = +g.dataset.g; if (S.topVisit.n.includes(i)) return toast("Đã thăm bái môn phái này"); if (S.topVisit.n.length >= 5) return toast("Hết lượt thăm bái hôm nay");
+    S.topVisit.n.push(i); const r = grant({ gold: 2000 + Math.round(Math.random() * 3000), items: Math.random() < 0.4 ? [["gaquay", 1]] : [["linhdan", 5]] }); save(); g.classList.add("off"); $("#foot").textContent = `Thăm bái môn phái top nhận quà · còn ${5 - S.topVisit.n.length}/5 lượt hôm nay`;
+    return rewardPopup(r.lines, "Thăm bái", `Chưởng môn thăm bái ${L[i].name}`); }
+  const t = e.target.closest(".tr"); if (t) location.href = t.dataset.i === "me" ? "doi-hinh.html" : "thong-tin-mp.html?i=" + t.dataset.i; };
+</script></body></html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Mộng Minh Chủ</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#3a7a8a,#0a1a22)}
+#box{position:absolute;inset:6px;display:flex;flex-direction:column;padding:6px 8px 8px}
+#box .hd{display:flex;align-items:center;gap:6px}#box .hd .t{flex:1;text-align:center;font:700 italic 19px "Noto Serif",serif;color:#5a2a0a}
+#x{width:26px;height:26px;border-radius:4px;background:linear-gradient(#ff6a4a,#b8140a);color:#fff;font:900 16px sans-serif;border:1px solid #ffd0c0;cursor:pointer}
+.bt{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.bt button{flex:1 0 30%;height:24px;border-radius:4px;border:1px solid #d0f0ff;color:#fff;font:700 11px "Noto Serif",serif;background:linear-gradient(#6ab8f0,#1a5ab0);cursor:pointer}
+.bt button.on{background:linear-gradient(#ffd07a,#e8820e);color:#5a2a00;border-color:#fff3c0}
+#body{flex:1;overflow-y:auto}
+.ms{display:flex;align-items:center;gap:6px;background:#fff8e8;border:1px solid #c8a06a;border-radius:4px;padding:6px;margin:5px 0;font-size:11.5px}
+.ms .rw{flex:1}.ms b{color:#c8200e}
+.bar{height:10px;background:#5a3a1a;border-radius:5px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:linear-gradient(#ffd66a,#e8820e)}
+.packs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.pk{border:2px solid #d0f0ff;border-radius:8px;background:linear-gradient(#6ab8f0,#1a5ab0);color:#fff;text-align:center;padding:6px;cursor:pointer;box-shadow:0 2px 0 #0a2a6a}
+.pk b{display:block;font:800 15px sans-serif;color:#ffe14a;text-shadow:0 1px 2px #000}
+.card{border:2px solid #c8a06a;border-radius:6px;background:#fff3d8;padding:8px;margin:6px 0}
+.card h4{margin:0;color:#c8200e;font:700 italic 15px "Noto Serif",serif}
+.rk{display:flex;gap:6px;padding:4px 6px;background:#fff;border-radius:3px;margin:3px 0;font-size:11.5px}.rk span:first-child{width:22px;font-weight:800;color:#c8200e}
+</style></head><body>
+<script type="module">
+import { mountShell, $, fmt, paper, toast, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant, mockTopup, vipLv } from "./js/state.js";
+import { ITEMS, MMC_TOPUP, MMC_SPEND, MMC_PACKS, MMC_CARDS, SECT_NAMES } from "./js/data.js";
+const scr = mountShell({ nav: "skien", sub: "mong-minh-chu.html" }); const S = load(), M = S.mmc, C = S.char; M.got ||= []; M.spentGot ||= []; M.card ||= {}; M.cardDay ||= {};
+const today = new Date().toISOString().slice(0, 10);
+scr.innerHTML = `<div id="bg"></div><div id="box" class="paper"><div class="hd"><span class="btn blue sm" style="pointer-events:none">VIP ${vipLv()}</span><div class="t">Mộng Minh Chủ</div><button id="x">✕</button></div>
+  <div class="bt" id="tabs">${[["nap", "Tích nạp"], ["tieu", "Tiêu phí"], ["goi", "Nạp KNB"], ["the", "Thẻ tuần/tháng"], ["top", "Hạng nạp"], ["vip", "Đặc quyền VIP"]].map(([k, n]) => `<button data-t="${k}">${n}</button>`).join("")}</div><div id="body"></div></div>`;
+$("#x").onclick = () => history.length > 1 ? history.back() : (location.href = "thanh-chinh.html");
+const rwTxt = (list) => list.map(([id, n]) => id === "ingot" ? `🔶 ${fmt(n)} KNB` : id === "gold" ? `⚪ ${fmt(n)} bạc` : `${ITEMS[id].icon} ${ITEMS[id].name} ×${n}`).join(", ");
+const toGrant = (list) => { const r = { items: [] }; for (const [id, n] of list) id === "ingot" ? (r.ingot = n) : id === "gold" ? (r.gold = n) : r.items.push([id, n]); return r; };
+let tab = location.hash.slice(1) || "nap";
+function draw() {
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  const B = $("#body");
+  if (tab === "nap") B.innerHTML = `<div class="small">Đã nạp (giả lập): <b style="color:#c8200e">${fmt(M.topup)} KNB</b></div>` + MMC_TOPUP.map(([need, nm, list], i) => { const ok = M.topup >= need, got = M.got.includes(i);
+    return `<div class="ms"><div class="rw"><b>${nm}</b> (${fmt(Math.min(M.topup, need))}/${fmt(need)})<br>${rwTxt(list)}<div class="bar"><i style="width:${Math.min(100, M.topup / need * 100)}%"></i></div></div><button class="btn sm ${got ? "off" : ok ? "" : "blue"}" data-g="${i}">${got ? "Đã nhận" : ok ? "Nhận" : "Đi nạp"}</button></div>`; }).join("");
+  if (tab === "tieu") B.innerHTML = `<div class="small">Đã tiêu: <b style="color:#c8200e">${fmt(S.vipSpent || 0)} KNB</b> (quay Thần tài, thu nhận, chợ…)</div>` + MMC_SPEND.map(([need, list], i) => { const ok = (S.vipSpent || 0) >= need, got = M.spentGot.includes(i);
+    return `<div class="ms"><div class="rw"><b>Tiêu ${fmt(need)} KNB</b><br>${rwTxt(list)}<div class="bar"><i style="width:${Math.min(100, (S.vipSpent || 0) / need * 100)}%"></i></div></div><button class="btn sm ${got || !ok ? "off" : ""}" data-s="${i}">${got ? "Đã nhận" : "Nhận"}</button></div>`; }).join("");
+  if (tab === "goi") B.innerHTML = `<div class="small center">10 đ = 1 KNB khi nạp vào game. <i>Bản prototype chỉ giả lập — không thu tiền thật.</i></div><div class="packs">${MMC_PACKS.map(([vnd, k], i) => `<div class="pk" data-p="${i}"><b>${fmt(k)} KNB</b>${fmt(vnd)} đ</div>`).join("")}</div>`;
+  if (tab === "the") B.innerHTML = Object.entries(MMC_CARDS).map(([k, c]) => { const left = M.card[k] ? Math.ceil((M.card[k] - Date.now()) / 864e5) : 0, act = left > 0, can = act && M.cardDay[k] !== today;
+    return `<div class="card"><h4>${c.name}</h4><div class="small">Mua ngay nhận <b>${fmt(c.now)} KNB</b>, mỗi ngày đăng nhập nhận thêm <b>${c.daily} KNB</b> trong ${c.days} ngày. Giá ${fmt(c.price)} đ (giả lập).</div>
+      <div class="row mt" style="justify-content:space-between"><span class="small">${act ? `Còn ${left} ngày` : "Chưa kích hoạt"}</span>${act ? `<button class="btn sm ${can ? "" : "off"}" data-cd="${k}">${can ? "Nhận hôm nay" : "Đã nhận"}</button>` : `<button class="btn blue sm" data-cb="${k}">Mua</button>`}</div></div>`; }).join("");
+  if (tab === "top") { const rows = SECT_NAMES.slice(0, 8).map((n, i) => [n, Math.round(52000 / (i + 1.3))]); rows.push([C.name, M.topup]); rows.sort((a, b) => b[1] - a[1]);
+    B.innerHTML = `<div class="small center">Xếp hạng nạp hôm nay · thưởng phát qua Thư lúc 24h</div>` + rows.map(([n, v], i) => `<div class="rk" style="${n === C.name ? "background:#ffe8a0" : ""}"><span>${i + 1}</span><span class="grow">${n}</span><span>${fmt(v)} KNB</span></div>`).join("") + `<div class="ms"><div class="rw">Hạng 1: ${rwTxt([["ingot", 5000], ["ruongbaovat", 3]])}<br>Hạng 2-3: ${rwTxt([["ingot", 2000], ["ruongbaovat", 1]])}<br>Hạng 4-10: ${rwTxt([["ingot", 500]])}</div></div>`; }
+  if (tab === "vip") B.innerHTML = [1, 2, 3, 4, 5].map((v) => `<div class="ms" style="${vipLv() >= v ? "background:#fff0c0" : ""}"><b style="width:46px">VIP ${v}</b><div class="rw">${["Auto hành tẩu không giới hạn ải", "+1 lượt Luận kiếm, x2 tốc độ trận", "+2 lượt Hắc Mộc Nhai mỗi ngày", "Thần tài thêm 3 lượt quay", "Danh hiệu Mộng Minh Chủ, khung chat vàng"][v - 1]}</div>${vipLv() >= v ? "✅" : ""}</div>`).join("") + `<div class="small center">Lên VIP bằng cách tiêu KNB trong game.</div>`;
+  refreshTop();
+}
+$("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; draw(); } };
+$("#body").onclick = async (e) => { const t = e.target.closest("[data-g],[data-s],[data-p],[data-cb],[data-cd]"); if (!t) return; const d = t.dataset;
+  if (d.g != null) { const i = +d.g; if (M.topup < MMC_TOPUP[i][0]) { tab = "goi"; return draw(); } M.got.push(i); const g = grant(toGrant(MMC_TOPUP[i][2])); save(); await rewardPopup(g.lines); }
+  if (d.s != null) { const i = +d.s; M.spentGot.push(i); const g = grant(toGrant(MMC_SPEND[i][1])); save(); await rewardPopup(g.lines); }
+  if (d.p != null) { const [vnd, k] = MMC_PACKS[+d.p]; if ((await paper(`<div class="center">Nạp gói <b>${fmt(k)} KNB</b> (${fmt(vnd)} đ)?<br><span class="small dim">Bản prototype: chỉ cộng KNB giả lập, không có thanh toán thật.</span></div>`, [["Hủy", "red", 0], ["Nạp thử", "", 1]], "Nạp KNB")) !== 1) return;
+    mockTopup(k); toast(`+${fmt(k)} KNB`); }
+  if (d.cb) { const c = MMC_CARDS[d.cb]; if ((await paper(`<div class="center">Mua <b>${c.name}</b> (${fmt(c.price)} đ – giả lập)?</div>`, [["Hủy", "red", 0], ["Mua thử", "", 1]], c.name)) !== 1) return;
+    M.card[d.cb] = Date.now() + c.days * 864e5; mockTopup(c.now); M.cardDay[d.cb] = today; toast(`+${c.now} KNB`); }
+  if (d.cd) { M.cardDay[d.cd] = today; S.char.ingot += MMC_CARDS[d.cd].daily; toast(`+${MMC_CARDS[d.cd].daily} KNB`); }
+  save(); draw(); };
+draw();
+</script></body></html>

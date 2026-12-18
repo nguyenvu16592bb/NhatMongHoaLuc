@@ -1,0 +1,18 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" style="width:256px;height:256px"></canvas><div id="ov"></div>
+<script type="importmap">{"imports":{"@galacean/engine":"../libs/galacean-engine.js"}}</script>
+<script type="module">
+// Chụp chân dung đệ tử/kẻ địch từ model 3D → assets/portraits/<id>.png (chạy bằng tools/portraits.py)
+import * as G from "@galacean/engine"; import { World, MODELS } from "../js/world.js"; import { HEROES, FOES } from "../js/data.js";
+for (const k in MODELS) MODELS[k].url = "../" + MODELS[k].url;
+const w = await World.create({ shadow: false, dpr: 1 }); w.engine.canvas.resizeByClientSize(1);
+w.scene.background.solidColor.set(0.0, 0.0, 0.0, 0); w.scene.fogMode = G.FogMode.None;
+await w.loadModels(["hero", "quai", "kiemkhach", "hoathuong", "vosu", "monster1", "naraka", "ngua"]);
+const L = []; for (const h of HEROES) L.push({ id: h.id, model: h.model, tint: h.tint }); for (const [k, f] of Object.entries(FOES)) L.push({ id: "f_" + k, model: f.model, tint: f.tint });
+window.LIST = (new URLSearchParams(location.search).get("only") || "").split(",").filter(Boolean).length ? new URLSearchParams(location.search).get("only").split(",") : L.map((x) => x.id); let cur = null;
+window.show = (id) => { const d = L.find((x) => x.id === id); if (cur) { cur.destroy(); w.actors = []; }
+  cur = w.spawn(d.model, { team: "n", hid: d.id, name: "", h: 2, x: 0, z: 0, maxHp: 1, tint: d.tint }); cur.ui.remove(); cur.ui = null; cur.face(0.35, true);
+  const hy = { quai: 1.55, hero: 1.55, monster1: 1.45, naraka: 1.75, ngua: 1.55 }[d.model] || 1.62, cz = { monster1: 1.8, naraka: 1.1, ngua: 2.3 }[d.model] || 1.45, cx = d.model === "ngua" ? 0.9 : 0.15; w.camFocus = null; w.player = null;
+  w.camE.transform.setPosition(cx, hy + 0.05, cz); w.camE.transform.lookAt(new G.Vector3(0, hy - 0.05, 0)); w.cam.fieldOfView = 34; return true; };
+w._camTick = () => {}; w.sunE.transform.setPosition(2, 4, 5); w.sunE.transform.lookAt(new G.Vector3(0, 1, 0)); w.scene.ambientLight.diffuseIntensity = 1.0;
+w.run(); window.READY = true;
+</script></body></html>

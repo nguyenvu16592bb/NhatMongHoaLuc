@@ -1,0 +1,11 @@
+<!doctype html><html><body style="margin:0"><canvas id="c" style="width:100vw;height:100vh"></canvas><div id="ov"></div>
+<script type="importmap">{"imports":{"@galacean/engine":"../libs/galacean-engine.js"}}</script>
+<script type="module">
+import * as G from "@galacean/engine"; import { World, MODELS } from "../js/world.js";
+for (const k in MODELS) MODELS[k].url = "../" + MODELS[k].url;
+const w = await World.create({ shadow: false }); w.buildArena({ radius: 10 });
+const keys = Object.keys(MODELS); await w.loadModels(keys);
+const A = keys.map((k, i) => { const a = w.spawn(k, { team: "n", name: k, h: 1.0 * MODELS[k].h0, x: (i - 2) * 2.2, z: 0, maxHp: 1 }); a.face(0, true); return a; });
+w.camFocus = { x: 0, z: 0, y: 0 }; w.view.dist = 12; w.view.pitch = 10; w.run();
+setTimeout(() => { window.R = A.map((a) => { let lo = 1e9, hi = -1e9, x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for (const r of a.renderers) { const b = r.bounds; lo = Math.min(lo, b.min.y); hi = Math.max(hi, b.max.y); x0=Math.min(x0,b.min.x);x1=Math.max(x1,b.max.x);z0=Math.min(z0,b.min.z);z1=Math.max(z1,b.max.z);} return [a.name, +lo.toFixed(2), +hi.toFixed(2), +(x1-x0).toFixed(2), +(z1-z0).toFixed(2), a.animator ? a.anim : "noanim"]; }); console.log("LOG " + JSON.stringify(window.R)); }, 2500);
+</script></body></html>

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Bảng xếp hạng</title><link rel="stylesheet" href="css/mvl.css">
+<style>#xh{position:absolute;inset:0;background:#1a1410;display:flex;align-items:flex-start;justify-content:center;padding:8px;overflow-y:auto}
+#xh .paper{width:100%;padding:8px}.rk{display:flex;align-items:center;gap:6px;margin:5px 0;padding:5px 8px;border-radius:3px;font:700 12px "Noto Serif",serif;color:#fff;text-shadow:0 1px 1px #000}
+.rk .h{background:#c8200e;border-radius:3px;padding:0 6px;font-size:10.5px}.rk.me{outline:2px solid #ffe14a}</style></head><body>
+<script type="module">
+import { mountShell, $, fmt } from "./js/shell.js";
+import { load, teamPower } from "./js/state.js";
+import { BOTS } from "./js/data.js";
+const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char; let tab = "lc";
+scr.innerHTML = `<div id="xh"><div class="paper"><div class="ptitle">Bảng xếp hạng</div><div class="tabs" style="justify-content:center"><button data-t="lc">Lực chiến</button><button data-t="cap">Cấp</button><button data-t="lk">Luận kiếm</button></div><div id="L"></div><div class="center mt"><a class="btn" href="hoat-dong.html">Quay về</a></div></div></div>`;
+const COL = ["linear-gradient(90deg,#c83ad0,#e870f0)", "linear-gradient(90deg,#e8701a,#ffa84a)", "linear-gradient(90deg,#e8a01a,#ffd04a)", "linear-gradient(90deg,#2a9ab8,#5ad0e8)"];
+function draw() { document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+  const me = { name: C.name, lv: C.lv, power: teamPower(), arena: S.arena?.pts || 1000, me: 1 }; const k = { lc: "power", cap: "lv", lk: "arena" }[tab];
+  const L = [...BOTS, me].sort((a, b) => b[k] - a[k]);
+  $("#L").innerHTML = L.map((x, i) => `<div class="rk ${x.me ? "me" : ""}" style="background:${COL[Math.min(3, i)]}"><span class="h">Hạng ${i + 1}</span><span class="grow">${x.name}</span>${fmt(x[k])}</div>`).join(""); }
+document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); })); draw();
+</script></body></html>

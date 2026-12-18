@@ -1,0 +1,88 @@
+/* Giao diện Mộng Võ Lâm theo video: màn dọc kiểu điện thoại, thanh trên trời xanh viền vàng, dòng tin chạy,
+   thanh dưới 6 nút (H.Thành · M.Phái · H.Động · S.Kiện · Chợ · B.Hội), menu phụ dải xanh, bảng giấy cũ, nút cam. */
+:root{--paper:#f3e2b8;--paper2:#e4c992;--ink:#4a2a0e;--brown:#6a3a14;--gold:#ffd66a;--org1:#ffc23a;--org2:#e8820e;--red1:#ff5a3a;--red2:#c81a10;--sky1:#2ab0d8;--sky2:#1a6a9a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0806;color:#fff;font:13px/1.35 "Segoe UI",Roboto,"Noto Sans",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+.cali{font-family:"Brush Script MT","Segoe Script","Noto Serif","Times New Roman",serif;font-style:italic;font-weight:700}
+/* khung điện thoại: trên máy tính hiện cột dọc giữa màn, nền mờ hai bên (giống video) */
+#bgBlur{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 40%,#2a3a3a,#060504 75%);filter:blur(2px)}
+#app{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,calc(100vh * 0.6));max-width:520px;overflow:hidden;background:#0d1a1e;box-shadow:0 0 40px #000}
+#screen{position:absolute;left:0;right:0;top:66px;bottom:84px;overflow:hidden}
+#screen.full{top:0;bottom:0}
+#screen .scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* dòng tin chạy */
+#ticker{position:absolute;left:0;right:0;top:0;height:17px;background:#06151cdd;overflow:hidden;z-index:30;font-size:11px;color:#e8f6ff;white-space:nowrap}
+#ticker span{position:absolute;left:100%;top:1px;animation:tick 16s linear infinite}
+@keyframes tick{to{transform:translateX(calc(-100% - 520px))}}
+/* thanh trên */
+#topbar{position:absolute;left:0;right:0;top:17px;height:49px;z-index:30;background:linear-gradient(#3ac0e0,#1a7aa8 70%,#0e4a6a);border-bottom:2px solid #c89a3a;display:flex;align-items:center;padding:0 6px 0 4px;gap:6px;box-shadow:0 2px 6px #0008}
+#tbAva{width:44px;height:44px;flex:none;border-radius:8px;border:2px solid #ffd66a;background:#0a2a3a center/cover;position:relative;box-shadow:0 0 0 2px #5a2a0a}
+#tbAva b{position:absolute;left:-6px;top:-4px;width:20px;height:22px;background:linear-gradient(#8a4ae0,#4a1a8a);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);font:800 11px/22px sans-serif;text-align:center;color:#fff}
+#tbMid{flex:1;min-width:0}#tbName{font:700 13px "Noto Serif",serif;color:#fff;text-shadow:0 1px 2px #000;background:#0a2a4acc;border-radius:3px;padding:0 6px;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tbExp{height:11px;margin-top:3px;background:#1a1a1a;border:1px solid #6a4a1a;border-radius:2px;position:relative;overflow:hidden}#tbExp i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#ffb03a,#e86a0a)}#tbExp span{position:absolute;inset:0;font:700 9.5px/10px sans-serif;text-align:left;padding-left:4px;text-shadow:0 1px 1px #000}
+#tbRes{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font:700 11px sans-serif;text-shadow:0 1px 2px #000}
+#tbRes div{display:flex;gap:8px}#tbRes span{background:#0a2a3acc;border-radius:8px;padding:0 6px 0 2px;min-width:58px;text-align:right}
+/* thanh dưới */
+#nav{position:absolute;left:0;right:0;bottom:0;height:54px;z-index:30;display:flex;justify-content:space-around;align-items:flex-end;background:linear-gradient(#1a4a5a00,#0a2a32 30%,#06161c);padding:0 2px 2px}
+#nav a{flex:1;display:flex;flex-direction:column;align-items:center;text-decoration:none;color:#fff;position:relative}
+#nav a .ic{font-size:27px;line-height:30px;filter:drop-shadow(0 2px 2px #000);transition:transform .15s}
+#nav a .lb{font:700 italic 12px "Noto Serif",serif;color:#fff;-webkit-text-stroke:.3px #000;text-shadow:0 1px 0 #000,0 0 3px #000,1px 1px 0 #5a2a0a;margin-top:-4px}
+#nav a.on .ic{transform:translateY(-3px) scale(1.1)}#nav a.on .lb{color:#ffe14a}
+#nav a .dot{position:absolute;top:0;right:18%;width:9px;height:9px;border-radius:50%;background:#ff2a2a;border:1px solid #fff}
+#sub{position:absolute;left:0;right:0;bottom:54px;height:30px;z-index:29;display:flex;align-items:center;gap:4px;padding:0 4px;background:linear-gradient(#0e3a4acc,#0a2a36ee);border-top:1px solid #2a7a9a;overflow-x:auto;scrollbar-width:none}
+#sub a{flex:1 0 auto;min-width:58px;padding:0 7px;height:24px;display:flex;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:#fff;font:700 11px/1 "Noto Serif",serif;text-shadow:0 1px 1px #000;
+  background:linear-gradient(#3a8ad0,#1a4a8a);border:1px solid #9ad0ff;border-radius:3px;clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);white-space:nowrap;overflow:hidden}
+#sub a.on{background:linear-gradient(#ffb03a,#c86a0a);border-color:#ffe0a0}#sub .arr{color:#ffd66a;font-size:14px;flex:none}
+/* giấy cũ */
+.paper{background:linear-gradient(#f6e6bf,#ead2a0);color:var(--ink);border:3px solid #b88a4a;border-radius:6px;box-shadow:0 0 0 2px #6a3a14,inset 0 0 18px #c8a06a88,0 6px 18px #000a;position:relative}
+.paper::before,.paper::after{content:"❖";position:absolute;color:#9a6a2a;font-size:14px;top:2px;left:6px}.paper::after{left:auto;right:6px}
+.ptitle{text-align:center;font:700 italic 20px "Noto Serif",serif;color:#5a2a0a;margin:6px 0 2px;text-shadow:0 1px 0 #fff8}
+.ptitle small{display:block;font:400 11px sans-serif;color:#7a5a3a;font-style:normal}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:78px;height:30px;padding:0 14px;border-radius:15px;border:2px solid #fff3c0;cursor:pointer;text-decoration:none;
+  font:700 12.5px "Noto Serif",serif;color:#5a2a00;background:linear-gradient(#ffe07a,#ffb02a 45%,#e8800e);box-shadow:0 2px 0 #8a4a0a,0 3px 6px #0006;user-select:none}
+.btn:active{transform:translateY(1px);box-shadow:0 1px 0 #8a4a0a}.btn.red{color:#fff;background:linear-gradient(#ff8a6a,#f0402a 45%,#b8140a);border-color:#ffd0c0;box-shadow:0 2px 0 #6a0a00}
+.btn.blue{color:#fff;background:linear-gradient(#8ad0ff,#3a8ae0 45%,#1a4aa8);border-color:#d0f0ff;box-shadow:0 2px 0 #0a2a6a}.btn.green{color:#fff;background:linear-gradient(#a0f07a,#3ab02a 45%,#1a700e);border-color:#e0ffd0;box-shadow:0 2px 0 #0a4a00}
+.btn.sm{height:24px;min-width:56px;font-size:11.5px;padding:0 10px}.btn:disabled,.btn.off{filter:grayscale(1);opacity:.6;pointer-events:none}
+.bdanh{width:62px;height:40px;border-radius:5px;border:2px solid #c8a05a;background:linear-gradient(#5a3010,#2a1004);color:#ffd66a;font:700 13px "Noto Serif",serif;cursor:pointer;box-shadow:inset 0 0 6px #000}
+.row{display:flex;align-items:center;gap:6px}.grow{flex:1;min-width:0}.center{text-align:center}.mt{margin-top:8px}.dim{color:#8a6a4a}.small{font-size:11.5px}
+.frame{border:2px solid #c8a05a;border-radius:6px;background:#3a2a1a center/cover;box-shadow:0 0 0 1px #5a2a0a}
+.por{width:46px;height:46px;flex:none;border-radius:6px;border:2px solid #c8a05a;background:#20333a center/cover;position:relative}
+.por .lv{position:absolute;left:-5px;top:-5px;width:17px;height:19px;background:linear-gradient(#8a4ae0,#4a1a8a);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);font:800 9.5px/19px sans-serif;text-align:center;color:#fff}
+.stars{color:#ffc21a;text-shadow:0 1px 0 #6a3a00;letter-spacing:-1px}.stars i{color:#b8a080;font-style:normal}
+.goldtx{color:#ffd66a;text-shadow:0 1px 2px #000}
+/* hộp thoại hướng dẫn: cô gái + khung chữ trắng + mũi tên cam nhấp nháy */
+#guide{position:absolute;z-index:60;left:6px;bottom:96px;display:flex;align-items:flex-end;pointer-events:none}
+#guide .girl{width:86px;height:110px;background:center bottom/contain no-repeat;filter:drop-shadow(0 2px 4px #000)}
+#guide .say{background:#fffef8;color:#2a1a0a;border-radius:6px;border:1px solid #c8a070;padding:8px 10px;width:150px;min-height:62px;font-size:11.5px;box-shadow:0 2px 8px #0008;margin-left:-14px;margin-bottom:12px}
+.garrow{position:absolute;z-index:61;width:34px;height:42px;pointer-events:none;animation:bob .7s ease-in-out infinite alternate}
+.garrow::before{content:"";position:absolute;left:9px;top:0;width:16px;height:22px;background:linear-gradient(#ffe07a,#ff9a1a);border:2px solid #fff3c0}
+.garrow::after{content:"";position:absolute;left:0;top:20px;border-left:17px solid transparent;border-right:17px solid transparent;border-top:20px solid #ff8a0a}
+@keyframes bob{to{transform:translateY(8px)}}
+/* hộp thoại giấy (modal) */
+.mvmodal{position:absolute;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center;padding:10px}
+.mvmodal .paper{width:100%;max-width:380px;max-height:86%;overflow:auto;padding:10px 12px 12px}
+.itemrow{display:flex;align-items:center;gap:8px;padding:6px;border-bottom:1px dashed #c8a06a}
+.ico{width:42px;height:42px;flex:none;border-radius:6px;border:2px solid #a07a3a;background:radial-gradient(#7a5a3a,#3a2410);display:flex;align-items:center;justify-content:center;font-size:24px;position:relative}
+.ico .n{position:absolute;right:1px;bottom:-1px;font:700 10px sans-serif;color:#fff;text-shadow:0 1px 1px #000}
+.ico .badge{position:absolute;right:-5px;top:-5px;background:#e8200e;color:#fff;font:700 9px/14px sans-serif;min-width:14px;height:14px;border-radius:7px;text-align:center;padding:0 2px}
+/* bảng danh sách dải vàng (Túi nải, Chợ) */
+.goldrow{display:flex;gap:8px;align-items:center;margin:6px;padding:6px 8px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(90deg,#e8d080,#c8a040 60%,#b08a30);color:#3a2000;box-shadow:inset 0 0 8px #fff6,0 2px 4px #0006}
+.goldrow h4{margin:0;font:700 italic 14px "Noto Serif",serif;color:#fff;text-shadow:0 1px 2px #3a1a00;background:linear-gradient(90deg,#3a2a1a,#3a2a1a00);padding:1px 8px;border-radius:2px}
+.goldrow .ds{font-size:10.5px;color:#4a2a00;margin:2px 0}
+.tabs{display:flex;gap:4px;padding:6px 6px 0}.tabs a,.tabs button{font:700 12px "Noto Serif",serif;color:#5a2a00;background:linear-gradient(#ffe0a0,#e0a84a);border:1px solid #8a5a1a;border-radius:4px 4px 0 0;padding:4px 10px;cursor:pointer;text-decoration:none}
+.tabs .on{background:linear-gradient(#ff8a5a,#c83a1a);color:#fff}
+.toastmv{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:99;background:#000c;border:1px solid #ffd66a;color:#ffe9a0;padding:7px 14px;border-radius:6px;font-size:12.5px;pointer-events:none;animation:tin .2s,tout .4s 1.8s forwards;white-space:nowrap}
+@keyframes tin{from{opacity:0}}@keyframes tout{to{opacity:0;transform:translate(-50%,-90%)}}
+#rightIcons{position:absolute;right:4px;top:120px;z-index:25;display:flex;flex-direction:column;gap:8px}
+#rightIcons a{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;text-decoration:none;background:radial-gradient(#3a6a8a,#0a2a3a);border:2px solid #c8a05a;box-shadow:0 2px 4px #000;position:relative}
+#rightIcons a .badge{position:absolute;right:-3px;top:-3px;background:#e8200e;color:#fff;font:700 9px/13px sans-serif;width:13px;height:13px;border-radius:50%;text-align:center}
+/* màn "Đại Thắng" / "Thất Bại" */
+.result{position:absolute;inset:0;z-index:70;background:#000b;display:flex;flex-direction:column}
+.result .ban{margin-top:12%;height:90px;position:relative;background:radial-gradient(ellipse at 30% 50%,#ff7a1acc,#c83a0a88 45%,transparent 70%),linear-gradient(90deg,transparent,#e85a0a 15%,#ff9a2a 50%,#c83a0a 85%,transparent);
+  display:flex;align-items:center;padding-left:18px;gap:10px}
+.result .ban h1{margin:0;font:900 italic 44px "Brush Script MT","Noto Serif",serif;color:#fff2c0;text-shadow:0 0 8px #ff3a00,2px 3px 0 #6a1a00}
+.result.lose .ban{filter:grayscale(.7) brightness(.8)}
+.result .heroes{margin:14px 8px;display:flex;gap:6px;border-top:2px solid #c83a0a;border-bottom:2px solid #c83a0a;padding:10px 4px;background:#0006}
+.result .heroes .h{display:flex;align-items:center;gap:6px;flex:1}
+.bubble{position:absolute;z-index:20;background:#fff;color:#2a1a0a;border-radius:8px;padding:6px 9px;font-size:11px;max-width:150px;box-shadow:0 2px 6px #0008;pointer-events:none;transform:translate(-50%,-100%)}
+.bubble b{color:#c8200e;display:block;font-size:10.5px}.bubble::after{content:"";position:absolute;left:30%;bottom:-8px;border:8px solid transparent;border-top-color:#fff;border-bottom:0}

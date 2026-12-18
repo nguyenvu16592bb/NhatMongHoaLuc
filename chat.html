@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Chat</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#bg{position:absolute;inset:0;background:linear-gradient(#2a8aa8,#0e3a4a 40%,#0a2028)}
+#wrap{position:absolute;inset:4px;display:flex;flex-direction:column}
+#log{flex:1;overflow-y:auto;padding:4px 6px;background:#f3e2b8cc;border:2px solid #b88a4a;border-radius:0 6px 6px 6px}
+.m{margin:5px 0}.m .h{display:flex;justify-content:space-between;font-size:10.5px;color:#1a6ab0;font-weight:700}.m .h small{color:#8a6a4a;font-weight:400}
+.m .b{background:#fff;border:1px solid #d8c090;border-radius:4px;padding:4px 7px;color:#2a1a0a;font-size:12px;display:inline-block;max-width:92%}
+.m.me{text-align:right}.m.me .h{flex-direction:row-reverse;color:#c8200e}.m.me .b{background:#fff3c0}
+.m .vip{color:#e8200e;font-weight:800}.m.sys .b{background:#ffe8e0;color:#a8200e}
+#in{display:flex;gap:6px;padding:6px 0 0}#in input{flex:1;height:30px;border-radius:4px;border:2px solid #b88a4a;background:#fff8e8;padding:0 8px;font-size:13px}
+#emo{display:none;flex-wrap:wrap;gap:4px;padding:4px;background:#f3e2b8;border:2px solid #b88a4a;border-radius:6px;margin-top:4px}#emo span{font-size:20px;cursor:pointer}
+</style></head><body>
+<script type="module">
+import { mountShell, $, fmt, toast } from "./js/shell.js";
+import { load, save, vipLv } from "./js/state.js";
+import { BOTS, SECT_NAMES } from "./js/data.js";
+const scr = mountShell({ nav: "hthanh", sub: "chat.html" }); const S = load(), C = S.char;
+scr.innerHTML = `<div id="bg"></div><div id="wrap"><div class="tabs" id="tabs" style="padding:0"><button data-t="tg" class="on">Thế giới</button><button data-t="ls">Liên server</button><button data-t="mp">Môn phái</button><button data-t="bh">Bang hội</button><button data-t="ht">Hệ thống</button></div>
+  <div id="log"></div><div id="emo">${"😀 😂 😎 😡 😭 👍 🙏 ⚔️ 🔥 💰 🎉 ❤️".split(" ").map((e) => `<span>${e}</span>`).join("")}</div><div id="in"><button class="btn sm" id="eB">😀</button><input id="t" maxlength="80" placeholder="Nhập nội dung (tối đa 80 ký tự)"><button class="btn" id="go">Gửi</button></div></div>`;
+// tin nhắn giả lập (theo kiểu chat trong video)
+const POOL = { tg: ["up lv nhanh thế nào vậy", "ăn tiên đan", "nhập code vào lấy quà tân thủ: MONGVOLAM", "mẹo nhỏ cho ae: Linh đan đừng ăn nhiều 1 lúc", "tối ưu nhất là cấp càng cao ăn càng ngon", "bang mình tuyển thành viên, ai vào không", "ai đánh Hắc Mộc Nhai chung không", "Liên Tinh với Chu Chỉ Nhược có duyên phận đó ae", "quay thần tài được 600 KNB =))", "Kim Luân Pháp Vương khó vãi"],
+  ls: ["S2 đông vui quá", "server mới mở khi nào vậy ad", "luận kiếm liên server mạnh ghê", "ai S1 qua S4 chơi không", "top 1 lực chiến bao nhiêu rồi"],
+  mp: ["chưởng môn ơi nhận thưởng thăm bái nhé", "hôm nay đi hành tẩu hết thể lực rồi", "nhớ mở Bí Tịch Phong Vân"], bh: ["boss bang 20h nha ae", "ai chưa cống hiến thì cống hiến đi", "bang chủ online"],
+  ht: ["Hệ thống: Hắc Mộc Nhai đã mở, các chưởng môn mau tới tiêu diệt Hắc Phong Lão Quái!", "Hệ thống: Luận kiếm mùa mới bắt đầu.", "Hệ thống: Nạp lần đầu nhận ngay Bí Tịch Phong Vân."] };
+S.chat ||= []; let tab = "tg";
+const who = () => Math.random() < 0.5 ? BOTS[Math.floor(Math.random() * BOTS.length)].name || BOTS[0] : SECT_NAMES[Math.floor(Math.random() * SECT_NAMES.length)];
+const nm = (b) => (typeof b === "string" ? b : b.name);
+if (!S.chat.length) { const now = Date.now(); for (const t of Object.keys(POOL)) POOL[t].forEach((x, i) => S.chat.push({ t, n: t === "ht" ? "Hệ thống" : nm(who()), x, at: now - (POOL[t].length - i) * 3.6e6 * (1 + Math.random() * 3), v: Math.random() < 0.3 ? 1 + Math.floor(Math.random() * 5) : 0 })); save(); }
+const ago = (at) => { const m = (Date.now() - at) / 6e4; return m < 1 ? "vừa xong" : m < 60 ? Math.floor(m) + " phút trước" : Math.floor(m / 60) + " giờ trước"; };
+function draw() { const L = S.chat.filter((m) => m.t === tab).slice(-60);
+  $("#log").innerHTML = L.map((m) => `<div class="m ${m.n === C.name ? "me" : ""} ${m.t === "ht" ? "sys" : ""}"><div class="h"><span>${m.n}${m.v ? ` <span class="vip">[V${m.v}]</span>` : ""}</span><small>${ago(m.at)}</small></div><div class="b">${m.x.replace(/</g, "&lt;")}</div></div>`).join("") || `<div class="center small dim mt">Chưa có tin nhắn.</div>`;
+  $("#log").scrollTop = 1e9; }
+$("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t; document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+let last = 0;
+$("#go").onclick = () => { const x = $("#t").value.trim(); if (!x) return; if (tab === "ht") return toast("Kênh hệ thống không thể gửi");
+  if (tab === "bh" && !S.guild) return toast("Chưa gia nhập bang hội"); if (Date.now() - last < 3000) return toast("Nói chậm thôi (3 giây/lần)");
+  if (tab === "ls" && S.char.lv < 10) return toast("Cấp 10 mới chat liên server"); last = Date.now();
+  S.chat.push({ t: tab, n: C.name, x, at: Date.now(), v: vipLv() }); $("#t").value = ""; save(); draw();
+  if (/code|quà/i.test(x)) setTimeout(() => { S.chat.push({ t: tab, n: nm(who()), x: "vào Cài đặt > Nhập gift code: MONGVOLAM", at: Date.now(), v: 0 }); save(); draw(); }, 1500); };
+$("#t").onkeydown = (e) => e.key === "Enter" && $("#go").onclick();
+$("#eB").onclick = () => ($("#emo").style.display = $("#emo").style.display === "flex" ? "none" : "flex");
+$("#emo").onclick = (e) => { if (e.target.tagName === "SPAN") $("#t").value += e.target.textContent; };
+setInterval(() => { const t = Math.random() < 0.6 ? "tg" : Math.random() < 0.5 ? "ls" : "mp"; S.chat.push({ t, n: nm(who()), x: POOL[t][Math.floor(Math.random() * POOL[t].length)], at: Date.now(), v: Math.random() < 0.3 ? 2 : 0 }); if (S.chat.length > 300) S.chat.splice(0, 100); save(); if (t === tab) draw(); }, 5000);
+draw();
+</script></body></html>

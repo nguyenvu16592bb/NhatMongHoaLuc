@@ -1,0 +1,12 @@
+<!doctype html><html><body style="margin:0;background:#8ab"><canvas id="c" style="width:1400px;height:700px"></canvas><div id="ov"></div>
+<script type="importmap">{"imports":{"@galacean/engine":"../libs/galacean-engine.js"}}</script>
+<script type="module">
+import * as G from "@galacean/engine"; import { World, MODELS } from "../js/world.js"; import { HEROES } from "../js/data.js"; import { LOOKS } from "../js/looks.js";
+for (const k in MODELS) MODELS[k].url = "../" + MODELS[k].url;
+const w = await World.create({ shadow: false, dpr: 1 }); w.engine.canvas.resizeByClientSize(1); w.scene.fogMode = G.FogMode.None;
+await w.loadModels(["hero", "kiemkhach", "hoathuong", "vosu"]);
+const Q = new URLSearchParams(location.search), pg = +(Q.get("p") || 0); const L = HEROES.filter((h) => LOOKS[h.id]).slice(pg * 10, pg * 10 + 10); const per = 10;
+L.forEach((h, i) => { const a = w.spawn(h.model, { team: "n", hid: h.id, name: "", h: 2, x: (i - 4.5) * 1.35, z: 0, maxHp: 1, tint: h.tint }); a.ui.remove(); a.ui = null; a.face(new URLSearchParams(location.search).get("yaw") * 1 || 0.4, true); });
+w.camFocus = { x: 0, z: 0, y: -0.6 }; Object.assign(w.view, { dist: 8, pitch: 6, yaw: 0 }); w.cam.fieldOfView = 34; w.sunFollow = false;
+w.run(); window.READY = true;
+</script></body></html>

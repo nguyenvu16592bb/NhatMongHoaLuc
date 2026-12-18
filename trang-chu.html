@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Minh Chủ · Trang chủ (prototype)</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#app{background:radial-gradient(ellipse at 50% 35%,#fff8b0,#ffe23a 45%,#f0b80a)}
+#top{position:absolute;left:0;right:0;top:0;height:46px;background:linear-gradient(#5a2a9a,#3a1a6a);display:flex;align-items:center;padding:0 10px;gap:8px;z-index:5}
+#logo{font:900 italic 20px/0.9 "Noto Serif",serif;color:#ffe9a0;text-shadow:0 2px 0 #8a2a00,0 0 6px #ff8a00}#logo small{display:block;font-size:12px;color:#fff;letter-spacing:2px}
+#top .ic{margin-left:auto;display:flex;gap:10px;font-size:20px}#top .ic a{text-decoration:none}
+#stage{position:absolute;top:46px;left:0;right:0;height:52%}#v3{position:absolute;inset:0;width:100%;height:100%}#ov2{display:none}
+#stage .arr{position:absolute;top:45%;font:900 34px serif;color:#c8200e;cursor:pointer;z-index:3;text-shadow:0 2px 0 #fff}#stage .l{left:6px}#stage .r{right:6px}
+#nm{position:absolute;left:0;right:0;top:calc(46px + 52% - 10px);text-align:center;z-index:3}
+#nm .n{font:900 italic 30px "Brush Script MT","Noto Serif",serif;color:#c8200e;text-shadow:0 2px 0 #fff3a0,0 0 2px #5a0a00}
+#nm .tag{display:inline-block;margin-top:2px;padding:1px 14px;border-radius:10px;background:linear-gradient(#a85ae8,#5a1aa8);color:#fff;font:700 12px "Noto Serif",serif}
+#desc{position:absolute;left:14px;right:14px;top:calc(46px + 52% + 70px);background:#fffbe0;border:1px solid #e8c84a;border-radius:6px;padding:8px 10px;color:#5a3a0a;font:italic 12px/1.4 "Noto Serif",serif;box-shadow:0 2px 6px #c8900a66;max-height:84px;overflow:auto}
+#thumbs{position:absolute;left:0;right:0;bottom:50px;display:flex;justify-content:safe center;gap:5px;padding:0 6px;overflow-x:auto}
+#thumbs .por{width:44px;height:44px;cursor:pointer;border-color:#7a5aa0;filter:grayscale(.5)}#thumbs .por.sel{filter:none;border-color:#c8200e;box-shadow:0 0 8px #c8200e}
+#bot{position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(#5a2a9a,#3a1a6a);display:flex;gap:6px;align-items:center;justify-content:center;padding:0 6px}
+#bot a{flex:1;height:32px;border-radius:5px;border:1px solid #fff8;background:#1a0a2a;color:#fff;font:700 11px sans-serif;display:flex;align-items:center;justify-content:center;gap:4px;text-decoration:none;cursor:pointer}
+#bot a.play{background:linear-gradient(#ffd07a,#e8820e);color:#5a2a00;border-color:#fff3c0}
+</style></head><body>
+<div id="bgBlur"></div><div id="app">
+  <div id="top"><div id="logo">Mộng<small>MINH CHỦ</small></div><div class="ic"><a href="dang-nhap.html" title="Tài khoản">👤</a><a href="index.html" title="Menu">☰</a></div></div>
+  <div id="stage"><canvas id="v3"></canvas><div id="ov2"></div><div class="arr l" id="pv">‹</div><div class="arr r" id="nx">›</div></div>
+  <div id="nm"></div><div id="desc"></div><div id="thumbs"></div>
+  <div id="bot"><a id="ios"> Appstore</a><a id="gp">▶ Google Play</a><a href="mong-minh-chu.html#goi">💎 Nạp Tiền</a><a class="play" href="dang-nhap.html">Chơi ngay</a></div>
+</div>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { HERO, SECT, HQ, ROLES, heroBio } from "./js/data.js";
+import { heroViewer } from "./js/hero3d.js";
+const $ = (s) => document.querySelector(s), por = (id) => `assets/portraits/${id}.png`;
+const LIST = ["taodia", "phuongchan", "chichiNhuoc", "hongthat", "nhamnga", "lamphuong", "lythuthuy", "kieuphong", "dongphuong", "hutruc"];
+const V = await heroViewer("v3", "ov2", 6.2); let i = 0;
+function show() { const id = LIST[i], h = HERO[id];
+  $("#nm").innerHTML = `<div class="n">${h.name}</div><span class="tag">${SECT[h.sect].name} · ${ROLES[h.role].name}</span>`;
+  $("#desc").innerHTML = `“${heroBio(id)} Tuyệt kỹ <b>${h.skill.name}</b>.” <br><span style="font-style:normal;font-size:11px">Phẩm chất ${HQ[h.q].name}</span>`;
+  $("#thumbs").innerHTML = LIST.map((x, k) => `<div class="por ${k === i ? "sel" : ""}" data-k="${k}" style="background-image:url(${por(x)})"></div>`).join("");
+  $("#thumbs").querySelectorAll(".por").forEach((e) => (e.onclick = () => { i = +e.dataset.k; show(); })); V.show(id); }
+$("#pv").onclick = () => { i = (i + LIST.length - 1) % LIST.length; show(); }; $("#nx").onclick = () => { i = (i + 1) % LIST.length; show(); };
+for (const id of ["ios", "gp"]) $("#" + id).onclick = () => { const d = document.createElement("div"); d.className = "toastmv"; d.textContent = "Bản prototype chạy trên web – chưa có bản cài đặt."; $("#app").appendChild(d); setTimeout(() => d.remove(), 2300); };
+show(); let auto = setInterval(() => { i = (i + 1) % LIST.length; show(); }, 7000); $("#stage").onclick = () => clearInterval(auto);
+window.READY = true;
+</script><script type="module">import { Audio } from "./js/audio.js"; Audio.bgm("city");</script></body></html>

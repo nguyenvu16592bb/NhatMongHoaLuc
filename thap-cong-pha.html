@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Đoạt Đỉnh Công Phá</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>
+#tw{position:absolute;inset:0;display:flex;flex-direction:column;background:linear-gradient(#f3e2b8,#e2c890)}
+#tw .hd{font:900 italic 15px "Noto Serif",serif;color:#c8200e;padding:4px 8px;background:linear-gradient(90deg,#fff3c8,#f0d090)}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:6px 8px}
+.hc{text-align:center}.hc .por{width:60px;height:60px;margin:0 auto;cursor:pointer}.hc .por.add{background:#c8a86a;display:flex;align-items:center;justify-content:center;font:900 30px sans-serif;color:#fff}
+.sl{width:54px;height:54px;margin:4px auto 0;border-radius:8px;border:2px solid #a07a3a;background:radial-gradient(#5a3a7a,#1a0e2a);display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:pointer;color:#fff;font:700 8.5px/1.1 "Noto Serif",serif;text-align:center;overflow:hidden}
+.sl i{font-style:normal;font-size:20px}.sl.e{background:#d8c08a;color:#8a6a3a}
+#btns{display:flex;justify-content:space-between;padding:0 10px 4px}
+#npc{flex:1;min-height:0;position:relative;background:url(assets/bg/city_quangtruong.jpg) center/cover;border-top:3px solid #a07a3a}
+#npc .tt{position:absolute;left:6px;top:6px;font:900 italic 15px "Noto Serif",serif;color:#ffe9a0;text-shadow:0 2px 3px #000}
+#npc .bt{position:absolute;left:10px;top:34px;display:flex;flex-direction:column;gap:7px}#npc .bt .btn{min-width:110px}
+#npc .boss{position:absolute;right:8px;bottom:6px;width:46%;aspect-ratio:1;border-radius:10px;background:#0006 center/cover;border:2px solid #ffd66a;box-shadow:0 0 14px #000}
+#npc .info{position:absolute;left:10px;bottom:8px;font:700 11.5px sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+#modes{display:flex;gap:4px;padding:4px;background:#5a3a1a}#modes a{flex:1;text-align:center;font:700 10.5px "Noto Serif",serif;color:#ffe9a0;text-decoration:none;padding:4px 0;border:1px solid #a07a3a;border-radius:4px;background:#3a2410}
+#form{display:grid;grid-template-columns:repeat(3,64px);gap:14px;justify-content:center;padding:20px 0;background:radial-gradient(circle,#e8d4a4,#c8a86a);border-radius:10px;position:relative}
+#form::before{content:"龍";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 140px serif;color:#8a6a3a33}
+#form .fc{width:64px;height:64px;border-radius:50%;border:2px dashed #8a6a3a;background:#fff3;position:relative;cursor:pointer;background-size:cover}#form .fc.s{border:3px solid #c8200e}
+#bw{position:absolute;inset:0;z-index:40;display:none;background:#000}#bw canvas{position:absolute;inset:0;width:100%;height:100%}#ov{position:absolute!important;inset:0;pointer-events:none;overflow:hidden}
+#bt{z-index:45!important}#dim{z-index:41!important}#skName{z-index:46!important}
+</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, por, qColor, paper, toast, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant, heroStats, unitPower, dq } from "./js/state.js";
+import { HERO, HEROES, HQ, ROLES, TOWER_SKILLS, TOWER_SKILL, TS_TYPE, FOES } from "./js/data.js";
+const scr = mountShell({ nav: "hdong", sub: "thap-cong-pha.html" }); const S = load(), C = S.char;
+S.tower ||= { floor: 1, best: 0, team: S.team.filter(Boolean).slice(0, 4), sk: {}, form: [1, 0, 2, 4], owned: ["doantinh", "hoiphong", "tieuvotuong", "langtuyet", "sutu", "bophong"] };
+const T = S.tower; T.team = T.team.filter((id) => S.heroes[id]);
+const NPCS = HEROES.filter((h) => h.q >= 2);
+const npcOf = (f) => { let s = f * 7919; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); const team = []; while (team.length < 4) { const h = NPCS[Math.floor(r() * NPCS.length)]; if (!team.includes(h)) team.push(h); } return team; };
+const npcLv = (f) => 3 + Math.round(f * 1.8);
+function towerStats(id) { const u = heroStats(id), eff = { atk: 0, hp: 0, def: 0, crit: 0, dodge: 0, spd: 0, lifesteal: 0 };
+  for (const k of T.sk[id] || []) if (TOWER_SKILL[k]) for (const [a, v] of Object.entries(TOWER_SKILL[k].eff)) eff[a] += v;
+  return { ...u, hp: Math.round(u.hp * (1 + eff.hp)), atk: Math.round(u.atk * (1 + eff.atk)), def: Math.round(u.def * (1 + eff.def)), crit: u.crit + eff.crit, spd: u.spd + eff.spd, dodge: 0.04 + eff.dodge, lifesteal: eff.lifesteal }; }
+scr.innerHTML = `<div id="tw"><div class="hd">Đoạt đỉnh công phá · tầng cao nhất: ${T.best}</div><div id="grid"></div>
+  <div id="btns"><button class="btn red sm" id="bForm">Trận hình</button><span class="small" id="pow"></span><a class="btn sm" href="chien-thuat.html">Chiến thuật</a></div>
+  <div id="npc"></div><div id="modes"><a href="pho-ban.html">Hắc Mộc Nhai</a><a href="loi-dai.html">Luận Kiếm</a><a href="hoat-dong.html">Cấm Địa</a><a href="xep-hang.html">Xếp hạng</a></div></div>`;
+$("#app").insertAdjacentHTML("beforeend", `<div id="bw"><canvas id="c"></canvas><div id="ov"></div></div>`);
+function draw() {
+  $("#grid").innerHTML = [0, 1, 2, 3].map((i) => { const id = T.team[i]; const sk = (T.sk[id] ||= [null, null, null]);
+    return `<div class="hc"><div class="por ${id ? "" : "add"}" data-h="${i}" style="${id ? `background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}` : ""}">${id ? `<span class="lv">${S.heroes[id].lv}</span>` : "+"}</div>
+      ${["chieu", "noi", "bo"].map((ty, j) => { const k = id && sk[j], d = TOWER_SKILL[k]; return `<div class="sl ${d ? "" : "e"}" data-s="${i},${j}" style="${d ? `border-color:${qColor(d.q)}` : ""}"><i>${TS_TYPE[ty][1]}</i>${d ? d.name : TS_TYPE[ty][0]}</div>`; }).join("")}</div>`; }).join("");
+  $("#pow").innerHTML = `Lực chiến <b>${fmt(T.team.reduce((a, id) => a + unitPower(towerStats(id)), 0))}</b>`;
+  const f = T.floor, team = npcOf(f), lead = team[0];
+  $("#npc").innerHTML = `<div class="tt">NPC trấn thủ - tầng ${f}</div><div class="bt"><button class="btn sm" id="bInfo">Chi tiết</button><button class="btn red" id="bGo">Đánh</button><button class="btn sm blue" id="bRank">Bảng xếp hạng</button></div>
+    <div class="boss" style="background-image:url(${por(lead.id)})"></div><div class="info">Cấp ${npcLv(f)} · ${team.map((h) => h.name).join(", ")}<br>Thưởng: ${fmt(2000 + f * 600)} bạc${f % 5 === 0 ? " + võ công mới" : ""}</div>`;
+  $("#bInfo").onclick = () => paper(`<div class="small">Tầng ${f}: 4 cao thủ cấp ${npcLv(f)} trấn thủ.</div>` + team.map((h) => `<div class="itemrow"><div class="por" style="background-image:url(${por(h.id)});border-color:${qColor(h.q)}"></div><div><b>${h.name}</b><br><span class="small">${ROLES[h.role].name} · ${h.skill.name}</span></div></div>`).join(""), [["Đóng", "", 0]], "Chi tiết");
+  $("#bRank").onclick = () => paper([["Vô Danh", 58], ["Thiên Long Huynh Đệ", 52], ["Hỏa Long Gia", 47], [C.name, T.best], ["Thái Cực Thành", 33]].sort((a, b) => b[1] - a[1]).map(([n, v], i) => `<div class="goldrow" style="padding:4px 8px"><b style="width:24px;color:#c8200e">${i + 1}</b><span class="grow">${n}</span><span>Tầng ${v}</span></div>`).join(""), [["Đóng", "", 0]], "Bảng xếp hạng");
+  $("#bGo").onclick = fight;
+  document.querySelectorAll("[data-h]").forEach((e) => (e.onclick = () => pickHero(+e.dataset.h)));
+  document.querySelectorAll("[data-s]").forEach((e) => (e.onclick = () => { const [i, j] = e.dataset.s.split(",").map(Number); if (T.team[i]) pickSkill(T.team[i], j); }));
+  $("#bForm").onclick = formation;
+}
+async function pickHero(i) { const ids = Object.keys(S.heroes).filter((id) => !T.team.includes(id) || T.team[i] === id);
+  const r = await paper(`<div style="max-height:52vh;overflow:auto">${ids.map((id) => `<div class="goldrow" style="padding:4px 6px;cursor:pointer" onclick="window._pick='${id}';document.querySelector('.mvmodal .btn:last-child')?.click()"><div class="por" style="width:44px;height:44px;background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].lv}</span></div><div class="grow"><b>${HERO[id].name}</b><div class="ds">⚔️ ${fmt(towerStats(id).atk)} · ❤️ ${fmt(towerStats(id).hp)}</div></div></div>`).join("")}</div>`, [["Hủy", "red", 0], ["Chọn", "", 1]], "Chọn đệ tử");
+  if (r === 1 && window._pick) { T.team[i] = window._pick; window._pick = null; save(); draw(); } }
+async function pickSkill(id, j) { const ty = ["chieu", "noi", "bo"][j], used = Object.values(T.sk).flat(), L = TOWER_SKILLS.filter((x) => x.type === ty);
+  const r = await paper(`<div style="max-height:52vh;overflow:auto">${L.map((d) => { const own = T.owned.includes(d.id), busy = used.includes(d.id) && T.sk[id][j] !== d.id;
+    return `<div class="goldrow" style="padding:4px 6px;${own && !busy ? "cursor:pointer" : "opacity:.5"}" ${own && !busy ? `onclick="window._pick='${d.id}';document.querySelector('.mvmodal .btn:last-child')?.click()"` : ""}><div class="ico" style="border-color:${qColor(d.q)}">${TS_TYPE[ty][1]}</div><div class="grow"><b style="color:${qColor(d.q)}">${d.name}</b> <span class="small">[${["", "Thường", "Hiếm", "Tuyệt"][d.q]}]</span><div class="ds">${d.txt} · ${Object.entries(d.eff).map(([k, v]) => `${{ atk: "Công", hp: "Sinh lực", def: "Thủ", crit: "Bạo", dodge: "Né", spd: "Tốc", lifesteal: "Hút máu" }[k]} +${k === "spd" ? v : Math.round(v * 100) + "%"}`).join(", ")}${own ? (busy ? " · đang dùng" : "") : " · chưa lĩnh ngộ"}</div></div></div>`; }).join("")}</div>`,
+    [["Gỡ", "red", 2], ["Hủy", "", 0], ["Chọn", "", 1]], "Chọn võ công");
+  if (r === 2) T.sk[id][j] = null; if (r === 1 && window._pick) T.sk[id][j] = window._pick; window._pick = null; save(); draw(); }
+async function formation() { let selI = null;
+  const cells = () => [0, 1, 2, 3, 4, 5].map((sl) => { const i = T.form.indexOf(sl), id = T.team[i]; return `<div class="fc ${selI !== null && T.form[selI] === sl ? "s" : ""}" data-f="${sl}" style="${id && i >= 0 ? `background-image:url(${por(id)})` : ""}"></div>`; }).join("");
+  const bind = () => { const F = document.getElementById("form"); if (!F) return; F.innerHTML = cells(); F.querySelectorAll(".fc").forEach((c) => (c.onclick = () => { const sl = +c.dataset.f, i = T.form.indexOf(sl);
+    if (selI === null) { if (i >= 0 && T.team[i]) selI = i; } else { const o = T.form[selI]; if (i >= 0) T.form[i] = o; T.form[selI] = sl; selI = null; } bind(); })); };
+  const p = paper(`<div class="small center">Chạm đệ tử rồi chạm ô để đổi chỗ. Hàng trên đứng trước, chịu đòn trước.</div><div id="form"></div>`, [["Lưu trận hình", "", 1]], "Trận Hình"); setTimeout(bind, 0); await p; save(); toast("Đã lưu trận hình"); }
+let W, M;
+async function fight() { const team = T.team.filter(Boolean); if (!team.length) return toast("Chọn ít nhất 1 đệ tử"); if (T.floor > T.best + 1) T.floor = T.best + 1;
+  $("#bw").style.display = "block";
+  if (!W) { const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]); M = { BM, HM, CM };
+    document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`); W = await World.create({ shadow: S.settings.shadow !== false }); await W.loadModels(["hero", "kiemkhach", "hoathuong", "vosu", ...(S.pet === "kylan" ? ["ngua"] : [])]); W.run(); M.H = M.HM.mountBattleHUD(S); }
+  M.CM.buildCave(W); W.engine.canvas.resizeByClientSize(Math.min(1.5, devicePixelRatio)); M.HM.battleCamera(W, "forest");
+  const f = T.floor, lv = npcLv(f), b = new M.BM.Battle(W, {}); M.H.bind(b, C.name, `NPC tầng ${f}`);
+  const allies = team.map((id, i) => ({ ...towerStats(id), slot: T.form[T.team.indexOf(id)] ?? i, vfx: HERO[id].sect }));
+  const foes = npcOf(f).map((h, i) => { const R = ROLES[h.role], k = HQ[h.q].mul * (1 + 0.09 * (lv - 1)) * (1 + f * 0.035); return { id: h.id, name: h.name, lv, model: h.model, tint: h.tint, melee: h.melee, role: h.role, slot: [1, 0, 2, 4][i], hp: Math.round(R.hp * k), atk: Math.round(R.atk * k), def: Math.round(R.def * k), spd: R.spd + h.q * 3, crit: 0.1, skill: h.skill, vfx: h.sect, q: h.q, boss: f % 5 === 0 && i === 0 }; });
+  b.setup(allies, foes); const res = await b.run(); b.setSpeed(1); M.H.show(false);
+  let extra = `Tầng ${f}`, lines = [];
+  if (res.win) { T.best = Math.max(T.best, f); T.floor = f + 1; const silver = 2000 + f * 600, g = grant({ gold: silver, items: [["linhqua", 2 + Math.floor(f / 3)]] }); lines = g.lines;
+    if (f % 5 === 0) { const nx = TOWER_SKILLS.find((x) => !T.owned.includes(x.id)); if (nx) { T.owned.push(nx.id); extra += ` · lĩnh ngộ ${nx.name}!`; } } dq("tower"); }
+  save(); refreshTop();
+  const r = await M.HM.resultScreen({ win: res.win, stars: res.win ? 3 - Math.min(2, res.deaths) : 0, silver: res.win ? 2000 + f * 600 : 0, exp: 0, heroes: team.map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })), extra });
+  b.clear(); $("#bw").style.display = "none"; draw(); if (r === "again" || (res.win && r === "ok" && false)) fight(); }
+draw();
+window.TW = { fight, T };
+</script></body></html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Hắc Mộc Nhai</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#pick{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,#5a2a6a,#0a0610);display:flex;align-items:center;justify-content:center;padding:10px}
+#bw{position:absolute;inset:0;z-index:40;display:none;background:#000}#bw canvas{position:absolute;inset:0;width:100%;height:100%}#ov{position:absolute!important;inset:0;pointer-events:none;overflow:hidden}
+#bt{z-index:45!important}#dim{z-index:41!important}#skName{z-index:46!important}
+#bossBar{position:absolute;left:12%;right:12%;top:150px;z-index:47;text-align:center;font:700 12px sans-serif;text-shadow:0 1px 2px #000;display:none}#bossBar .b{height:12px;background:#111;border:1px solid #c88a2a;border-radius:2px;overflow:hidden}#bossBar i{display:block;height:100%;background:linear-gradient(#ff5a4a,#a00a0a)}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast } from "./js/shell.js";
+import { load, save, grant, questProgress, heroStats, teamPower, dq } from "./js/state.js";
+import { HERO } from "./js/data.js";
+const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char; const day = new Date().toISOString().slice(0, 10); if (S.dungeon.day !== day) { S.dungeon.day = day; S.dungeon.today = 0; }
+scr.innerHTML = `<div id="pick"><div class="paper" style="padding:12px;text-align:center"><div class="ptitle">Hắc Mộc Nhai<small>Boss thế giới · Hắc Phong Ma Ngưu</small></div><div style="font-size:70px">🐂</div>
+  <div class="small">Đánh trong 60 giây. Thưởng theo tổng sát thương; hạ được boss nhận thêm Rương Bảo Vật. 3 lượt mỗi ngày.</div><div class="small mt">Lượt hôm nay: <b>${S.dungeon.today || 0}/3</b> · Kỷ lục: <b>${fmt(S.dungeon.best || 0)}</b> · Lực chiến đội <b>${fmt(teamPower())}</b></div>
+  <div class="mt"><button class="btn red" id="go">Khiêu chiến</button></div></div></div>`;
+$("#app").insertAdjacentHTML("beforeend", `<div id="bw"><canvas id="c"></canvas><div id="ov"></div><div id="bossBar"><b id="bn"></b><div class="b"><i id="bb"></i></div><span id="dmg"></span></div></div>`);
+$("#go").onclick = async () => { if ((S.dungeon.today || 0) >= 3) return toast("Hết lượt hôm nay"); if (!S.team.filter(Boolean).length) return toast("Đội hình trống");
+  $("#bw").style.display = "block";
+  const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]);
+  document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`);
+  const W = await World.create({ shadow: S.settings.shadow !== false }); CM.buildForest(W); await W.loadModels(["hero", "quai", "kiemkhach", "hoathuong", "vosu", "monster1", "ngua"]); HM.battleCamera(W, "forest"); W.run();
+  const H = HM.mountBattleHUD(S), b = new BM.Battle(W, { limit: 60, bossLines: true }), tp = teamPower(), lv = C.lv + 3;
+  const boss = { name: "Hắc Phong Ma Ngưu", lv, model: "monster1", tint: [0.75, 0.6, 0.9], h: 3.6, minions: ["magiapnguu", "hacmama"], lines: ["Kẻ nào dám xông vào Hắc Mộc Nhai!", "Grào! Các ngươi chọc giận ta rồi!"], melee: true, role: "dps", slot: 1, boss: true, hp: Math.round(tp * 9), atk: Math.round(tp / 55), def: Math.round(tp / 200), spd: 90, crit: 0.1, skill: { name: "Hắc Phong Diệt Thế", kind: "all", mult: 1.2 }, vfx: "ngudoc" };
+  H.bind(b, C.name, boss.name); b.setup(S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean), [boss]);
+  const B = b.units.find((u) => u.side === "B"); $("#bossBar").style.display = "block"; $("#bn").textContent = ""; $("#bossBar .b").style.display = "none";
+  let dealt = 0; W.on("damage", (s, t, d) => { if (t === B) dealt += d; $("#bb").style.width = (B.hp / B.maxHp * 100) + "%"; $("#dmg").textContent = "Sát thương của bạn: " + fmt(dealt); });
+  const res = await b.run(); b.setSpeed(1); H.show(false); $("#bossBar").style.display = "none";
+  S.dungeon.today = (S.dungeon.today || 0) + 1; S.dungeon.best = Math.max(S.dungeon.best || 0, dealt); questProgress("dungeon", null, 1); dq("dungeon");
+  const silver = Math.round(dealt / 20), exp = Math.round(dealt / 60); grant({ gold: silver, exp, items: [["linhdan", 2 + Math.floor(dealt / tp)], ...(B.dead ? [["ruongbaovat", 1]] : [])] }); save();
+  await HM.resultScreen({ win: B.dead, stars: B.dead ? 3 : 1, silver, exp, heroes: S.team.filter(Boolean).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })), extra: `Tổng sát thương ${fmt(dealt)} (${(dealt / B.maxHp * 100).toFixed(1)}% máu boss)${B.dead ? " · nhận Rương Bảo Vật" : ""}` });
+  location.reload(); };
+</script></body></html>

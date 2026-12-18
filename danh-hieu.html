@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Danh hiệu</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#5a3a1a,#120a04)}
+#list{position:absolute;inset:6px;overflow-y:auto;padding:8px}
+.tt{display:flex;align-items:center;gap:8px;margin:7px 0;padding:8px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(90deg,#3a2414,#6a4424);color:#f0e0c0}
+.tt.lock{filter:grayscale(.85);opacity:.7}.tt.on{box-shadow:0 0 10px #ffd66a;border-color:#ffe9a0}
+.tag{font:900 italic 16px "Noto Serif",serif;padding:2px 12px;border-radius:3px;background:linear-gradient(90deg,transparent,#0008 20%,#0008 80%,transparent);text-shadow:0 0 6px currentColor,0 2px 0 #000;white-space:nowrap}
+.tt .ds{font-size:11px;color:#d8c8a0}
+</style></head><body>
+<script type="module">
+import { mountShell, $, toast } from "./js/shell.js";
+import { load, save, titlesOwned } from "./js/state.js";
+import { TITLES } from "./js/data.js";
+const scr = mountShell({ nav: "hthanh", sub: "danh-hieu.html" }); const S = load();
+scr.innerHTML = `<div id="bg"></div><div id="list" class="paper" style="background:linear-gradient(#2a1a0e,#1a0e06);border-color:#8a6a3a"></div>`;
+function draw() { const own = titlesOwned().map((t) => t.id);
+  $("#list").innerHTML = `<div class="ptitle" style="color:#ffd66a">Danh Hiệu<small style="color:#c8b890">Đeo danh hiệu hiện trên đầu nhân vật ở thành chính và tăng chỉ số đệ tử</small></div>` + TITLES.map((t) => { const ok = own.includes(t.id), on = S.title === t.id;
+    const bf = Object.entries(t.buff).map(([k, v]) => `${{ atk: "Công", hp: "Sinh lực", def: "Thủ" }[k]} +${Math.round(v * 100)}%`).join(", ");
+    return `<div class="tt ${ok ? "" : "lock"} ${on ? "on" : ""}"><div class="grow"><span class="tag" style="color:${t.color}">${t.name}</span><div class="ds mt">Điều kiện: ${t.need}<br>Hiệu quả: ${bf}</div></div>${ok ? `<button class="btn sm ${on ? "red" : ""}" data-t="${t.id}">${on ? "Gỡ" : "Đeo"}</button>` : `<span class="small" style="color:#a08a6a">Chưa đạt</span>`}</div>`; }).join("");
+  $("#list").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { S.title = S.title === b.dataset.t ? null : b.dataset.t; save(); toast(S.title ? "Đã đeo danh hiệu" : "Đã gỡ danh hiệu"); draw(); })); }
+draw();
+</script></body></html>

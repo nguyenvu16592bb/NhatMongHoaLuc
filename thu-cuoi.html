@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Thú cưỡi</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#mp{position:absolute;inset:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 40%,#fff6d8 0,#f0c870 28%,#b86a2a 60%,#4a1a0a)}
+#mp::before{content:"";position:absolute;left:50%;top:32%;width:440px;height:440px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ffffff2a 0 6deg,#ffffff00 6deg 18deg);border-radius:50%;animation:spin 40s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#hd{text-align:center;position:relative;z-index:2;padding-top:4px}#hd .t{font:900 italic 24px "Noto Serif",serif;color:#fff2c0;text-shadow:0 0 8px #c83a00,0 2px 0 #5a1a00}
+#mid{flex:1;position:relative}#v3{position:absolute;inset:0;width:100%;height:100%}#ov2{display:none}
+#info{position:absolute;left:8px;right:8px;bottom:4px;text-align:center;z-index:2}#info .n{font:900 italic 22px "Noto Serif",serif;color:#fff;text-shadow:0 0 6px #000,0 2px 0 #5a1a00}
+#list{display:flex;gap:6px;overflow-x:auto;padding:6px;position:relative;z-index:2}
+.mc{flex:none;width:72px;padding:4px 2px;border:2px solid #c8a05a;border-radius:8px;background:linear-gradient(#3a2414,#1a0e06);text-align:center;cursor:pointer;color:#f0e0c0;font:700 10.5px "Noto Serif",serif}
+.mc .sw{width:40px;height:40px;margin:0 auto 2px;border-radius:50%;border:2px solid #fff3;font-size:24px;line-height:38px}.mc.sel{border-color:#ffe14a;box-shadow:0 0 8px #ffd66a}.mc.no{opacity:.6}
+#box{margin:0 6px 6px;padding:8px;position:relative;z-index:2;font-size:12px}
+</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast, paper, refreshTop } from "./js/shell.js";
+import { load, save, addIngot, addGold, vipLv } from "./js/state.js";
+import { HERO, SECT_LEADER } from "./js/data.js";
+import { MOUNTS, MOUNT, mountActor } from "./js/mount.js";
+import { World } from "./js/world.js";
+const scr = mountShell({ nav: "mphai", sub: "thu-cuoi.html" });
+const S = load(), C = S.char; S.mounts ||= []; if (!S.mounts.includes("hoangphieu") && C.lv >= 1 && !S._freeMount) { S.mounts.push("hoangphieu"); S._freeMount = 1; save(); }
+scr.innerHTML = `<div id="mp"><div id="hd"><div class="t">Thú Cưỡi</div></div><div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div id="info"></div></div><div id="list"></div><div id="box" class="paper"></div></div>`;
+const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0); w.scene.fogMode = 0;
+const { Vector3 } = await import("@galacean/engine"); w.sunFollow = false; w._treeFade = () => {}; w.sunE.transform.setPosition(4, 7, 8); w.sunE.transform.lookAt(new Vector3(0, 1, 0)); w.scene.ambientLight.diffuseIntensity = 1.1;
+w.camFocus = { x: 0, z: 0, y: 1.05 }; Object.assign(w.view, { dist: 8, pitch: 12, yaw: 0 }); w.cam.fieldOfView = 34;
+const lead = S.team.find(Boolean) || SECT_LEADER[C.sect].hero, LH = HERO[lead]; await w.loadModels([LH.model, "ngua"]);
+let actor = null, upd = null, spin = 0; w.on("tick", (dt) => { if (!actor) return; spin += dt * 0.5; actor.face(-0.75 + Math.sin(spin) * 0.55, true); upd?.(dt); }); w.run();
+let sel = S.ride || MOUNTS[0].id;
+function show() { actor?.destroy(); w.actors = []; actor = w.spawn(LH.model, { team: "n", hid: lead, name: "", h: 1.75, x: 0, z: 0, maxHp: 1, tint: LH.tint }); actor.ui?.remove(); actor.ui = null; upd = mountActor(w, actor, MOUNT[sel]); }
+const priceTxt = ([k, v]) => k === "ingot" ? `🔶 ${fmt(v)} KNB` : k === "gold" ? `⚪ ${fmt(v)} bạc` : `VIP ${v}`;
+function draw() { const m = MOUNT[sel], own = S.mounts.includes(m.id), riding = S.ride === m.id;
+  $("#list").innerHTML = MOUNTS.map((x) => `<div class="mc ${x.id === sel ? "sel" : ""} ${S.mounts.includes(x.id) ? "" : "no"}" data-id="${x.id}"><div class="sw" style="background:${x.body}">🐎</div>${x.name}${S.ride === x.id ? "<br><span style='color:#7ff0a0'>Đang cưỡi</span>" : ""}</div>`).join("");
+  $("#info").innerHTML = `<div class="n">${m.name}</div>`;
+  $("#box").innerHTML = `<div>${m.desc}</div><div class="mt"><b>Thuộc tính:</b> tốc độ đi trong thành +${Math.round(m.speed * 100)}% · công đệ tử +${Math.round(m.atk * 100)}% · sinh lực +${Math.round(m.hp * 100)}%</div>
+    ${m.glb ? `<div class="mt"><button class="btn blue sm" id="show">Biểu diễn chồm vó</button></div>` : ""}<div class="row mt" style="justify-content:space-between"><span>${own ? "✅ Đã sở hữu" : "Giá: " + priceTxt(m.price)}</span>${own ? `<button class="btn ${riding ? "red" : "green"}" id="rd">${riding ? "Xuống ngựa" : "Cưỡi"}</button>` : `<button class="btn" id="buy">${m.price[0] === "vip" ? "Nhận" : "Mua"}</button>`}</div>`;
+  $("#list").querySelectorAll(".mc").forEach((e) => (e.onclick = () => { sel = e.dataset.id; draw(); show(); }));
+  $("#show") && ($("#show").onclick = () => actor?.horse?.rear?.());
+  $("#rd") && ($("#rd").onclick = () => { S.ride = riding ? null : m.id; save(); toast(S.ride ? `Đã cưỡi ${m.name} – vào thành để dạo` : "Đã xuống ngựa"); draw(); });
+  $("#buy") && ($("#buy").onclick = async () => { const [k, v] = m.price;
+    if (k === "vip") { if (vipLv() < v) return toast(`Cần VIP ${v}`); }
+    else { if ((await paper(`<div class="center">Mua <b>${m.name}</b> với ${priceTxt(m.price)}?</div>`, [["Hủy", "red", 0], ["Mua", "", 1]])) !== 1) return;
+      if (k === "ingot") { if (C.ingot < v) return toast("Không đủ KNB"); addIngot(-v); } else { if (C.gold < v) return toast("Không đủ bạc"); addGold(-v); } }
+    S.mounts.push(m.id); S.ride = m.id; save(); refreshTop(); toast(`Nhận ${m.name}!`); draw(); });
+}
+draw(); show(); window.READY = true;
+</script></body></html>

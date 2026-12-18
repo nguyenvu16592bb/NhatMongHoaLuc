@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Cài đặt</title><link rel="stylesheet" href="css/mvl.css">
+<style>#cd{position:absolute;inset:0;background:linear-gradient(#bfe8f0,#e8f4f0 40%,#a8d0d8);overflow-y:auto;padding:6px}
+.opt{display:flex;align-items:center;gap:8px;margin:6px 0;padding:8px 10px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(90deg,#e8d0a0,#d8b070);color:#4a2a00;font:700 12.5px "Noto Serif",serif}
+.opt .grow{min-width:0}</style></head><body>
+<script type="module">
+import { mountShell, $, toast, paper, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant, reset } from "./js/state.js";
+import { GIFTCODES } from "./js/data.js";
+const scr = mountShell({ nav: "hthanh" }); const S = load(); S.settings ||= {}; S.invite ||= Math.random().toString(36).slice(2, 10).toUpperCase();
+scr.innerHTML = `<div id="cd"><div class="opt"><span class="grow">Nhập gift code</span><button class="btn red sm" id="gc">Nhập</button></div>
+  <div class="opt"><span class="grow">Âm thanh / Nhạc nền</span><button class="btn sm" id="snd">${S.settings.sound === false ? "Tắt" : "Bật"}</button></div>
+  <div class="opt"><span class="grow">Bóng đổ (tắt cho máy yếu)</span><button class="btn sm" id="sh">${S.settings.shadow === false ? "Tắt" : "Bật"}</button></div>
+  <div class="opt"><span class="grow">Tốc độ trận mặc định</span><button class="btn sm" id="sp">X${S.settings.speed || 1}</button></div>
+  <div class="opt"><span class="grow">Mã mời chiến hữu: <b style="color:#c8200e">${S.invite}</b><br><small>Thêm chiến hữu — được lợi lớn</small></span><button class="btn red sm" id="cp">Chia sẻ</button></div>
+  <div class="opt"><span class="grow">Trợ giúp · Lộ trình phát triển</span><a class="btn sm" href="index.html">Xem</a></div>
+  <div class="opt"><span class="grow">Xem lại mở đầu</span><a class="btn sm" href="mo-dau.html">Xem</a></div>
+  <div class="opt"><span class="grow">Tài khoản: ${S.account} · ${S.server || "S1"}</span><a class="btn sm" href="dang-nhap.html">Đăng xuất</a></div>
+  <div class="opt"><span class="grow">Xóa toàn bộ dữ liệu trên máy này</span><button class="btn red sm" id="wipe">Xóa</button></div></div>`;
+$("#gc").onclick = () => { const m = document.createElement("div"); m.className = "mvmodal"; m.innerHTML = `<div class="paper"><div class="ptitle">Mời chưởng môn nhập gift code</div><input id="code" style="width:100%;height:32px;border:2px solid #a07a3a;border-radius:4px;padding:0 8px;font-size:14px" placeholder="VD: MONGVOLAM"><div class="small dim mt">Mã thử: MONGVOLAM · TANTHU2026 · SOHAGAME</div><div class="row mt" style="justify-content:center;gap:20px"><button class="btn red" data-x="0">Đóng</button><button class="btn" data-x="1">Nhập</button></div></div>`;
+  m.onclick = async (e) => { const b = e.target.closest("button"); if (!b) return; const c = m.querySelector("#code").value.trim().toUpperCase(); m.remove(); if (b.dataset.x !== "1") return; const r = GIFTCODES[c]; if (!r) return toast("Mã không hợp lệ"); if ((S.codes ||= []).includes(c)) return toast("Mã đã dùng"); S.codes.push(c); const g = grant(r); save(); refreshTop(); await rewardPopup(g.lines); };
+  $("#app").appendChild(m); };
+$("#snd").onclick = () => { S.settings.sound = S.settings.sound === false; save(); location.reload(); };
+$("#sh").onclick = () => { S.settings.shadow = S.settings.shadow === false; save(); location.reload(); };
+$("#sp").onclick = () => { S.settings.speed = { 1: 2, 2: 3, 3: 1 }[S.settings.speed || 1]; save(); location.reload(); };
+$("#cp").onclick = () => { navigator.clipboard?.writeText(S.invite); toast("Đã sao chép mã mời"); };
+$("#wipe").onclick = async () => { if ((await paper(`<div class="center">Xóa toàn bộ nhân vật trên trình duyệt này? Không thể hoàn tác.</div>`, [["Hủy", "", 0], ["Xóa", "red", 1]])) === 1) { reset(); location.href = "dang-nhap.html"; } };
+</script></body></html>

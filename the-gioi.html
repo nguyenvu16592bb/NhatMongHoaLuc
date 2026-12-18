@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mộng Võ Lâm · Thất Hiệp Trấn (thế giới mở)</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/hud.css"></head>
+<body>
+<canvas id="c"></canvas><div id="ov"></div>
+<div id="load"><div class="title" style="font-size:32px">夢武林 · Mộng Võ Lâm</div><div class="dim" id="loadT">Đang tải Thất Hiệp Trấn…</div><div class="bar"><i id="loadB"></i></div></div>
+<div class="H" id="me"><div id="ava"></div><div class="bars"><b id="meName"></b><div class="bar" id="hpB"><i></i><span></span></div><div class="bar" id="mpB"><i></i><span></span></div><div id="buffs"></div></div></div>
+<div class="H" id="tgt"><div id="tgtN"></div><div class="bar" style="height:10px"><i id="tgtB"></i></div></div>
+<div class="H" id="mm"><canvas id="mmc" width="300" height="220"></canvas><div id="zone">Thất Hiệp Trấn</div><div id="cur"></div></div>
+<div class="H" id="menuB"><button id="menuT">☰ Chức năng</button><div id="menu"></div><button id="shadowB" class="sm ghost">Bóng: bật</button></div>
+<div class="H" id="quest"></div>
+<div class="H" id="log"></div>
+<div class="H" id="joy"><i></i></div>
+<div class="H" id="pots"><button id="hpP">🧪<small id="hpN">0</small></button><button id="mpP">💧<small id="mpN">0</small></button><button id="tpP" title="Về thành">📜<small>Về</small></button></div>
+<button class="H" id="autoB">⚔ Tự đánh</button>
+<div class="H" id="skills"><div class="sk" id="atk">Đánh</div><div class="sk" id="s0"></div><div class="sk" id="s1"></div><div class="sk" id="s2"></div><div class="sk" id="s3"></div></div>
+<div class="H bar" id="expB"><i></i></div>
+<div id="dead"><div class="title" style="font-size:34px">Trọng thương!</div><div class="dim">Bị <b id="killer"></b> đánh gục.</div><div class="row"><button id="revHere" class="gold">Hồi sinh tại chỗ (5 🔶)</button><button id="revTown">Về Thất Hiệp Trấn</button></div></div>
+<div id="lvup"></div>
+<div id="dlg" class="panel"></div>
+
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { World, HUD3D_CSS } from "./js/world.js";
+import { requireChar, save, stats, addGold, addExp, questProgress, questTurnIn, curQuest, count, useItem, addItem, addEquip, grant, power } from "./js/state.js";
+import { SECT, SKILL_KIT, skillInfo, MOBS, ZONES, NPCS, SPAWN, ITEMS, makeEquip, QUALITY, expNeed, MAIN_QUESTS } from "./js/data.js";
+import { toast, fmt, PAGES } from "./js/ui.js";
+const $ = (id) => document.getElementById(id);
+document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}</style>`);
+const S = requireChar(); if (!S) throw 0;
+const C = S.char, SD = SECT[C.sect];
+const log = (h) => { const d = document.createElement("div"); d.innerHTML = h; $("log").appendChild(d); while ($("log").children.length > 5) $("log").firstChild.remove(); };
+
+/* ---------- thế giới */
+const w = await World.create({ shadow: S.settings.shadow !== false });
+const setP = (k) => ($("loadB").style.width = (k * 100).toFixed(0) + "%");
+let prog = [0, 0]; const upd = () => setP(prog[0] * 0.6 + prog[1] * 0.4);
+await Promise.all([w.loadVillage((k) => { prog[0] = k; upd(); }), w.loadModels(["hero", "quai", "hoathuong", "kiemkhach", "vosu"], (k) => { prog[1] = k; upd(); })]);
+
+/* ---------- người chơi */
+const st0 = stats(); let start = w.nav.nearest(S.pos?.x ?? SPAWN.x, S.pos?.z ?? SPAWN.z) || SPAWN;
+const P = w.spawn("hero", { team: "p", name: C.name, sect: C.sect, lv: C.lv, h: 1.75, maxHp: st0.hp, maxMp: st0.mp, hp: C.hp ?? st0.hp, mp: C.mp ?? st0.mp, atk: st0.atk, def: st0.def, crit: st0.crit, speed: st0.speed, range: st0.range, atkCd: 0.95, x: start.x, z: start.z, skillLv: S.skills, fxSect: C.sect });
+w.setPlayer(P); P.face(Math.PI, true);
+function applyStats(full = false) { const o = stats(); Object.assign(P, { maxHp: o.hp, maxMp: o.mp, atk: o.atk, def: o.def, crit: o.crit, speed: o.speed, range: o.range, lv: C.lv, skillLv: S.skills }); if (full) { P.hp = P.maxHp; P.mp = P.maxMp; } P.hp = Math.min(P.hp, P.maxHp); P.mp = Math.min(P.mp, P.maxMp); }
+applyStats(); if (P.hp <= 0) P.hp = P.maxHp;
+
+/* ---------- NPC */
+const npcs = {};
+for (const n of NPCS) { const p = w.nav.nearest(n.x, n.z); const a = w.spawn(n.model, { team: "n", name: n.name, title: n.title, h: n.h, x: p.x, z: p.z, maxHp: 1, npc: n }); a.faceTo({ x: start.x, z: start.z }); npcs[n.id] = a; }
+/* ---------- quái theo vùng */
+const zoneMobs = ZONES.map(() => []);
+function spawnZone(i) { const z = ZONES[i]; const p = w.nav.randomNear(z.x, z.z, z.r); if (!p) return; const m = w.spawnMob(z.mob, p.x, p.z, { zone: z, zi: i }); m.home = { x: z.x, z: z.z }; zoneMobs[i].push(m); }
+ZONES.forEach((z, i) => { for (let k = 0; k < z.n; k++) spawnZone(i); });
+
+/* ---------- HUD tĩnh */
+$("ava").style.background = `radial-gradient(#fff3, ${(await import("./js/vfx/vl-vfx.js")).SECT[C.sect].colors.edge})`;
+$("ava").innerHTML = `${SD.name.split(" ").map((x) => x[0]).join("")}<b id="lvT">${C.lv}</b>`;
+$("meName").innerHTML = `${C.name} <span class="small dim">${SD.name}</span>`;
+$("menu").innerHTML = PAGES.filter(([h]) => h !== "the-gioi.html").map(([h, i, n]) => `<a href="${h}"><b>${i}</b>${n}</a>`).join("");
+$("menuT").onclick = () => $("menu").classList.toggle("on");
+$("shadowB").textContent = "Bóng: " + (S.settings.shadow !== false ? "bật" : "tắt");
+$("shadowB").onclick = () => { S.settings.shadow = S.settings.shadow === false; w.setShadow(S.settings.shadow); $("shadowB").textContent = "Bóng: " + (S.settings.shadow ? "bật" : "tắt"); save(); };
+const VF = (await import("./js/vfx/vl-vfx.js")).SECT[C.sect].colors;
+function drawSkills() {
+  for (let i = 0; i < 4; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i); el.style.display = "";
+    el.style.background = `radial-gradient(${VF.main}, ${VF.edge} 70%, #1a0c06)`;
+    el.innerHTML = `${k.name}<span class="lv">${C.lv < k.unlock ? "Cấp " + k.unlock : "Lv" + S.skills[i]}</span><div class="cd"></div>`; el.classList.toggle("lock", C.lv < k.unlock); }
+}
+drawSkills();
+
+/* ---------- điều khiển */
+w.joystick($("joy"));
+const press = (el, fn) => el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
+press($("atk"), () => w.order("attack"));
+for (let i = 0; i < 4; i++) press($("s" + i), () => useSkill(i));
+function useSkill(i) { const k = skillInfo(C.sect, i, S.skills[i]); if (C.lv < k.unlock) return toast(`Đạt cấp ${k.unlock} để mở ${k.name}`); w.order("skill", i); }
+w.on("castResult", (i, r) => { const m = { mp: "Không đủ nội lực", notarget: "Không có mục tiêu", lock: "Chưa mở kỹ năng" }[r]; if (m) toast(m); });
+w.on("key", (k) => { if (k === " " || k === "j") w.order("attack"); if ("1234".includes(k) && k.length === 1) useSkill(+k - 1); if (k === "q") usePot("hp1"); if (k === "e") usePot("mp1"); if (k === "r") toggleAuto(); });
+w.on("tapGround", (p) => { $("menu").classList.remove("on"); questAuto = false; w.goTo(p.x, p.z); });
+w.on("tapActor", (a) => { if (a.team === "n") w.order("talk", a); else w.order("attack"); });
+let auto = S.settings.auto; const toggleAuto = () => { auto = w.auto = !auto; S.settings.auto = auto; $("autoB").classList.toggle("on", auto); log(auto ? "Bật <b>tự đánh</b>" : "Tắt tự đánh"); };
+w.auto = auto; $("autoB").classList.toggle("on", auto); $("autoB").onclick = toggleAuto;
+let potCd = 0;
+function usePot(id) { if (P.dead) return; if (potCd > 0) return; if (!useItem(id)) return toast(`Hết ${ITEMS[id].name}`); potCd = 2;
+  if (ITEMS[id].heal) { w.heal(P, P.maxHp * ITEMS[id].heal); w.vfx.status("hoimau", P.e, { loop: false, duration: 1.2, height: 2 }); } else { P.mp = Math.min(P.maxMp, P.mp + P.maxMp * ITEMS[id].mana); w.vfx.status("hoinoi", P.e, { loop: false, duration: 1.2, height: 2 }); } }
+$("hpP").onclick = () => usePot("hp1"); $("mpP").onclick = () => usePot("mp1");
+$("tpP").onclick = () => { if (P.dead) return; if (!useItem("tp")) return toast("Hết Hồi Thành Phù (mua ở Cửa hàng)"); teleport(SPAWN.x, SPAWN.z); };
+function teleport(x, z) { const p = w.nav.nearest(x, z); P.path = null; P.order = null; P.setPos(p.x, p.z); w.view.tx = p.x; w.view.tz = p.z; w.vfx.play(C.sect, "buff", { caster: P.e }); }
+
+/* ---------- chiến đấu: chết, rơi đồ, kinh nghiệm */
+w.on("death", (a, by) => {
+  if (a === P) return onDead(by);
+  if (a.team !== "m") return;
+  const d = MOBS[a.mobId]; if (by !== P) return;
+  const zi = a.zi; if (zi != null) { zoneMobs[zi] = zoneMobs[zi].filter((m) => m !== a); w.after(d.respawn || 8, () => spawnZone(zi)); }
+  // kinh nghiệm theo chênh lệch cấp
+  const diff = C.lv - d.lv, expK = diff > 5 ? Math.max(0.2, 1 - (diff - 5) * 0.15) : 1, exp = Math.round(d.exp * expK);
+  const g = Math.round(d.gold[0] + Math.random() * (d.gold[1] - d.gold[0])); addGold(g);
+  log(`Hạ <b>${d.name}</b> · +${exp} KN · +${g} bạc`);
+  gainExp(exp);
+  const done = questProgress("kill", a.mobId);
+  for (const [it, p] of d.drops) if (Math.random() < p) w.lootFly(a, it, () => {
+    if (it === "equip") { const e = makeEquip(null, Math.max(1, d.lv + Math.round(Math.random() * 2))); if (addEquip(e)) { log(`Nhặt <span style="color:${QUALITY[e.q].color}">${e.name}</span>`); if (e.q >= 2) toast(`Rơi đồ <span style="color:${QUALITY[e.q].color}">${e.name}</span>!`); } }
+    else { addItem(it); log(`Nhặt ${ITEMS[it].icon} ${ITEMS[it].name}`); }
+    if (questProgress("collect", it, 0)) questReady(); drawQuest(); });
+  if (done) questReady(); drawQuest(); save();
+});
+function gainExp(n) { const up = addExp(n); if (up) { applyStats(true); drawSkills(); $("lvT").textContent = C.lv; banner("Thăng cấp " + C.lv + "!");
+  w.vfx.play(C.sect, "aoebuff", { caster: P.e, allies: [P.e], radius: 2.6 }); for (const k of SKILL_KIT) if (k.unlock === C.lv) toast(`Mở kỹ năng <b>${SD.skills[k.slot]}</b>!`); save(); } }
+function banner(t) { const b = $("lvup"); b.textContent = t; b.style.display = "block"; b.animate([{ transform: "translate(-50%,-50%) scale(.4)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.15)", opacity: 1, offset: 0.2 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2200 }).onfinish = () => (b.style.display = "none"); }
+function onDead(by) { $("killer").textContent = by?.name || "?"; $("dead").style.display = "flex"; w.auto = false; log("Bạn đã bị trọng thương."); }
+function revive(here) { $("dead").style.display = "none"; P.dead = false; P.state = "idle"; P.hp = Math.round(P.maxHp * (here ? 0.6 : 1)); P.mp = Math.round(P.maxMp * (here ? 0.6 : 1)); P.play("idle", { force: true }); if (!here) teleport(SPAWN.x, SPAWN.z); w.auto = auto;
+  for (const m of w.actors) if (m.target === P) { m.target = null; m.returning = true; m.path = w.nav.path(m.x, m.z, m.home.x, m.home.z) || [m.home]; } }
+$("revHere").onclick = () => { if (C.ingot < 5) return toast("Không đủ nguyên bảo"); C.ingot -= 5; S.vipSpent += 5; revive(true); };
+$("revTown").onclick = () => revive(false);
+
+/* ---------- nhiệm vụ */
+let questAuto = false;
+function questTarget() { const q = curQuest(); if (!q) return null;
+  if (S.quest.done) return null;
+  if (q.type === "talk") { const n = npcs[q.npc]; return { x: n.x, z: n.z, npc: n }; }
+  const zi = ZONES.findIndex((z) => z.mob === q.mob); if (zi >= 0) return { x: ZONES[zi].x, z: ZONES[zi].z, zone: ZONES[zi] }; return null; }
+function drawQuest() {
+  const q = curQuest(), el = $("quest");
+  if (!q) { el.innerHTML = `<h4>Chính tuyến</h4>Đã hoàn thành toàn bộ. Hãy thử <a href="pho-ban.html">Phó bản</a> và <a href="loi-dai.html">Lôi đài</a>!`; return; }
+  const prog = q.type === "talk" ? "" : ` (${S.quest.prog}/${q.n})`;
+  el.innerHTML = `<h4>[Chính] ${q.name}</h4><div>${q.text}${prog}</div><div class="go">${S.quest.done ? "✔ Bấm để nhận thưởng" : "➜ Bấm để tự tìm đường"}</div>`;
+  for (const n of Object.values(npcs)) n.ui.querySelector(".qm").textContent = q.type === "talk" && q.npc === n.npc.id ? "?" : "";
+}
+function questReady() { toast(`Nhiệm vụ <b>${curQuest().name}</b> đã hoàn thành!`); questAuto = false; }
+function claimQuest() { const q = curQuest(); const r = questTurnIn(); if (!r) return; toast(`Hoàn thành <b>${q.name}</b><br>${r.lines.join(" · ")}`); log(`Thưởng nhiệm vụ: ${r.lines.join(", ")}`);
+  if (r.up) { applyStats(true); drawSkills(); $("lvT").textContent = C.lv; banner("Thăng cấp " + C.lv + "!"); w.vfx.play(C.sect, "aoebuff", { caster: P.e, allies: [P.e] }); }
+  w.vfx.play(C.sect, "buff", { caster: P.e }); applyStats(); drawQuest(); save(); }
+$("quest").onclick = () => {
+  if (S.quest.done) return claimQuest();
+  const t = questTarget(); if (!t) return;
+  questAuto = true;
+  if (t.npc) { w.order("talk", t.npc); log(`Đang tìm đường tới <b>${t.npc.name}</b>…`); }
+  else { w.goTo(t.x, t.z, () => { if (!auto) toggleAuto(); }); log(`Đang tới <b>${t.zone.label}</b>…`); }
+};
+w.on("talk", (a) => openDialog(a));
+function openDialog(a) {
+  const n = a.npc, q = curQuest(); let html = `<div class="who">${n.name} <span class="small dim">· ${n.title}</span></div><p style="margin:6px 0">${n.line}</p>`;
+  if (q && q.type === "talk" && q.npc === n.id) { questProgress("talk", n.id); html += `<p style="color:#ffd23a">[Nhiệm vụ] ${q.name} — đã báo tin.</p>`; setTimeout(claimQuest, 50); }
+  const btns = [];
+  if (n.shop) btns.push(`<a class="btn gold" href="cua-hang.html">Mở cửa hàng</a>`);
+  if (n.id === "vosu") { btns.push(S.unlock.phoban ? `<a class="btn gold" href="pho-ban.html">Phó bản</a>` : `<button disabled>Phó bản (xong chính tuyến 7)</button>`); btns.push(S.unlock.loidai ? `<a class="btn" href="loi-dai.html">Lôi đài</a>` : `<button disabled>Lôi đài</button>`); }
+  if (n.id === "hoathuong") btns.push(`<a class="btn" href="nhiem-vu.html">Nhiệm vụ hằng ngày</a>`);
+  $("dlg").innerHTML = html + `<div class="row" style="justify-content:flex-end">${btns.join("")}<button id="dlgX">Đóng</button></div>`; $("dlg").style.display = "block";
+  $("dlgX").onclick = () => ($("dlg").style.display = "none"); drawQuest();
+}
+
+/* ---------- minimap */
+const mm = $("mmc"), mg = mm.getContext("2d"), N = w.nav, bg = document.createElement("canvas"); bg.width = N.nx; bg.height = N.nz;
+{ const g = bg.getContext("2d"), im = g.createImageData(N.nx, N.nz);
+  for (let j = 0; j < N.nz; j++) for (let i = 0; i < N.nx; i++) { const k = j * N.nx + i, o = k * 4, h = N.H[k] / 100, wk = N.W[k];
+    const c = wk ? [150 + h * 12, 130 + h * 10, 88] : h < -0.25 ? [50, 90, 150] : [70, 52, 40]; im.data.set([...c, 255], o); }
+  g.putImageData(im, 0, 0); }
+const MMS = 0.3; // m/px trên minimap (zoom)
+function drawMini() {
+  const Wd = mm.width, Hd = mm.height, cx = P.x, cz = P.z, sx = (x) => Wd / 2 + (x - cx) / MMS * 1.0, sz = (z) => Hd / 2 + (z - cz) / MMS * 1.0;
+  mg.fillStyle = "#000"; mg.fillRect(0, 0, Wd, Hd); mg.imageSmoothingEnabled = false;
+  const k = N.cs / MMS; mg.drawImage(bg, sx(N.x0), sz(N.z0), N.nx * k, N.nz * k);
+  for (const a of w.actors) { if (a.dead || a === P) continue; mg.fillStyle = a.team === "n" ? "#ffd23a" : a.boss ? "#ff4dff" : "#ff3b30"; mg.beginPath(); mg.arc(sx(a.x), sz(a.z), a.team === "n" ? 5 : a.boss ? 6 : 3, 0, 7); mg.fill(); }
+  const t = questTarget(); if (t) { mg.strokeStyle = "#7ff0c4"; mg.lineWidth = 3; const x = clampN(sx(t.x), 8, Wd - 8), y = clampN(sz(t.z), 8, Hd - 8); mg.beginPath(); mg.arc(x, y, 8, 0, 7); mg.stroke(); }
+  mg.save(); mg.translate(Wd / 2, Hd / 2); mg.rotate(-P.yaw + Math.PI); mg.fillStyle = "#7fffaa"; mg.beginPath(); mg.moveTo(0, -9); mg.lineTo(6, 7); mg.lineTo(0, 3); mg.lineTo(-6, 7); mg.closePath(); mg.fill(); mg.restore();
+  let zn = "Thất Hiệp Trấn"; for (const z of ZONES) if (Math.hypot(P.x - z.x, P.z - z.z) < z.r + 10) zn = z.label; $("zone").textContent = `${zn} · ${P.x.toFixed(0)},${P.z.toFixed(0)}`;
+}
+const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+mm.addEventListener("pointerdown", (e) => { e.stopPropagation(); const r = mm.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * mm.width, y = (e.clientY - r.top) / r.height * mm.height;
+  questAuto = false; if (w.goTo(P.x + (x - mm.width / 2) * MMS, P.z + (y - mm.height / 2) * MMS)) log("Tự tìm đường tới điểm đã chọn"); });
+
+/* ---------- vòng cập nhật HUD */
+let acc = 0, saveAcc = 0;
+w.on("tick", (dt) => {
+  potCd -= dt; acc += dt; saveAcc += dt; S.onlineMin += dt / 60;
+  if (auto && !P.dead && potCd <= 0) { if (P.hp < P.maxHp * 0.45 && count("hp1")) usePot("hp1"); else if (P.mp < P.maxMp * 0.2 && count("mp1")) usePot("mp1"); }
+  if (acc < 0.1) return; acc = 0;
+  $("hpB").firstChild.style.width = (P.hp / P.maxHp * 100) + "%"; $("hpB").lastChild.textContent = `${fmt(P.hp)} / ${fmt(P.maxHp)}`;
+  $("mpB").firstChild.style.width = (P.mp / P.maxMp * 100) + "%"; $("mpB").lastChild.textContent = `${fmt(P.mp)} / ${fmt(P.maxMp)}`;
+  $("expB").firstChild.style.width = (C.exp / expNeed(C.lv) * 100) + "%";
+  $("buffs").innerHTML = Object.entries(P.buffs).map(([k, b]) => `<span>${k} ${b.t.toFixed(0)}s</span>`).join("") + Object.entries(P.debuffs).map(([k, b]) => `<span style="border-color:#c33">${k} ${b.t.toFixed(0)}s</span>`).join("");
+  $("hpN").textContent = count("hp1"); $("mpN").textContent = count("mp1"); $("cur").innerHTML = `🪙 ${fmt(C.gold)} · 🔶 ${fmt(C.ingot)} · ⚔ ${fmt(power())}`;
+  for (let i = 0; i < 4; i++) { const k = skillInfo(C.sect, i, S.skills[i]), el = $("s" + i), cd = P.cd["s" + i] || 0; const c = el.querySelector(".cd");
+    c.style.setProperty("--p", (cd / k.cd * 100) + "%"); c.textContent = cd > 0 ? Math.ceil(cd) : ""; el.classList.toggle("nomp", P.mp < k.mp); }
+  if (w.target && P.dist(w.target) > 30) w.setTarget(null);
+  const t = w.target; if (t && !t.dead && t.team !== "n") { $("tgt").style.display = "block"; $("tgtN").innerHTML = `${t.name} <span class="small dim">Cấp ${t.lv}</span> · ${fmt(t.hp)}/${fmt(t.maxHp)}`; $("tgtB").style.width = (t.hp / t.maxHp * 100) + "%"; } else $("tgt").style.display = "none";
+  drawMini();
+  if (questAuto && P.path === null && !P.order && !auto) questAuto = false;
+  if (saveAcc > 3) { saveAcc = 0; C.hp = Math.round(P.hp); C.mp = Math.round(P.mp); S.pos = { x: P.x, z: P.z }; save(); }
+});
+addEventListener("pagehide", () => { C.hp = Math.round(P.hp); C.mp = Math.round(P.mp); S.pos = { x: P.x, z: P.z }; save(); });
+drawQuest();
+$("load").remove(); w.run();
+log(`Chào mừng <b>${C.name}</b> đến Thất Hiệp Trấn! Kéo cần trái để đi, chạm quái để đánh, chạm khung nhiệm vụ để tự tìm đường.`);
+if (S.quest.main === 0 && !S.quest.done) setTimeout(() => toast("Bấm khung <b>[Chính] Nhập giang hồ</b> để tự đi tới Huyền Trừng Đại Sư"), 1200);
+window.G = { w, P, S, npcs, zoneMobs, claimQuest, gainExp, teleport };
+window.READY = true;
+</script></body></html>

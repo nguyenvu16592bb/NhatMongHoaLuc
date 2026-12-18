@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Đồ giám</title><link rel="stylesheet" href="css/mvl.css">
+<style>
+#bg{position:absolute;inset:0;background:linear-gradient(#2a8aa8,#0e3a4a 40%,#0a2028)}
+#wrap{position:absolute;inset:4px;display:flex;flex-direction:column}#wrap .tabs{padding:0;align-items:center}
+#back{margin-left:auto}#prog{padding:6px 8px;font-size:12px}
+#grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;background:#f3e2b8;border:2px solid #b88a4a;border-radius:0 6px 6px 6px;align-content:start}
+.cd{text-align:center;cursor:pointer;font:700 10.5px/1.15 "Noto Serif",serif;color:#3a1a00}.cd .por{width:58px;height:58px;margin:0 auto 2px}
+.cd.no .por{filter:grayscale(1) brightness(.55)}.cd.no{color:#8a7a6a}
+.cd .ic2{width:58px;height:58px;margin:0 auto 2px;border-radius:8px;border:2px solid #a07a3a;background:radial-gradient(#7a5a3a,#3a2410);display:flex;align-items:center;justify-content:center;font-size:30px}
+.ms{display:flex;gap:4px;flex-wrap:wrap}.ms button{font-size:10.5px}
+</style></head><body>
+<script type="module">
+import { mountShell, $, fmt, por, qColor, paper, toast, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant, count, HERO_SLOTS } from "./js/state.js";
+import { HEROES, HERO, HQ, ROLES, SECT, QUALITY, EQ_NAMES, ITEMS, BOOK_ITEMS, heroBio, FOES, LOCATIONS } from "./js/data.js";
+const scr = mountShell({ nav: "mphai", sub: "do-giam.html" }); const S = load(); S.codex ||= { eq: [], got: [] };
+// ghi nhận trang bị đã từng thấy
+for (const it of [...S.bag, ...Object.values(S.equip || {}), ...Object.values(S.heroes).flatMap((h) => Object.values(h.eq || {}))]) if (it?.kind === "equip" && !S.codex.eq.includes(it.name)) S.codex.eq.push(it.name);
+save();
+const MS = [[5, { gold: 20000 }], [10, { ingot: 100 }], [15, { items: [["bitich", 3]] }], [20, { items: [["ruongbaovat", 1]] }], [30, { ingot: 500, items: [["boiduong", 100]] }], [HEROES.length, { ingot: 2000, items: [["ruongbaovat", 3]] }]];
+scr.innerHTML = `<div id="bg"></div><div id="wrap"><div class="tabs" id="tabs"><button data-t="dt" class="on">Đệ tử</button><button data-t="tb">Trang bị</button><button data-t="vc">Võ công</button><button data-t="qv">Quái & Boss</button><button class="btn red sm" id="back">Quay lại</button></div>
+  <div id="grid"></div><div id="prog" class="paper mt"></div></div>`;
+$("#back").onclick = () => history.back();
+let tab = "dt";
+const SORT = [...HEROES].sort((a, b) => b.q - a.q || a.sect.localeCompare(b.sect));
+function draw() { const G = $("#grid"), own = Object.keys(S.heroes).length;
+  if (tab === "dt") { G.innerHTML = SORT.map((h) => `<div class="cd ${S.heroes[h.id] ? "" : "no"}" data-h="${h.id}"><div class="por" style="background-image:url(${por(h.id)});border-color:${qColor(h.q)}"></div>${h.name}</div>`).join("");
+    $("#prog").innerHTML = `<b>Thu thập đệ tử: ${own}/${HEROES.length}</b><div class="ms mt">${MS.map(([n], i) => `<button class="btn sm ${S.codex.got.includes(i) ? "off" : own >= n ? "" : "blue"}" data-m="${i}">${S.codex.got.includes(i) ? "✅" : "🎁"} ${n}</button>`).join("")}</div>`; }
+  if (tab === "tb") { const L = HERO_SLOTS.flatMap(([k, n, ic]) => EQ_NAMES[k].map((nm, t) => ({ name: nm + " " + (k === "vukhi" ? "Đao" : { mu: "Mũ", ao: "Áo", giay: "Giày" }[k]), ic, t })));
+    G.innerHTML = L.map((e) => { const seen = S.codex.eq.some((x) => x.startsWith(e.name.split(" ").slice(0, -1).join(" "))); return `<div class="cd ${seen ? "" : "no"}" data-e="${e.name}" data-t="${e.t}"><div class="ic2" style="border-color:${QUALITY[e.t].color};${seen ? "" : "filter:grayscale(1) brightness(.6)"}">${e.ic}</div>${e.name}</div>`; }).join("");
+    $("#prog").innerHTML = `Trang bị đã gặp: <b>${S.codex.eq.length}</b> · Bậc trang bị tăng theo cấp ải (mỗi 12 cấp một bậc).`; }
+  if (tab === "qv") { const seen = new Set(); LOCATIONS.forEach((L) => L.stages.forEach((st, si) => { if ((S.trip.stars[`${L.id}-${si}`] || 0) > 0) { seen.add(st.foe); (FOES[st.foe].minions || []).forEach((m) => seen.add(m)); } }));
+    const boss = new Set(LOCATIONS.flatMap((L) => L.stages.filter((x) => x.boss).map((x) => x.foe)));
+    G.innerHTML = Object.entries(FOES).filter(([k]) => !["sonyeu", "sonyeuhoa"].includes(k) || true).map(([k, f]) => `<div class="cd ${seen.has(k) ? "" : "no"}" data-f="${k}"><div class="por" style="background-image:url(assets/portraits/f_${k}.png);border-color:${boss.has(k) ? "#ff3a3a" : f.monster ? "#c06bff" : "#a07a3a"}"></div>${f.name}${boss.has(k) ? '<br><b style="color:#c8200e">BOSS</b>' : f.monster ? '<br><span style="color:#8a3ac8">Quái</span>' : ""}</div>`).join("");
+    $("#prog").innerHTML = `Đã chạm trán: <b>${seen.size}/${Object.keys(FOES).length}</b>. Boss có đòn <b>Chấn Địa</b> (vòng đỏ báo trước), nổi giận dưới 50% máu, gọi thủ hạ dưới 30%.`; }
+  if (tab === "vc") { const L = [...BOOK_ITEMS.map((id) => ({ id, name: ITEMS[id].name, ic: ITEMS[id].icon, has: count(id) > 0, book: 1 })), ...SORT.map((h) => ({ id: h.id, name: h.skill.name, ic: "💥", has: !!S.heroes[h.id], q: h.q, who: h.name }))];
+    G.innerHTML = L.map((v) => `<div class="cd ${v.has ? "" : "no"}" data-v="${v.id}"><div class="ic2" style="${v.q != null ? `border-color:${qColor(v.q)}` : "border-color:#c06bff"};${v.has ? "" : "filter:grayscale(1) brightness(.6)"}">${v.ic}</div>${v.name}</div>`).join("");
+    $("#prog").innerHTML = `Võ công: tuyệt kỹ đệ tử + bí kíp tham ngộ. Đã có ${L.filter((x) => x.has).length}/${L.length}.`; }
+}
+$("#tabs").onclick = (e) => { const b = e.target.closest("button[data-t]"); if (!b) return; tab = b.dataset.t; document.querySelectorAll("#tabs button[data-t]").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+$("#wrap").addEventListener("click", async (e) => { const c = e.target.closest("[data-h],[data-m],[data-v],[data-f]"); if (!c) return;
+  if (c.dataset.h) { const h = HERO[c.dataset.h], my = S.heroes[h.id];
+    const r = await paper(`<div class="row"><div class="por" style="width:72px;height:72px;background-image:url(${por(h.id)});border-color:${qColor(h.q)}"></div><div><b style="font-size:15px">${h.name}</b><br><span class="small"><b style="color:${qColor(h.q)}">${HQ[h.q].name}</b> · ${SECT[h.sect].name} · ${ROLES[h.role].name}</span><br><span class="small">Tuyệt kỹ: <b>${h.skill.name}</b></span></div></div><div class="paper mt small" style="padding:6px;background:#e8cc94">${heroBio(h.id)}</div><div class="small mt">${my ? `Đã sở hữu · Lv ${my.lv} · ${my.star}★` : "Chưa sở hữu — thu nhận ở Phục Hổ Lâu hoặc mở Rương Bảo Vật."}</div>`, my ? [["Đóng", "red", 0], ["Xem", "", 1]] : [["Đóng", "red", 0], ["Thu nhận", "", 2]]);
+    if (r === 1) location.href = "de-tu.html?h=" + h.id; if (r === 2) location.href = "chieu-mo.html"; }
+  if (c.dataset.m) { const i = +c.dataset.m; if (S.codex.got.includes(i)) return; if (Object.keys(S.heroes).length < MS[i][0]) return toast(`Cần thu thập ${MS[i][0]} đệ tử`); S.codex.got.push(i); const g = grant(MS[i][1]); save(); draw(); refreshTop(); await rewardPopup(g.lines); }
+  if (c.dataset.f) { const f = FOES[c.dataset.f]; paper(`<div class="row"><div class="por" style="width:72px;height:72px;background-image:url(assets/portraits/f_${c.dataset.f}.png)"></div><div><b style="font-size:15px">${f.name}</b><br><span class="small">${ROLES[f.role].name}${f.monster ? " · Quái vật" : ""}${f.skill ? " · có tuyệt chiêu" : ""}</span>${f.minions ? `<br><span class="small">Thủ hạ: ${f.minions.map((m) => FOES[m].name).join(", ")}</span>` : ""}${f.lines ? `<br><i class="small">“${f.lines[0]}”</i>` : ""}</div></div>`); }
+  if (c.dataset.v) { const id = c.dataset.v; if (ITEMS[id]) paper(`<div class="center"><b>${ITEMS[id].name}</b><br><span class="small">${ITEMS[id].desc || "Tàn chương võ học, dùng tham ngộ nâng tuyệt kỹ đệ tử."}</span><br><span class="small">Đang có: ${count(id)}</span></div>`);
+    else { const h = HERO[id]; paper(`<div class="center"><b>${h.skill.name}</b><br><span class="small">Tuyệt kỹ của ${h.name} (${SECT[h.sect].name}).</span></div>`); } } });
+draw();
+</script></body></html>

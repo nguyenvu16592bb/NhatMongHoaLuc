@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Chiến thuật</title><link rel="stylesheet" href="css/mvl.css">
+<style>#ct{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,#bff4ff,#3aa8c8 60%,#0e5a7a);display:flex;flex-direction:column}
+#row{display:flex;gap:6px;padding:8px;align-items:center}#row .por{width:54px;height:54px;cursor:pointer}#row .por.sel{border-color:#ff5a3a;box-shadow:0 0 10px #ff5a3a}
+.stance{display:flex;gap:8px;padding:0 10px}.stance button{flex:1}.radio{display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;padding:6px 10px}
+.radio label{display:flex;align-items:center;gap:6px;font:700 12.5px "Noto Serif",serif;color:#5a2a00;cursor:pointer}.radio input{display:none}
+.radio .dot{width:18px;height:18px;border-radius:50%;background:radial-gradient(#e86a3a,#a82a0a);border:2px solid #fff3c0;box-shadow:0 1px 2px #0006}.radio input:checked+.dot{background:radial-gradient(#fff,#ffd66a);box-shadow:0 0 0 2px #c8200e}</style></head><body>
+<script type="module">
+import { mountShell, $, por, qColor, toast } from "./js/shell.js";
+import { load, save } from "./js/state.js";
+import { HERO, TARGET_RULES } from "./js/data.js";
+const scr = mountShell({ nav: "mphai" }); const S = load(); S.tactics ||= {}; S.stance ||= {};
+let sel = S.team.find(Boolean);
+scr.innerHTML = `<div id="ct"><div id="row"></div><div class="paper" style="margin:6px;flex:1;overflow:auto"><div class="stance mt"><button class="btn blue" data-s="cuong">Cuồng chiến</button><button class="btn" data-s="tiem">Tiềm phục</button></div>
+  <div class="small center mt" id="sdesc"></div><div class="row" style="padding:4px 10px"><div class="ptitle" style="text-align:left;margin:0">Chọn mục tiêu</div><span class="grow"></span><span class="small dim">Theo thứ tự ưu tiên</span></div><div class="radio" id="rad"></div>
+  <div class="small dim" style="padding:0 12px 10px">Chiến thuật áp dụng trong mọi trận (hành tẩu, luận kiếm, boss). Đệ tử sẽ ưu tiên tấn công mục tiêu theo lựa chọn.</div></div></div>`;
+function draw() {
+  $("#row").innerHTML = S.team.filter(Boolean).map((id) => `<div class="por ${id === sel ? "sel" : ""}" data-id="${id}" style="background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].lv}</span></div>`).join("") + `<div class="grow"></div><b class="goldtx">${HERO[sel].name}</b>`;
+  $("#row").querySelectorAll(".por").forEach((e) => (e.onclick = () => { sel = e.dataset.id; draw(); }));
+  const st = S.stance[sel] || "cuong"; document.querySelectorAll(".stance button").forEach((b) => (b.className = "btn " + (b.dataset.s === st ? "blue" : "")));
+  $("#sdesc").textContent = st === "cuong" ? "Chủ động truy sát kẻ thù." : "Ẩn mình phía sau, chờ thời cơ ra tay (đứng xa hơn, ít bị nhắm).";
+  const cur = S.tactics[sel] || "near";
+  $("#rad").innerHTML = TARGET_RULES.map(([k, n]) => `<label><input type="radio" name="t" value="${k}" ${k === cur ? "checked" : ""}><span class="dot"></span>${n}</label>`).join("");
+  $("#rad").querySelectorAll("input").forEach((i) => (i.onchange = () => { S.tactics[sel] = i.value; save(); toast(`${HERO[sel].name}: ${TARGET_RULES.find((x) => x[0] === i.value)[1]}`); }));
+}
+document.querySelectorAll(".stance button").forEach((b) => (b.onclick = () => { S.stance[sel] = b.dataset.s; save(); draw(); }));
+draw();
+</script></body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Luận kiếm</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#pick{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#3a6a7a,#0a1a22);overflow-y:auto;padding:8px}
+#bw{position:absolute;inset:0;z-index:40;display:none;background:#000}#bw canvas{position:absolute;inset:0;width:100%;height:100%}#ov{position:absolute!important;inset:0;pointer-events:none;overflow:hidden}
+#bt{z-index:45!important}#dim{z-index:41!important}#skName{z-index:46!important}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, por, qColor, toast } from "./js/shell.js";
+import { load, save, grant, questProgress, heroStats, teamPower, unitPower, dq } from "./js/state.js";
+import { BOTS, SECT, HEROES, HERO, ROLES, HQ, MVL_SECTS } from "./js/data.js";
+const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char, A = S.arena; const day = new Date().toISOString().slice(0, 10); if (A.day !== day) { A.day = day; A.today = 0; }
+const myPow = teamPower();
+const opps = () => [0.8, 1.0, 1.2].map((k, i) => { const b = BOTS[Math.floor(Math.random() * BOTS.length)]; const pool = HEROES.filter((h) => h.q <= 1 + i).sort(() => Math.random() - 0.5).slice(0, Math.min(6, S.team.filter(Boolean).length + i)); return { name: b.name, k, pool, lv: Math.max(1, C.lv + Math.round((k - 1) * 8)), label: ["Dễ", "Ngang tài", "Mạnh"][i], pts: Math.round(A.pts + (k - 1) * 300) }; });
+let list = opps();
+function drawPick() { $("#pick").innerHTML = `<div class="paper" style="padding:8px"><div class="ptitle">Luận Kiếm<small>Điểm ${fmt(A.pts)} · Thắng ${A.win} / Thua ${A.lose} · Hôm nay ${A.today}/10 · Lực chiến ${fmt(myPow)}</small></div>
+  ${list.map((o, i) => `<div class="goldrow"><div class="row" style="gap:2px">${o.pool.slice(0, 3).map((h) => `<div class="por" style="width:36px;height:36px;background-image:url(${por(h.id)});border-color:${qColor(h.q)}"></div>`).join("")}</div><div class="grow"><h4>${o.name}</h4><div class="ds">${o.label} · Cấp ${o.lv} · ~${fmt(myPow * o.k)} lực chiến · ${fmt(o.pts)} điểm</div></div><button class="bdanh" data-i="${i}">Đánh</button></div>`).join("")}
+  <div class="center mt"><button class="btn sm" id="ref">Đổi đối thủ</button> <a class="btn sm blue" href="xep-hang.html">Xếp hạng</a></div></div>`;
+  $("#ref").onclick = () => { list = opps(); drawPick(); }; $("#pick").querySelectorAll(".bdanh").forEach((b) => (b.onclick = () => fight(list[+b.dataset.i]))); }
+scr.innerHTML = `<div id="pick"></div>`; $("#app").insertAdjacentHTML("beforeend", `<div id="bw"><canvas id="c"></canvas><div id="ov"></div></div>`); drawPick();
+let W, M;
+async function fight(opp) {
+  if (!S.team.filter(Boolean).length) return toast("Đội hình trống");
+  $("#bw").style.display = "block";
+  if (!W) { const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]); M = { BM, HM, CM };
+    document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`); W = await World.create({ shadow: S.settings.shadow !== false }); await W.loadModels(["hero", "quai", "kiemkhach", "hoathuong", "vosu", ...(S.pet === "kylan" ? ["ngua"] : [])]); W.run(); M.H = HM.mountBattleHUD(S); }
+  M.CM.buildCourtyard(W, { theme: { sand: "#b8a888", sand2: "#8a7a60", cloth: "#8a2a2a" } }); W.engine.canvas.resizeByClientSize(Math.min(1.5, devicePixelRatio)); M.HM.battleCamera(W);
+  const b = new M.BM.Battle(W, {}); M.H.bind(b, C.name, opp.name);
+  const allies = S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean);
+  const slots = [1, 0, 2, 4, 3, 5]; let foes = opp.pool.map((h, i) => { const R = ROLES[h.role], kq = HQ[h.q].mul * (1 + 0.09 * (opp.lv - 1));
+    return { id: h.id, name: h.name, lv: opp.lv, model: h.model, tint: h.tint, melee: h.melee, role: h.role, slot: slots[i], hp: R.hp * kq, atk: R.atk * kq, def: R.def * kq, spd: R.spd + h.q * 3, crit: 0.1, skill: h.skill, vfx: h.sect, q: h.q }; });
+  const fp = foes.reduce((a, f) => a + unitPower(f), 0), sc = Math.max(0.3, (myPow * opp.k) / fp); foes = foes.map((f) => ({ ...f, hp: Math.round(f.hp * sc), atk: Math.round(f.atk * sc), def: Math.round(f.def * sc) }));
+  b.setup(allies, foes); const res = await b.run(); b.setSpeed(1); M.H.show(false);
+  const d = res.win ? Math.round(25 * (0.6 + opp.k * 0.6)) : -Math.round(15 * (1.6 - opp.k * 0.6)); A.pts = Math.max(0, A.pts + d); res.win ? A.win++ : A.lose++; const rw = A.today < 10; A.today++; questProgress("arena", null, 1); dq("arena");
+  const silver = rw ? (res.win ? 600 + C.lv * 30 : 150) : 0, exp = rw && res.win ? 30 + C.lv * 3 : 0; grant({ gold: silver, exp }); save();
+  const r = await M.HM.resultScreen({ win: res.win, stars: res.win ? 3 - Math.min(2, res.deaths) : 0, silver, exp, heroes: S.team.filter(Boolean).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })), extra: `Điểm luận kiếm ${d >= 0 ? "+" : ""}${d} → ${fmt(A.pts)}${rw ? "" : " · hết lượt thưởng hôm nay"}` });
+  b.clear(); $("#bw").style.display = "none"; list = opps(); drawPick(); if (r === "again") fight(opp);
+}
+</script></body></html>

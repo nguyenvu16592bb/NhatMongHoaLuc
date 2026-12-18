@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Mộng Võ Lâm · Mở đầu</title><link rel="stylesheet" href="css/mvl.css">
+<style>#app{background:#000}
+.pg{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;padding:10px;opacity:0;transition:opacity .6s}.pg.on{opacity:1}
+.pn{position:relative;flex:1;border:3px solid #fff;overflow:hidden;background:#ddd center/cover;box-shadow:0 0 0 2px #000}
+.pn.skew{clip-path:polygon(0 0,100% 0,100% 85%,0 100%)}.pn.red{background:linear-gradient(135deg,#8a1a2a,#c8304a)}
+.cap{position:absolute;font:700 italic 15px "Brush Script MT","Noto Serif",serif;color:#ffe14a;text-shadow:0 0 4px #000,0 2px 2px #000;max-width:85%}
+.fig{position:absolute;font-size:60px;filter:drop-shadow(0 4px 4px #0008)}
+.skip{position:absolute;right:8px;top:8px;z-index:5}.tap{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff8;font-size:12px;z-index:5;animation:bl 1s infinite alternate}@keyframes bl{to{opacity:.3}}</style></head><body>
+<div id="bgBlur"></div><div id="app"></div>
+<script type="module">
+import { inkMap } from "./js/inkmap.js";
+import { load } from "./js/state.js";
+const S = load(); if (!S.account) location.href = "dang-nhap.html";
+const ink = (s) => inkMap(360, 260, s).toDataURL("image/jpeg", 0.8);
+const P = [
+  [[ink(3), "Một thời…", "right:10px;top:10px", "🏯"], [ink(9), "Long Môn võ công trác tuyệt, uy chấn giang hồ.", "left:10px;bottom:12px", "🤺"]],
+  [["red", "Ma Giáo tái xuất, máu nhuộm Thiên Long Môn!", "left:12px;top:30%", "⚔️"], [ink(5), "Đêm ấy, khắp núi chỉ còn lửa và tiếng kêu than…", "right:10px;bottom:12px", "🔥"]],
+  [[ink(11), "Vừa mở mắt, đập vào mắt là cảnh xác người la liệt.", "left:10px;top:12px", "😵"], [ink(13), "Thanh Loan: Thiếu hiệp đã tỉnh rồi! Người hôn mê suốt ba ngày…", "right:10px;bottom:12px", "👧"]],
+  [[ink(17), "Một thời gian sau…", "right:10px;top:10px", ""], [ink(21), "Công lực khôi phục lại một phần, lên đường trả thù cho sư môn!", "left:10px;bottom:14px", "🧍‍♂️"]]
+];
+const app = document.getElementById("app");
+app.innerHTML = P.map((pg, i) => `<div class="pg" id="p${i}">${pg.map(([bg, cap, pos, fig], k) => `<div class="pn ${k === 0 ? "skew" : ""} ${bg === "red" ? "red" : ""}" style="${bg !== "red" ? `background-image:url(${bg})` : ""}"><div class="cap" style="${pos}">${cap}</div>${fig ? `<div class="fig" style="${k ? "left:40%;top:25%" : "right:16%;bottom:10%"}">${fig}</div>` : ""}</div>`).join("")}</div>`).join("") +
+  `<button class="btn sm skip" id="skip">Bỏ qua ▶▶</button><div class="tap">Chạm để tiếp tục</div>`;
+let i = 0; const show = () => { document.querySelectorAll(".pg").forEach((p, k) => p.classList.toggle("on", k === i)); };
+const next = () => { i++; if (i >= P.length) return (location.href = S.char ? "thanh-chinh.html" : "tao-nhan-vat.html"); show(); };
+app.onclick = (e) => { if (e.target.id === "skip") return (location.href = S.char ? "thanh-chinh.html" : "tao-nhan-vat.html"); next(); };
+show(); setInterval(next, 5200);
+</script><script type="module">import { Audio } from "./js/audio.js"; Audio.bgm("city");</script></body></html>

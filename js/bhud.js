@@ -106,9 +106,10 @@ export function mountBattleHUD(S, o = {}) {
       const ap = sum("A", "hp"), am = sum("A", "maxHp"), bp = sum("B", "hp"), bm = sum("B", "maxHp");
       $("hpA").style.width = (ap / am * 100) + "%"; $("hpB").style.width = (bp / bm * 100) + "%";
       $("ktA").style.width = battle.kt.A + "%"; $("ktB").style.width = battle.kt.B + "%";
-      const _tt = TITLES.find((t) => t.id === S.title);
+      const _tts = (S.titles || [S.title]).filter(Boolean).map((id) => TITLES.find((t) => t.id === id)).filter(Boolean);
+      const _tt = _tts[0] || null;
       const rsv = battle.reserveLeft ? battle.reserveLeft("A") : 0, rsvB = battle.reserveLeft ? battle.reserveLeft("B") : 0;
-      $("tnA").innerHTML = `${_tt ? `<span style="color:${_tt.color};font-weight:800">「${_tt.name}」</span> ` : ""}${names.A}${rsv ? ` <small style="color:#7affd4">🔄 dự bị ${rsv}</small>` : ""}<small>${Math.round(ap).toLocaleString("vi-VN")}</small>`; $("tnB").innerHTML = `<small>${Math.round(bp).toLocaleString("vi-VN")}</small>${names.B}${rsvB ? ` <small style="color:#ffb03a">🔄 dự bị ${rsvB}</small>` : ""}`;
+      $("tnA").innerHTML = `${_tts.length ? `<span style="font-size:10px">${_tts.map((t) => `<span style="color:${t.color};font-weight:800">「${t.name}」</span>`).join("")}</span><br>` : ""}${names.A}${rsv ? ` <small style="color:#7affd4">🔄 dự bị ${rsv}</small>` : ""}<small>${Math.round(ap).toLocaleString("vi-VN")}</small>`; $("tnB").innerHTML = `<small>${Math.round(bp).toLocaleString("vi-VN")}</small>${names.B}${rsvB ? ` <small style="color:#ffb03a">🔄 dự bị ${rsvB}</small>` : ""}`;
       $("apche").style.visibility = ap / am > bp / bm + 0.15 ? "visible" : "hidden";
       const A = battle.units.filter((u) => u.side === "A" && !u.dead); // người chết được dự bị thay, chân dung hiện người đang trên sân
       $("por").innerHTML = A.map((u) => { const i = battle.units.indexOf(u), V = VS[u.vs]?.colors || VS.vodang.colors, C = 2 * Math.PI * 24;

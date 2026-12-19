@@ -168,7 +168,11 @@ export const EQ_LINES = {
   lietdiem:_L("lietdiem","Liệt Diệm","🔥","#ff5a2a","Thiêu đốt/công hỏa: đòn đánh gây thiêu đốt theo % Công, tăng sát thương bạo/AOE.",
     {2:{atk:.06,burn:.05},4:{atk:.07,critDmg:.15,burn:.06},6:{atk:.09,aoeDmg:.15,burn:.10,bossDmg:.08}}),
   sinhmenh:_L("sinhmenh","Sinh Mệnh","💚","#4ae88a","Máu/hồi máu: sinh lực, hiệu quả hồi máu, hút máu, hiệu quả buff.",
-    {2:{hp:.08,healEff:.08},4:{hp:.08,lifesteal:.03,buffEff:.10},6:{hp:.12,healEff:.15,def:.06,dmgReduce:.06}})
+    {2:{hp:.08,healEff:.08},4:{hp:.08,lifesteal:.03,buffEff:.10},6:{hp:.12,healEff:.15,def:.06,dmgReduce:.06}}),
+  thongthien:_L("thongthien","Thông Thiên","🌌","#19d3da","v2.1 Công/phá giáp/giảm hồi chiêu. Bộ 4: đòn đánh 18% kích hoạt Thông Thiên Nhất Kích (+60% sát thương đòn đó, có log/số đo). Nguồn: Tần Thủy Hoàng Lăng + Hoa Sơn Luận Kiếm (phẩm SR/SR+/SSS).",
+    {2:{atk:.06,armorPen:.06},4:{atk:.07,armorPen:.08,cdr:.06},6:{atk:.08,critDmg:.15,cdr:.06},8:{atk:.10,armorPen:.10,cdr:.08,crit:.04}}),
+  coson:_L("coson","Cố Sơn","⛰️","#c8a05a","v2.1 Thủ/máu/kháng khống chế/phản sát thương. Bộ 4: máu tụt dưới 30% lần đầu mỗi trận dựng khiên Cố Sơn Bất Động = 15% máu tối đa (có log/số đo). Nguồn: Tần Thủy Hoàng Lăng + Thương Hội (phẩm SR/SR+/SSS).",
+    {2:{def:.06,hp:.05},4:{def:.07,hp:.07,ctrlResist:.10},6:{def:.08,hp:.08,reflect:.06,dmgReduce:.05},8:{def:.10,hp:.10,ctrlResist:.12,reflect:.08}})
 };
 export const EQ_LINE_LIST = Object.values(EQ_LINES);
 /* bonus đặc trưng Môn Phái theo phái (mốc 4/6/8, cộng trên bộ phái sẵn có; sai phái giảm nửa toàn bộ) */
@@ -204,6 +208,8 @@ export function rollEquipQ(lv=1, boss=false, src="") {
 export function rollEquipLine(lv=1,q=0,src="") {
   if (q<2) return "thuong";
   const war=["congthanh","tongkim","bangboss","ruongsr"].includes(src), arena=["loi-dai","tongkim"].includes(src);
+  if (src==="tanlang") return Math.random()<0.5?"thongthien":"coson"; // v2.1 Tần Lăng rơi Thông Thiên/Cố Sơn
+  if (src==="hoason") return "thongthien"; if (src==="thuonghoi") return "coson";
   const elite=["phuban","thap","boss"].includes(src);
   let pool=[];
   if (war && lv>=100) pool.push(["hoangkim",3]);
@@ -668,14 +674,14 @@ export function heroBio(id) {
     Mọi điều kiện dùng trường save thật; progress/test bọc try/catch, save cũ thiếu trường → 0, không lỗi.
     Cộng dồn sưu tầm (state.js): mỗi danh hiệu đã mở +0,1% Công/Sinh lực cho đệ tử, trần +5%.
     7 id cũ (tanthu/kytai/hanhhiep/luankiem/dietma/phuhao/minhchu) giữ nguyên tên/màu/điều kiện/buff. */
-export const TITLE_GROUPS = [["capdo", "Cấp độ", "⬆️"], ["hanhtau", "Hành tẩu", "🗺️"], ["chiendau", "Chiến đấu", "⚔️"], ["suutam", "Sưu tầm", "🎒"], ["xahoi", "Xã hội", "🏯"]];
+export const TITLE_GROUPS = [["capdo", "Cấp độ", "⬆️"], ["hanhtau", "Hành tẩu", "🗺️"], ["chiendau", "Chiến đấu", "⚔️"], ["suutam", "Sưu tầm", "🎒"], ["xahoi", "Xã hội", "🏯"], ["hoason", "Hoa Sơn", "🗡️"], ["tanlang", "Tần Lăng", "🏺"], ["thuonghoi", "Thương Hội", "🧧"], ["trangbi", "Thông Thiên·Cố Sơn", "🌌"], ["kinhmach", "Kinh Mạch", "🧘"], ["chientruong", "Chiến Trường Mới", "🏯"]];
 export const TITLE_TIERS = [null,
   { name: "Bậc I · Lam", color: "#9ad0ff" }, { name: "Bậc II · Lục", color: "#7ff0a0" },
   { name: "Bậc III · Tím", color: "#c06bff" }, { name: "Bậc IV · Cam", color: "#ffa23a" },
   { name: "Bậc V · Đỏ", color: "#ff4d4d" }, { name: "Bậc VI · Kim", color: "#ffd700" }];
 /* buff theo bậc: tổng atk+hp+def trần 12% ở bậc VI (chuỗi cấp trần 15% ở cấp 200), chia theo tính chất nhóm */
 const _tBuff = (group, tier) => { const sum = [0, 0.02, 0.035, 0.05, 0.07, 0.095, 0.12][tier],
-  pr = { capdo: [0.4, 0.4, 0.2], hanhtau: [0.25, 0.45, 0.3], chiendau: [0.55, 0.3, 0.15], suutam: [0.35, 0.4, 0.25], xahoi: [0.2, 0.45, 0.35] }[group],
+  pr = { capdo: [0.4, 0.4, 0.2], hanhtau: [0.25, 0.45, 0.3], chiendau: [0.55, 0.3, 0.15], suutam: [0.35, 0.4, 0.25], xahoi: [0.2, 0.45, 0.35], hoason: [0.6, 0.25, 0.15], tanlang: [0.35, 0.4, 0.25], thuonghoi: [0.2, 0.5, 0.3], trangbi: [0.45, 0.35, 0.2], kinhmach: [0.35, 0.4, 0.25], chientruong: [0.55, 0.3, 0.15] }[group] || [0.4, 0.4, 0.2],
   r = (v) => Math.round(v * 1000) / 1000; return { atk: r(sum * pr[0]), hp: r(sum * pr[1]), def: r(sum * pr[2]) }; };
 const _tt = (id, name, group, tier, need, cur, goal, buff, color) => ({ id, name, group, tier,
   color: color || TITLE_TIERS[tier].color, need, buff: buff || _tBuff(group, tier),
@@ -1160,14 +1166,14 @@ export const recruitPoolAt = (lv) => { let cur = RECRUIT_POOLS[0], next = null;
   return { lv: cur[0], rates: cur[1], next: next ? { lv: next[0], rates: next[1] } : null }; };
 export const RECRUIT_COST = { knb: { 1: 30, 10: 270, 50: 1200 }, gold: { 1: 30000, 10: 270000, 50: 1200000 }, ticket: { 1: 1, 10: 10, 50: 50 } };
 export const RECRUIT_PITY = { s: 10, ss: 50, sr: 40, srp: 100, sss: 300 }; // v2.0 thêm bảo hiểm SR/SR+/SSS
-export const RECRUIT_HK = { cost1: 80, cost10: 720, rates: [0, 0, 0, 0, 62, 30, 8], hkShare: 0.7 }; // bể Hoàng Kim: SR 62/SR+ 30/SSS 8, 70% ra dòng Hoàng Kim
+export const RECRUIT_HK = { cost1: 300, cost10: 2700, rates: [0, 0, 0, 0, 62, 30, 8], hkShare: 0.7 }; // v2.1 tăng giá theo user: x1 300 KNB, x10 2.700 KNB (giảm 10%); SR 62/SR+ 30/SSS 8, 70% dòng Hoàng Kim; chỉ trả KNB (vé thường không dùng), VIP giảm giá áp trên giá mới
 /** phái tăng tỉ lệ tuần này (mô phỏng local, luân phiên 14 phái theo số tuần) */
 export const recruitEventSect = (date = new Date()) => {
   const week = Math.floor((date - new Date(date.getFullYear(), 0, 1)) / (7 * 864e5));
   return SECTS[week % SECTS.length]; };
 /** cấp khởi đầu của đệ tử mới chiêu mộ theo cấp chưởng môn (không còn cấp 1 ở chưởng môn 200) */
 export const recruitStartLv = (charLv) => (charLv <= 10 ? 1 : Math.round(charLv * 0.75));
-ITEMS.vechieumo = { name: "Vé Chiêu Mộ", icon: "🎟️", type: "mat", desc: "Vé quay bể chiêu mộ đệ tử theo cấp (1 vé = 1 lượt, dùng ở Phục Hổ Lâu).",
+ITEMS.vechieumo = { name: "Vé Chiêu Mộ", icon: "🎟️", type: "mat", desc: "Vé quay bể chiêu mộ đệ tử theo cấp (1 vé = 1 lượt, dùng ở Phục Hổ Lâu). Không dùng cho bể Hoàng Kim — Hoàng Kim chỉ trả KNB.",
   price: 2500, shop: 25, reqLv: 1, group: "dacbiet", stack: 9999 };
 
 /* ============ v1.3: thành tựu liên chiêu/combo ============ */
@@ -1488,8 +1494,9 @@ export function equipBonus(items, wearerSect = null) {
 }
 export const bonusTxt = (b) => Object.entries(b || {}).filter(([k, v]) => k !== "lines" && typeof v === "number" && Math.abs(v) > 0.00005)
   .map(([k, v]) => `${SUBLINE_NAME[k] || k} ${k === "spd" ? "+" + Math.round(v) : "+" + (v * 100).toFixed(1).replace(/\.0$/, "") + "%"}`).join(", ");
+/* v2.1 sửa lỗi bảng đè nút (ảnh điện thoại thật): mỗi bộ 1 cụm ngắn, không liệt kê dài tràn bảng */
 export const setProgressTxt = (bonus) => (bonus?.lines||[]).map(l =>
-  `${l.name} ${l.n} món${l.got?.length?" ✔ mốc "+l.got.join("/"):""}${l.next?" (mốc kế "+l.next+")":""}${l.note?" · "+l.note:""}`).join(" · ");
+  `${l.name} ${l.n} món${l.got?.length?" ✔"+l.got.join("/"):""}${l.next?" · mốc kế "+l.next:""}${l.half?" · sai phái −50%":""}`).join(" · ");
 
 /** 20 bí kíp mới (5 mỗi phẩm) có hiệu ứng đặc biệt thật trong trận đội.
     fx: {type, v} — v là giá trị gốc, nhân hệ số cấp bí kíp (0,5 + cấp/100, trần ×1,5 ở cấp 100+... cấp 200 ×2,5 nhưng từng loại có trần riêng khi áp). */
@@ -1734,7 +1741,9 @@ export const HERO_LINES = {
   huyenthiet:{ name: "Huyền Thiết", icon: "🛡️", color: "#9ab8d8", desc: "Tank kháng. Mặc trang bị Huyền Thiết: mỗi món Thủ +3% (trần +12%), kháng khống chế +4% (trần +16%)." },
   bangtam:  { name: "Băng Tâm",  icon: "❄️", color: "#8ad8ff", desc: "Khống chế đóng băng. Mặc trang bị Băng Tâm: mỗi món đóng băng +2% (trần +8%), giảm hồi chiêu +2% (trần +8%)." },
   lietdiem: { name: "Liệt Diệm", icon: "🔥", color: "#ff7a3a", desc: "Sát thương hỏa thiêu đốt. Mặc trang bị Liệt Diệm: mỗi món thiêu đốt +2,5% (trần +10%), Công +2% (trần +8%)." },
-  sinhmenh: { name: "Sinh Mệnh", icon: "🌿", color: "#7aff9a", desc: "Hồi máu. Mặc trang bị Sinh Mệnh: mỗi món hiệu quả hồi máu +4% (trần +16%), Máu +2% (trần +8%)." }
+  sinhmenh: { name: "Sinh Mệnh", icon: "🌿", color: "#7aff9a", desc: "Hồi máu. Mặc trang bị Sinh Mệnh: mỗi món hiệu quả hồi máu +4% (trần +16%), Máu +2% (trần +8%)." },
+  thongthien:{ name: "Thông Thiên", icon: "🌌", color: "#19d3da", desc: "v2.1 Cộng hưởng trang bị Thông Thiên: mỗi món Công +2% (trần +8%), phá giáp +2% (trần +8%). Đội 2 người mặc bộ Thông Thiên 4+: toàn đội Công +4%." },
+  coson:    { name: "Cố Sơn", icon: "⛰️", color: "#e8c87a", desc: "v2.1 Cộng hưởng trang bị Cố Sơn: mỗi món Thủ +2% (trần +8%), kháng khống chế +3% (trần +12%). Đội 2 người mặc bộ Cố Sơn 4+: toàn đội Thủ/Máu +4%." }
 };
 export const heroQ = (h, my) => Math.max(h.q, Math.min(6, my?.q || 0));
 export const heroLine = (h, my) => (HERO_LINES[h.line] ? h.line : HERO_LINES[my?.line] ? my.line : "thuong");
@@ -1849,3 +1858,106 @@ export const GIFT_BOX_Q = [ // rương quà theo phẩm trang bị, mở theo c�
   { q: 1, name: "Rương B", reqLv: 1 }, { q: 2, name: "Rương A", reqLv: 20 }, { q: 3, name: "Rương S", reqLv: 40 },
   { q: 4, name: "Rương SS", reqLv: 60 }, { q: 5, name: "Rương SR", reqLv: 80 }, { q: 6, name: "Rương SR+", reqLv: 100 },
   { q: 7, name: "Rương SSS", reqLv: 120 }];
+
+/* ===== v2.1 DANH HIỆU MỚI: Hoa Sơn / Tần Lăng / Thương Hội / Thông Thiên·Cố Sơn (36 cái, 180→216) =====
+   Điều kiện đọc trường save v21 thật; save cũ thiếu trường → 0, không lỗi. */
+const _v21 = (s) => s.v21 || {};
+const _hsBest = (s) => _v21(s).hoason?.best || 0, _hsWin = (s) => _v21(s).hoason?.wins || 0;
+const _hsSkill = (s) => Object.values(_v21(s).hoason?.skill || {}).reduce((a, v) => a + (v || 0), 0);
+const _tlZone = (s) => Object.keys(_v21(s).tanlang?.cleared || {}).filter((k) => _v21(s).tanlang.cleared[k]).length;
+const _tlBoss = (s) => _v21(s).tanlang?.bossKills || 0, _tlChest = (s) => _v21(s).tanlang?.chests || 0, _tlRun = (s) => _v21(s).tanlang?.total || 0;
+const _thTotal = (s) => _v21(s).thuonghoi?.total || 0, _thLv = (s) => _v21(s).thuonghoi?.lv || 0;
+const _thProfit = (s) => _v21(s).thuonghoi?.profit || 0, _thRep = (s) => _v21(s).thuonghoi?.rep || 0;
+const _eqLineN = (line) => (s) => _tEqAll(s).filter((i) => (i.line || "") === line).length;
+const _eqLineWorn = (line) => (s) => Math.max(0, ...[Object.values(s.equip || {}),
+  ...Object.values(s.heroes || {}).map((h) => Object.values(h.eq || {}))].map((items) => items.filter((i) => i?.line === line).length));
+TITLES.push(
+  _tt("v21_hs1","Hoa Sơn Sơ Đăng","hoason",1,"Qua tầng 1 Hoa Sơn Luận Kiếm",_hsBest,1),
+  _tt("v21_hs5","Hoa Sơn Kiếm Khách","hoason",2,"Qua tầng 5 Hoa Sơn Luận Kiếm",_hsBest,5),
+  _tt("v21_hs10","Bại Bắc Cái","hoason",3,"Qua tầng 10 — hạ Hồng Thất Công (Ngũ Tuyệt)",_hsBest,10),
+  _tt("v21_hs15","Hoa Sơn Cao Thủ","hoason",3,"Qua tầng 15 Hoa Sơn Luận Kiếm",_hsBest,15),
+  _tt("v21_hs20","Thắng Đông Tà","hoason",4,"Qua tầng 20 — hạ Hoàng Dược Sư (Ngũ Tuyệt)",_hsBest,20),
+  _tt("v21_hs25","Đăng Phong Tạo Cực","hoason",5,"Qua tầng 25 Hoa Sơn Luận Kiếm",_hsBest,25),
+  _tt("v21_hs30","Hoa Sơn Luận Kiếm Đệ Nhất","hoason",6,"Qua tầng 30 — hạ Vương Trùng Dương, đỉnh Hoa Sơn",_hsBest,30),
+  _tt("v21_hswin20","Luận Kiếm Bách Chiến","hoason",3,"Thắng 20 trận Hoa Sơn Luận Kiếm",_hsWin,20),
+  _tt("v21_hswin100","Kiếm Ý Thông Thần","hoason",5,"Thắng 100 trận Hoa Sơn Luận Kiếm",_hsWin,100),
+  _tt("v21_hssk20","Kiếm Kỹ Tinh Thông","hoason",4,"Tổng cấp kỹ năng luận kiếm đạt 20",_hsSkill,20),
+  _tt("v21_tl1","Thám Lăng Sơ Nhập","tanlang",1,"Qua 1 khu Tần Thủy Hoàng Lăng (bất kỳ độ khó)",_tlZone,1),
+  _tt("v21_tl3","Đạo Mộ Cao Thủ","tanlang",2,"Qua 3 khu Tần Thủy Hoàng Lăng",_tlZone,3),
+  _tt("v21_tl6","Thông Lăng Thám Bảo","tanlang",3,"Qua 6 khu Tần Thủy Hoàng Lăng",_tlZone,6),
+  _tt("v21_tl12","Lăng Mộ Tông Sư","tanlang",4,"Qua 12 lượt khu Tần Lăng (khu × độ khó)",_tlZone,12),
+  _tt("v21_tl18","Tần Lăng Toàn Thông","tanlang",6,"Qua đủ 18 lượt khu (6 khu × 3 độ khó) Tần Lăng",_tlZone,18),
+  _tt("v21_tlboss1","Diện Kiến Thủy Hoàng","tanlang",4,"Hạ Tần Thủy Hoàng 1 lần",_tlBoss,1),
+  _tt("v21_tlboss5","Trấn Áp Đế Lăng","tanlang",5,"Hạ Tần Thủy Hoàng 5 lần",_tlBoss,5),
+  _tt("v21_tlboss20","Thủy Hoàng Khắc Tinh","tanlang",6,"Hạ Tần Thủy Hoàng 20 lần",_tlBoss,20),
+  _tt("v21_tlchest10","Kho Báu Đế Lăng","tanlang",3,"Mở 10 rương kho báu trong Tần Lăng",_tlChest,10),
+  _tt("v21_tlrun30","Lăng Hạ Thường Khách","tanlang",4,"Vào Tần Lăng 30 lượt",_tlRun,30),
+  _tt("v21_th1","Thương Hội Tân Nhân","thuonghoi",1,"Giao thành công 1 đơn thương hội",_thTotal,1),
+  _tt("v21_th10","Hành Thương Giang Hồ","thuonghoi",2,"Giao thành công 10 đơn thương hội",_thTotal,10),
+  _tt("v21_th50","Thương Lộ Thông Đạt","thuonghoi",3,"Giao thành công 50 đơn thương hội",_thTotal,50),
+  _tt("v21_th200","Thương Giới Cự Đầu","thuonghoi",5,"Giao thành công 200 đơn thương hội",_thTotal,200),
+  _tt("v21_thlv5","Thương Hội Trưởng Lão","thuonghoi",3,"Cấp thương hội đạt 5",_thLv,5),
+  _tt("v21_thlv10","Thiên Hạ Đệ Nhất Thương","thuonghoi",6,"Cấp thương hội đạt 10 (tối đa)",_thLv,10),
+  _tt("v21_thprofit","Phú Giáp Nhất Phương","thuonghoi",4,"Tổng lãi thương hội đạt 5.000.000 bạc",_thProfit,5000000),
+  _tt("v21_threp","Uy Tín Thương Giới","thuonghoi",4,"Uy tín thương hội đạt 500",_thRep,500),
+  _tt("v21_tt2","Thông Thiên Sơ Hiện","trangbi",3,"Sở hữu 2 món trang bị Thông Thiên",_eqLineN("thongthien"),2),
+  _tt("v21_tt4","Thông Thiên Nhất Kích","trangbi",4,"Một người mặc đủ 4 món Thông Thiên",_eqLineWorn("thongthien"),4),
+  _tt("v21_tt8","Thông Thiên Triệt Địa","trangbi",6,"Một người mặc đủ 8 món Thông Thiên",_eqLineWorn("thongthien"),8),
+  _tt("v21_cs2","Cố Sơn Sơ Hiện","trangbi",3,"Sở hữu 2 món trang bị Cố Sơn",_eqLineN("coson"),2),
+  _tt("v21_cs4","Cố Sơn Bất Động","trangbi",4,"Một người mặc đủ 4 món Cố Sơn",_eqLineWorn("coson"),4),
+  _tt("v21_cs8","Bất Động Như Sơn","trangbi",6,"Một người mặc đủ 8 món Cố Sơn",_eqLineWorn("coson"),8),
+  _tt("v21_wear6","Lục Danh Tề Huy","xahoi",5,"Đeo cùng lúc 6 danh hiệu trên đầu",(s)=>(s.titles||[]).filter(Boolean).length,6),
+  _tt("v21_all4","Tứ Hệ Song Toàn","chiendau",6,"Hoa Sơn tầng 20 + Tần Lăng hạ Thủy Hoàng + 50 đơn thương hội + mặc bộ Thông Thiên/Cố Sơn 4 món",
+    (s)=>Math.min(_hsBest(s)>=20?1:0,1)+Math.min(_tlBoss(s),1)+Math.min(Math.floor(_thTotal(s)/50),1)+Math.min(Math.floor(Math.max(_eqLineWorn("thongthien")(s),_eqLineWorn("coson")(s))/4),1),4));
+ACHIEVEMENTS.push(
+  {id:"a_v21_hs10",name:"Hoa Sơn tầng 10",desc:"Qua tầng 10 Hoa Sơn Luận Kiếm (hạ Hồng Thất Công)",test:s=>[_hsBest(s),10],reward:{ingot:300,items:[["thantinh",2]]}},
+  {id:"a_v21_hs30",name:"Đỉnh Hoa Sơn",desc:"Qua tầng 30 Hoa Sơn Luận Kiếm",test:s=>[_hsBest(s),30],reward:{ingot:1500,items:[["ruong_sr",1],["thantinh",5]]}},
+  {id:"a_v21_tlboss",name:"Hạ Tần Thủy Hoàng",desc:"Hạ boss cuối Tần Thủy Hoàng Lăng 1 lần",test:s=>[_tlBoss(s),1],reward:{ingot:500,items:[["thantinh",3]]}},
+  {id:"a_v21_tl18",name:"Toàn thông Tần Lăng",desc:"Qua đủ 18 lượt khu Tần Lăng (6 khu × 3 độ khó)",test:s=>[_tlZone(s),18],reward:{ingot:1200,items:[["ruong_sr",1]]}},
+  {id:"a_v21_th10",name:"Thương hội 10 đơn",desc:"Giao thành công 10 đơn thương hội",test:s=>[_thTotal(s),10],reward:{gold:200000,ingot:100}},
+  {id:"a_v21_thlv10",name:"Thương hội cấp 10",desc:"Cấp thương hội đạt 10",test:s=>[_thLv(s),10],reward:{ingot:1000,items:[["ruong_sr",1]]}},
+  {id:"a_v21_tt4",name:"Bộ Thông Thiên 4",desc:"Một người mặc đủ 4 món Thông Thiên",test:s=>[_eqLineWorn("thongthien")(s),4],reward:{ingot:400,items:[["thantinh",2]]}},
+  {id:"a_v21_cs4",name:"Bộ Cố Sơn 4",desc:"Một người mặc đủ 4 món Cố Sơn",test:s=>[_eqLineWorn("coson")(s),4],reward:{ingot:400,items:[["thantinh",2]]}},
+  {id:"a_v21_wear6",name:"Đeo 6 danh hiệu",desc:"Đeo cùng lúc 6 danh hiệu trên đầu chưởng môn",test:s=>[(s.titles||[]).filter(Boolean).length,6],reward:{ingot:200,items:[["gaquay",5]]}});
+Object.assign(ITEMS, {
+  kiemy: { name: "Kiếm Ý", icon: "🗡️", type: "mat", desc: "Kiếm ý tích từ Hoa Sơn Luận Kiếm — nâng kỹ năng luận kiếm ở trang Hoa Sơn (mỗi cấp cộng chỉ số thật cho đệ tử).", price: 0, stack: 9999 }
+});
+
+/* ===== v2.1b DANH HIỆU MỚI: Kinh Mạch / Phong Vân / Viêm Đế / Mê Cung / Phong Lăng Độ / Cửu Châu / Trùng Sinh (+18, 216→234) ===== */
+const _kmPts = (s) => Object.values(_v21(s).meridian?.pts || {}).filter(Boolean).length;
+const _kmFull = (s) => { const pts = _v21(s).meridian?.pts || {};
+  return ["nham:7", "doc:7", "xung:3", "dai:3", "duongkieu:3", "amkieu:3", "duongduy:3", "amduy:3", "thaiam:3", "thieuduong:3"]
+    .filter((k) => pts[k]).length; };
+const _ckLv = (s) => _v21(s).meridian?.chankinh || 0;
+const _pvCup = (s) => _v21(s).pv?.cups || 0, _vdDmg = (s) => _v21(s).vd?.totalDmg || 0;
+const _mcBest = (s) => _v21(s).mc?.best || 0, _pldBest = (s) => _v21(s).pld?.best || 0;
+const _ccCap = (s) => _v21(s).cc?.captures || 0, _rbTotal = (s) => _v21(s).rebirth?.total || 0;
+const _rbMax = (s) => Math.max(0, ...Object.values(s.heroes || {}).map((h) => h.rb || 0));
+TITLES.push(
+  _tt("v21b_km8","Nhâm Mạch Sơ Thông","kinhmach",2,"Mở 8 huyệt kinh mạch",_kmPts,8),
+  _tt("v21b_km16","Nhâm Đốc Song Thông","kinhmach",3,"Thông cả Nhâm Mạch và Đốc Mạch (16 huyệt)",_kmPts,16),
+  _tt("v21b_km32","Bát Mạch Sơ Thành","kinhmach",4,"Mở 32 huyệt kinh mạch",_kmPts,32),
+  _tt("v21b_km48","Bát Mạch Toàn Thông","kinhmach",6,"Mở đủ 48 huyệt, thông cả 10 mạch",_kmPts,48),
+  _tt("v21b_ck50","Chân Kinh Tiểu Thành","kinhmach",3,"Chân Kinh đạt cấp 50",_ckLv,50),
+  _tt("v21b_ck200","Chân Kinh Đại Thành","kinhmach",6,"Chân Kinh đạt cấp 200",_ckLv,200),
+  _tt("v21b_pv1","Phong Vân Kiếm Khách","chientruong",3,"Vô địch Phong Vân Luận Kiếm 1 lần",_pvCup,1),
+  _tt("v21b_pv5","Phong Vân Đệ Nhất Kiếm","chientruong",5,"Vô địch Phong Vân Luận Kiếm 5 lần",_pvCup,5),
+  _tt("v21b_vd1","Viêm Đế Khắc Tinh","chientruong",4,"Gây tổng 1.000.000 sát thương lên Viêm Đế",_vdDmg,1000000),
+  _tt("v21b_vd2","Diệt Hỏa Anh Hùng","chientruong",6,"Gây tổng 10.000.000 sát thương lên Viêm Đế",_vdDmg,10000000),
+  _tt("v21b_mc3","Thiên Trì Thám Hiểm","chientruong",3,"Qua tầng 3 Mê Cung Thiên Trì Mật Cảnh",_mcBest,3),
+  _tt("v21b_mc10","Mật Cảnh Chi Vương","chientruong",5,"Qua tầng 10 Mê Cung Thiên Trì Mật Cảnh",_mcBest,10),
+  _tt("v21b_pld5","Phong Lăng Độ Thủ Hộ","chientruong",4,"Qua đủ 5 đợt Phong Lăng Độ",_pldBest,5),
+  _tt("v21b_cc1","Cửu Châu Chinh Phạt","chientruong",3,"Chiếm 1 châu ở Loạn Chiến Cửu Châu",_ccCap,1),
+  _tt("v21b_cc9","Nhất Thống Cửu Châu","chientruong",6,"Chiếm đủ 9 châu (tích lũy lượt chiếm)",_ccCap,9),
+  _tt("v21b_rb1","Trùng Sinh Sơ Hiện","kinhmach",5,"Trùng sinh 1 đệ tử cấp 200",_rbTotal,1),
+  _tt("v21b_rb3","Tam Thế Trùng Sinh","kinhmach",6,"Một đệ tử trùng sinh 3 lần",_rbMax,3),
+  _tt("v21b_rb10","Thập Thế Chí Tôn","kinhmach",6,"Một đệ tử trùng sinh đủ 10 lần",_rbMax,10));
+ACHIEVEMENTS.push(
+  {id:"a_v21b_km16",name:"Nhâm Đốc song thông",desc:"Mở 16 huyệt Nhâm + Đốc Mạch",test:s=>[_kmPts(s),16],reward:{ingot:300,items:[["linhdan",30]]}},
+  {id:"a_v21b_km48",name:"Bát mạch toàn thông",desc:"Mở đủ 48 huyệt kinh mạch",test:s=>[_kmPts(s),48],reward:{ingot:1200,items:[["thantinh",5]]}},
+  {id:"a_v21b_pv1",name:"Vô địch Phong Vân",desc:"Vô địch Phong Vân Luận Kiếm 1 lần",test:s=>[_pvCup(s),1],reward:{ingot:400,items:[["ruong_sr",1]]}},
+  {id:"a_v21b_vd",name:"Sát thương Viêm Đế",desc:"Gây tổng 1.000.000 sát thương lên Viêm Đế",test:s=>[_vdDmg(s),1000000],reward:{ingot:500,items:[["thantinh",3]]}},
+  {id:"a_v21b_mc5",name:"Mê cung tầng 5",desc:"Qua tầng 5 Mê Cung Thiên Trì",test:s=>[_mcBest(s),5],reward:{ingot:400,items:[["thantinh",2]]}},
+  {id:"a_v21b_pld",name:"Giữ Phong Lăng Độ",desc:"Qua đủ 5 đợt Phong Lăng Độ",test:s=>[_pldBest(s),5],reward:{ingot:400,items:[["gaquay",5]]}},
+  {id:"a_v21b_cc3",name:"Chiếm 3 châu",desc:"Chiếm 3 châu ở Loạn Chiến Cửu Châu",test:s=>[_ccCap(s),3],reward:{ingot:500,items:[["thantinh",2]]}},
+  {id:"a_v21b_rb1",name:"Trùng sinh đầu tiên",desc:"Trùng sinh 1 đệ tử cấp 200",test:s=>[_rbTotal(s),1],reward:{ingot:800,items:[["thantinh",5],["tinhhoa",3]]}});

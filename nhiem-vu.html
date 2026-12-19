@@ -40,7 +40,15 @@ const DAILY = [["trip", "Hành tẩu giang hồ", "Thắng 10 trận hành tẩu
   ["dungeon", "Hắc Mộc Nhai", "Đánh boss 1 lần", 1, 20, { items: [["gaquay", 1]] }, "pho-ban.html"], ["recruit", "Phục Hổ Lâu", "Thu nhận đệ tử 1 lần", 1, 15, { gold: 2000 }, "chieu-mo.html"],
   ["visit", "Thăm bái cao thủ", "Thăm bái cao thủ 1 lần", 1, 15, { gold: 3000 }, "su-kien.html#thambai"], ["thantai", "Đón Thần tài", "Quay Thần tài 1 lần", 1, 10, { gold: 1000 }, "su-kien.html#thantai"], ["kyngo", "Kỳ Ngộ", "Gặp Kỳ Ngộ khi hành tẩu", 1, 15, { items: [["boiduong", 5]] }, "gameplay.html"],
   ["bangchien", "Bang Chiến", "Đánh 1 trận Bang Chiến", 1, 20, { items: [["stone", 8]] }, "bang-hoi.html#bangchien"],
-  ["tongkim", "Tống Kim", "Đánh 2 trận Tống Kim (cứ điểm/tuần tra)", 2, 20, { items: [["tantrang1", 2]] }, "tong-kim.html"]];
+  ["tongkim", "Tống Kim", "Đánh 2 trận Tống Kim (cứ điểm/tuần tra)", 2, 20, { items: [["tantrang1", 2]] }, "tong-kim.html"],
+  ["hoason", "Hoa Sơn Luận Kiếm", "Thắng 1 tầng Hoa Sơn Luận Kiếm", 1, 20, { items: [["linhdan", 8]] }, "hoa-son.html"],
+  ["phongvan", "Phong Vân Luận Kiếm", "Thắng 1 vòng Phong Vân Luận Kiếm", 1, 20, { items: [["linhdan", 8]] }, "phong-van.html"],
+  ["viemde", "Đánh Viêm Đế", "Đánh boss Viêm Đế 1 lượt", 1, 20, { gold: 8000 }, "viem-de.html"],
+  ["mecung", "Mê Cung Thiên Trì", "Qua 1 tầng Mê Cung Thiên Trì", 1, 20, { items: [["linhdan", 8]] }, "me-cung.html"],
+  ["phonglang", "Phong Lăng Độ", "Qua 1 đợt Phong Lăng Độ", 1, 20, { gold: 8000 }, "phong-lang-do.html"],
+  ["cuuchau", "Loạn Chiến Cửu Châu", "Chiếm 1 châu ở Cửu Châu", 1, 20, { gold: 10000 }, "cuu-chau.html"],
+  ["tanlang", "Tần Thủy Hoàng Lăng", "Qua 1 khu Tần Lăng", 1, 20, { items: [["stone", 10]] }, "tan-lang.html"],
+  ["thuonghoi", "Thương Hội", "Giao 1 đơn thương hội", 1, 20, { gold: 15000 }, "thuong-hoi.html"]];
 const BOX = [[30, "📦", { gold: 3000 }], [60, "🧰", { items: [["linhdan", 20]] }], [100, "🎁", { ingot: 30, items: [["bitich", 1]] }]];
 const lvK = 1 + C.lv / 20; for (const d of DAILY) { const r = d[5]; if (r.gold) r.gold = Math.round(r.gold * lvK); } // v1.6: thưởng hằng ngày theo cấp
 for (const b of BOX) if (b[2].gold) b[2].gold = Math.round(b[2].gold * lvK);

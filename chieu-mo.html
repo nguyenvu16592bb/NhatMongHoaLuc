@@ -35,7 +35,7 @@
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
 import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, qColor, refreshTop } from "./js/shell.js";
-import { load, save, addHeroOrShards, addIngot, dq, doRecruit, doRecruitHK, recruitCost, vipPerks, vipLv, count } from "./js/state.js";
+import { load, save, addHeroOrShards, addIngot, dq, doRecruit, doRecruitHK, recruitHKCost, recruitCost, vipPerks, vipLv, count } from "./js/state.js";
 import { HEROES, HERO, HQ, SECT, ROLES, recruitPoolAt, RECRUIT_COST, RECRUIT_PITY, RECRUIT_HK, recruitEventSect, recruitStartLv, heroLine, HERO_LINES } from "./js/data.js";
 import { quality } from "./js/perf.js";
 import { Audio } from "./js/audio.js";
@@ -63,8 +63,8 @@ function drawPool() {
     🎉 Sự kiện tuần (mô phỏng local): phái <b style="color:#ffd66a">${ev.name}</b> tăng trọng số ×3 trong bể${pool.next ? `<br>Bể kế tiếp mở ở cấp ${pool.next.lv}: SS ${pool.next.rates[3]}% · SR ${pool.next.rates[4]}% · SR+ ${pool.next.rates[5]}% · SSS ${pool.next.rates[6]}%` : "<br>Đã ở bể cao nhất cấp 200"}<br>🌟 Đệ tử SR có cơ hội từ cấp 1, SR+ từ cấp 20, SSS từ cấp 40 (hiếm nhất) — gồm dòng Hoàng Kim/Kim Phong/Môn Phái/Tinh Anh/Huyền Thiết/Băng Tâm/Liệt Diệm/Sinh Mệnh</div>
     <div class="rates">${pool.rates.map((r, q) => `<div class="rate" style="background:${qCol[q]}">${qName[q]}<br>${r}%</div>`).join("")}</div>
     <div class="small" style="color:#ffe9b0">🛡️ Bảo hiểm: còn <b>${RECRUIT_PITY.s - S.rec.pityS}</b> lần chắc S+ · <b>${RECRUIT_PITY.ss - S.rec.pitySS}</b> lần chắc SS+ · <b>${RECRUIT_PITY.sr - S.rec.pitySR}</b> lần chắc SR+ · <b>${RECRUIT_PITY.srp - S.rec.pitySRp}</b> lần chắc SR++ (cấp 20+) · <b>${RECRUIT_PITY.sss - S.rec.pitySSS}</b> lần chắc SSS (cấp 40+) · trùng → mảnh nâng sao</div>
-    <div class="small" style="color:#ffd66a;margin-top:4px">👑 <b>Bể Hoàng Kim</b>: SR ${RECRUIT_HK.rates[4]}% · SR+ ${RECRUIT_HK.rates[5]}% · SSS ${RECRUIT_HK.rates[6]}%, 70% ra đệ tử dòng Hoàng Kim (còn lại dòng đặc biệt khác cùng phẩm), bảo hiểm chung bể thường.</div>
-    <div class="rollrow" style="margin-top:4px"><button class="btn" data-hk="1">👑 Quay Hoàng Kim x1<br><small>🔶 ${RECRUIT_HK.cost1}</small></button><button class="btn red" data-hk="10">👑 Quay Hoàng Kim x10<br><small>🔶 ${RECRUIT_HK.cost10}</small></button></div>
+    <div class="small" style="color:#ffd66a;margin-top:4px">👑 <b>Bể Hoàng Kim</b>: SR ${RECRUIT_HK.rates[4]}% · SR+ ${RECRUIT_HK.rates[5]}% · SSS ${RECRUIT_HK.rates[6]}%, 70% ra đệ tử dòng Hoàng Kim (còn lại dòng đặc biệt khác cùng phẩm), bảo hiểm chung bể thường. Giá x1 🔶${fmt(RECRUIT_HK.cost1)} · x10 🔶${fmt(RECRUIT_HK.cost10)} (giảm 10%)${off ? ` · VIP ${vipLv(S)} giảm thêm ${Math.round(off * 100)}%` : ""} — chỉ trả KNB, 🎟️ vé thường không dùng cho Hoàng Kim.</div>
+    <div class="rollrow" style="margin-top:4px"><button class="btn" data-hk="1">👑 Quay Hoàng Kim x1<br><small>🔶 ${fmt(recruitHKCost(1, S))}${off ? ` (gốc ${fmt(RECRUIT_HK.cost1)})` : ""}</small></button><button class="btn red" data-hk="10">👑 Quay Hoàng Kim x10<br><small>🔶 ${fmt(recruitHKCost(10, S))}${off ? ` (gốc ${fmt(RECRUIT_HK.cost10)})` : ""}</small></button></div>
     <div class="payrow"><span class="small">Trả bằng:</span>${[["knb", "🔶 KNB"], ["gold", "⚪ Bạc"], ["ticket", `🎟️ Vé (có ${count("vechieumo")})`]].map(([k, n]) =>
       `<button class="chip ${pay === k ? "on" : ""}" data-pay="${k}">${n}</button>`).join("")}
       ${off && pay !== "ticket" ? `<span class="small" style="color:#7ff0a0">VIP ${vipLv(S)} giảm ${Math.round(off * 100)}%</span>` : ""}

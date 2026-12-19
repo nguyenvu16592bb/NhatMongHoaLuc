@@ -9,7 +9,7 @@
 #head .sum b{color:#ffd66a}
 #tools{display:flex;gap:6px;margin-top:6px}
 #q{flex:1;min-width:0;height:30px;border-radius:6px;border:2px solid #a07a3a;background:#fff8e8;padding:0 8px;font-size:13px}
-#chips{display:flex;gap:5px;margin-top:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+#chips{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;padding-bottom:2px;scrollbar-width:none}
 #chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:2px solid #a07a3a;background:#2a1a0e;color:#d8c8a0;border-radius:14px;padding:3px 10px;font:700 12px "Noto Serif",serif;cursor:pointer}
 .chip.on{background:linear-gradient(#ffe9a0,#e8b84a);color:#4a2a00;border-color:#ffe9a0}
@@ -26,21 +26,27 @@
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb03a,#ffe07a)}
 .prog{font-size:11px;color:#ffe9b0}
 .empty{text-align:center;color:#c8b890;padding:24px 8px;font-size:13px}
+#slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}
+.slot{border:2px dashed #a07a3a;border-radius:7px;padding:5px 4px;text-align:center;min-height:44px;background:#0006}
+.slot.full{border-style:solid}.slot .sn{font:900 italic 11.5px "Noto Serif",serif;text-shadow:0 0 6px currentColor,0 1px 0 #000;line-height:1.25}
+.slot .sb{font-size:10px;color:#a08a6a}.slot button{margin:2px 1px 0;padding:1px 6px;font-size:10.5px;min-width:0}
+@media (prefers-reduced-motion:reduce){.tag{animation:none!important}}
 </style></head><body>
 <script type="module">
 import { mountShell, $, toast } from "./js/shell.js";
-import { load, save, titlesOwned, titleCollectBuff } from "./js/state.js";
-import { TITLES, TITLE_GROUPS, TITLE_TIERS } from "./js/data.js";
+import { load, save, titlesOwned, titleCollectBuff, titleBuffTotal, wornTitles, TITLE_CAP } from "./js/state.js";
+import { TITLES, TITLE_GROUPS, TITLE_TIERS, HERO } from "./js/data.js";
 import { Audio } from "./js/audio.js";
 const scr = mountShell({ nav: "hthanh", sub: "danh-hieu.html" }); const S = load();
 scr.innerHTML = `<div id="bg"></div><div id="wrap" class="paper" style="background:linear-gradient(#2a1a0e,#1a0e06);border-color:#8a6a3a">
   <div id="head"><div class="ptitle" style="color:#ffd66a;margin:0">🎖️ Danh Hiệu</div><div class="sum" id="sum"></div>
-  <div id="tools"><input id="q" placeholder="🔎 Tìm danh hiệu… (gõ không dấu cũng được)"><button class="btn sm" id="best">Đeo bậc cao nhất</button></div>
+  <div id="tools"><input id="q" placeholder="🔎 Tìm danh hiệu… (gõ không dấu cũng được)"><button class="btn sm" id="best">Đeo 6 bậc cao nhất</button></div><div id="slots"></div>
   <div id="chips"></div></div><div id="list"></div></div>`;
 const pct = (v) => { const x = Math.round(v * 10000) / 100; return (x % 1 ? x.toFixed(2).replace(/0$/, "") : x) + "%"; };
 const fmtN = (n) => n.toLocaleString("vi-VN");
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 let group = "all", query = "";
+const syncTitle = () => { S.title = S.titles.find(Boolean) || null; };
 /* thông báo danh hiệu mới: so với lần xem trước (localStorage riêng, không đụng save game).
    Lần đầu mở trang ở bản 1.4 chỉ ghi mốc, không toast hàng loạt danh hiệu cũ. */
 const SEEN_KEY = "mvl_titles_seen_v1";
@@ -52,9 +58,19 @@ try { const seen = JSON.parse(localStorage.getItem(SEEN_KEY));
 } catch {}
 function draw() {
   const own = titlesOwned(S), ownIds = new Set(own.map((t) => t.id)), cb = titleCollectBuff(S);
-  const worn = TITLES.find((t) => t.id === S.title);
-  $("#sum").innerHTML = `Đã mở <b>${own.length}/${TITLES.length}</b> danh hiệu · Cộng dồn sưu tầm: <b>+${pct(cb)} Công/Sinh lực</b> cho đệ tử (mỗi danh hiệu +0,1%, trần +5% ở 50 danh hiệu)` +
-    `<br>Đang đeo: ${worn ? `<b style="color:${worn.color}">「${worn.name}」</b> (${TITLE_TIERS[worn.tier].name}) — hiện trên đầu ở thành chính, thế giới mở và trong trận` : "<b>chưa đeo</b> — chọn một danh hiệu đã mở bên dưới"}`;
+  const worn = wornTitles(S), tb = titleBuffTotal(S), nWorn = worn.filter(Boolean).length;
+  const gName = (g) => (TITLE_GROUPS.find((x) => x[0] === g) || [])[1] || g;
+  $("#sum").innerHTML = `Đã mở <b>${own.length}/${TITLES.length}</b> danh hiệu · Sưu tầm: <b>+${pct(cb)} Công/Sinh lực</b> (trần +5%)` +
+    `<br>Đeo <b>${nWorn}/6</b> danh hiệu cùng lúc trên đầu (thành chính/thế giới mở/đội hình/trận). Tổng buff đang đeo cho đệ tử: <b>Công +${pct(tb.atk)} · Sinh lực +${pct(tb.hp)} · Thủ +${pct(tb.def)}</b> (trần tổng Công/Sinh lực +${pct(TITLE_CAP.atk)}, Thủ +${pct(TITLE_CAP.def)})` +
+    (tb.setBonus.length ? `<br>🎖️ Bonus bộ cùng nhóm: ${tb.setBonus.map((x) => `${gName(x.group)} ×${x.n} (+${pct(x.v)} Công/Máu)`).join(" · ")}` : `<br>Đeo 2+ danh hiệu cùng nhóm để kích hoạt bonus bộ (+1,5%/+3%/+4,5% Công/Máu).`) +
+    `<br><span style="color:#a08a6a">Đệ tử đeo 1 danh hiệu riêng ở nút 👤 trên từng danh hiệu (nhận 50% buff, chỉ cho đệ tử đó). Danh hiệu bậc IV+ có khung/hào quang nhẹ — mức Thấp tự tắt.</span>`;
+  $("#slots").innerHTML = worn.map((t, i) => t
+    ? `<div class="slot full" style="border-color:${t.color}"><div class="sb">Ô ${i + 1}</div><div class="sn" style="color:${t.color}">「${t.name}」</div>
+       <button class="btn sm" data-mv="${i}:-1" ${i === 0 ? "disabled" : ""}>◀</button><button class="btn sm" data-mv="${i}:1" ${i === 5 ? "disabled" : ""}>▶</button><button class="btn sm red" data-off="${i}">Gỡ</button></div>`
+    : `<div class="slot"><div class="sb">Ô ${i + 1}</div><div style="color:#6a5a3a;font-size:12px;padding:6px 0">— trống —</div></div>`).join("");
+  $("#slots").querySelectorAll("[data-off]").forEach((b) => (b.onclick = () => { S.titles[+b.dataset.off] = null; syncTitle(); save(); draw(); }));
+  $("#slots").querySelectorAll("[data-mv]").forEach((b) => (b.onclick = () => { const [i, d] = b.dataset.mv.split(":").map(Number);
+    [S.titles[i], S.titles[i + d]] = [S.titles[i + d], S.titles[i]]; syncTitle(); save(); draw(); }));
   $("#chips").innerHTML = [["all", "Tất cả", "🎖️"], ...TITLE_GROUPS].map(([g, name, ic]) => {
     const all = g === "all" ? TITLES : TITLES.filter((t) => t.group === g);
     const got = all.filter((t) => ownIds.has(t.id)).length;
@@ -67,26 +83,43 @@ function draw() {
   rows.sort((a, b) => (ownIds.has(b.id) - ownIds.has(a.id)) ||
     (ownIds.has(a.id) ? b.tier - a.tier : (progOf(b)[0] / progOf(b)[1]) - (progOf(a)[0] / progOf(a)[1])));
   $("#list").innerHTML = rows.length ? rows.map((t) => {
-    const ok = ownIds.has(t.id), on = S.title === t.id, [cur, goal] = progOf(t), pc = Math.round(cur / goal * 100);
+    const ok = ownIds.has(t.id), slotI = S.titles.indexOf(t.id), on = slotI >= 0, [cur, goal] = progOf(t), pc = Math.round(cur / goal * 100);
+    const heroWear = Object.entries(S.heroes || {}).filter(([, h]) => h.titleId === t.id).map(([id]) => HERO[id]?.name).filter(Boolean);
     const bf = Object.entries(t.buff).filter(([, v]) => v > 0)
       .map(([k, v]) => `${{ atk: "Công", hp: "Sinh lực", def: "Thủ" }[k]} +${pct(v)}`).join(", ");
     return `<div class="tt ${ok ? "" : "lock"} ${on ? "on" : ""} ${fresh.includes(t.id) ? "new" : ""}">
       <div class="grow"><span class="tag" style="color:${t.color}">${t.name}</span><span class="tier" style="color:${TITLE_TIERS[t.tier].color}">${TITLE_TIERS[t.tier].name}</span>${fresh.includes(t.id) ? `<span class="newb">MỚI</span>` : ""}
-      <div class="ds">Điều kiện: ${t.need}<br>Hiệu quả khi đeo: ${bf} (cho đệ tử)</div>
+      <div class="ds">Điều kiện: ${t.need}<br>Hiệu quả khi đeo: ${bf} (cho đệ tử)${on ? ` · <b style="color:#7ff0a0">đang đeo ô ${slotI + 1}</b>` : ""}${heroWear.length ? `<br>👤 Đệ tử đang đeo: ${heroWear.join(", ")}` : ""}</div>
       <div class="bar"><i style="width:${pc}%"></i></div><span class="prog">${ok ? "✅ Đã mở" : `${fmtN(cur)}/${fmtN(goal)} · ${pc}%`}</span></div>
-      ${ok ? `<button class="btn sm ${on ? "red" : ""}" data-t="${t.id}">${on ? "Gỡ" : "Đeo"}</button>` : `<span class="small" style="color:#a08a6a">Chưa đạt</span>`}</div>`; }).join("")
+      ${ok ? `<span><button class="btn sm ${on ? "red" : ""}" data-t="${t.id}">${on ? "Gỡ" : "Đeo"}</button><br><button class="btn sm blue" data-hero="${t.id}" style="margin-top:4px" title="Cho đệ tử đeo danh hiệu này">👤 Đệ tử</button></span>` : `<span class="small" style="color:#a08a6a">Chưa đạt</span>`}</div>`; }).join("")
     : `<div class="empty">Không tìm thấy danh hiệu nào khớp. Thử xóa từ khóa hoặc chọn nhóm khác.</div>`;
   $("#list").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => {
-    S.title = S.title === b.dataset.t ? null : b.dataset.t; save();
-    const t = TITLES.find((x) => x.id === S.title);
-    toast(t ? `Đã đeo 「${t.name}」` : "Đã gỡ danh hiệu"); draw(); }));
+    const id = b.dataset.t, i = S.titles.indexOf(id), t = TITLES.find((x) => x.id === id);
+    if (i >= 0) { S.titles[i] = null; toast(`Đã gỡ 「${t.name}」 khỏi ô ${i + 1}`); }
+    else { const empty = S.titles.indexOf(null);
+      if (empty < 0) return toast("Đã đeo đủ 6 danh hiệu — gỡ 1 ô trước");
+      S.titles[empty] = id; toast(`Đã đeo 「${t.name}」 vào ô ${empty + 1} (${S.titles.filter(Boolean).length}/6)`); }
+    syncTitle(); save(); draw(); }));
+  $("#list").querySelectorAll("[data-hero]").forEach((b) => (b.onclick = async () => {
+    const t = TITLES.find((x) => x.id === b.dataset.hero);
+    const { paper } = await import("./js/shell.js");
+    const ids = Object.keys(S.heroes || {});
+    const html = `<div class="small">Chọn đệ tử đeo 「${t.name}」 (nhận 50% buff, hiện ở Đội hình). Mỗi đệ tử đeo 1 danh hiệu.</div>` +
+      ids.map((id) => `<div class="itemrow" data-h="${id}" style="cursor:pointer"><div class="grow"><b>${HERO[id].name}</b> <small>Lv ${S.heroes[id].lv}${S.heroes[id].titleId ? " · đang đeo 「" + (TITLES.find((x) => x.id === S.heroes[id].titleId)?.name || "") + "」" : ""}</small></div></div>`).join("");
+    const p = paper(html, [["Đóng", "red", 0]], "👤 Đệ tử đeo danh hiệu");
+    setTimeout(() => document.querySelectorAll("[data-h]").forEach((el) => (el.onclick = () => {
+      S.heroes[el.dataset.h].titleId = t.id; save();
+      document.querySelector(".mvmodal .btn")?.click();
+      toast(`${HERO[el.dataset.h].name} đã đeo 「${t.name}」`); draw(); })), 60);
+    await p; }));
 }
 $("#q").oninput = (e) => { query = norm(e.target.value.trim()); draw(); };
 $("#best").onclick = () => { const own = titlesOwned(S);
   if (!own.length) return toast("Chưa mở danh hiệu nào");
-  const best = own.slice().sort((a, b) => b.tier - a.tier ||
-    Object.values(b.buff).reduce((x, y) => x + y, 0) - Object.values(a.buff).reduce((x, y) => x + y, 0))[0];
-  S.title = best.id; save(); toast(`Đã đeo 「${best.name}」 (${TITLE_TIERS[best.tier].name})`); draw(); };
+  const top6 = own.slice().sort((a, b) => b.tier - a.tier ||
+    Object.values(b.buff).reduce((x, y) => x + y, 0) - Object.values(a.buff).reduce((x, y) => x + y, 0)).slice(0, 6);
+  S.titles = Array.from({ length: 6 }, (_, i) => top6[i]?.id || null); syncTitle(); save();
+  toast(`Đã đeo ${top6.length} danh hiệu bậc cao nhất`); draw(); };
 draw();
 if (fresh.length) { const names = fresh.slice(0, 3).map((id) => "「" + TITLES.find((t) => t.id === id).name + "」").join(" ");
   setTimeout(() => { Audio.title(); toast(`🎖️ Mở danh hiệu mới: ${names}${fresh.length > 3 ? ` và ${fresh.length - 3} danh hiệu nữa` : ""}`); }, 350); }

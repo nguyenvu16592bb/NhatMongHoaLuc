@@ -15,7 +15,7 @@
 </style></head><body>
 <script type="module">
 import { mountShell, $, fmt, por, qColor, paper, toast, refreshTop } from "./js/shell.js";
-import { load, save, heroStats, unitPower, count, nurture, nurtureCost, swapHeroes, fatesOf, heroAutoEquip, equipScore, ultPathSet, ultPathCost, bkByUid, HERO_SLOTS, heroRankUp, heroShardMerge, heroShardList } from "./js/state.js";
+import { load, save, heroStats, unitPower, count, nurture, nurtureCost, swapHeroes, fatesOf, heroAutoEquip, equipScore, ultPathSet, ultPathCost, bkByUid, HERO_SLOTS, heroRankUp, heroShardMerge, heroShardList, RB_MULT, RB_APT_PER, aptFree, allocateApt, resetApt, rebirthHero } from "./js/state.js";
 import { HERO, HQ, ROLES, SECT, FATES, heroBio, expNeed, heroBaseStats, heroStatsAt, HERO_VARIANTS, RANK_STATS, fmtDmg, HE_ICON, equipHe, ensureEquip, subLineTxt, bonusTxt, EQ_SET, QUALITY, ITEMS, EQ_LINES, equipLine, equipLineName, setProgressTxt, BK, RANKS, bkSlotLv, bkFxTxt, ULT_PATH, heroQ, heroLine, HERO_LINES, HERO_RANKUP } from "./js/data.js";
 import { aoeBuffHtml, bindAoeBuff } from "./js/war.js";
 const scr = mountShell({ nav: "mphai", sub: "de-tu.html" }); const S = load();
@@ -59,6 +59,18 @@ function draw() {
         ${lock ? "" : `<span class="row" style="gap:4px;margin-top:3px">${["A", "B"].map((k) => `<button class="btn sm ${cur === k ? "green" : "blue"}" data-ult="${tier}:${k}">${ULT_PATH[k].name}</button>`).join("")}</span><span class="small">${ULT_PATH.A.desc} · ${ULT_PATH.B.desc}</span>`}</div>`; }).join("")}
       <a class="btn sm blue" href="bi-kip.html?h=${sel}">Tham ngộ / bí kíp</a></div>
     <div class="sec"><h5>Skill AOE + Buff (v1.8)</h5><br>${aoeBuffHtml(S, sel)}</div>
+    <div class="sec"><h5>♻️ Trùng Sinh · mốc ${my.rb || 0}/10</h5><br>${(() => { const rb = my.rb || 0, free = aptFree(my), apt = my.apt || {};
+      const APT = [["atk", "⚔️ Công +0,3%/điểm"], ["hp", "❤️ Máu +0,3%/điểm"], ["def", "🧱 Thủ +0,3%/điểm"],
+        ["spd", "💨 Tốc +0,15/điểm"], ["crit", "🎯 Bạo +0,05%/điểm"], ["dodge", "🌀 Né +0,05%/điểm"]];
+      return `Hệ số thuộc tính nền hiện tại: <b style="color:#c8200e">×${RB_MULT[rb]}</b> (trùng sinh 1 ×2 · 2 ×3,5 · 3 ×5,5 · 5 ×11 · 10 ×42, không trần cứng).<br>
+      ${rb ? `Điểm thuộc tính tự do còn <b>${free}</b>/${rb * RB_APT_PER} — cộng tay theo ý, ăn thật vào trận:<br>
+      ${APT.map(([k, label]) => `<div class="fate">${label}: <b>${apt[k] || 0} điểm</b>
+        <button class="btn sm blue" data-apt="${k}:1">+1</button> <button class="btn sm blue" data-apt="${k}:10">+10</button></div>`).join("")}
+      <button class="btn sm" id="aptReset">↩️ Tẩy điểm (hoàn toàn bộ)</button><br>` : ""}
+      ${rb >= 10 ? "Đã trùng sinh tối đa 10 lần — hệ số ×42."
+        : my.lv >= 200 ? `<button class="btn red" id="rebirth">♻️ Trùng sinh lần ${rb + 1} (×${RB_MULT[rb]} → ×${RB_MULT[rb + 1]})</button>
+          <span class="small">Về cấp 1, giữ phẩm/sao/kỹ năng/trang bị/bí kíp, +${RB_APT_PER} điểm tự do, exp +50%/lần trùng sinh.</span>`
+        : `<span class="small">Trùng sinh cần đệ tử <b>cấp 200</b> (đang cấp ${my.lv}). Lên cấp 200 rồi trùng sinh: hệ số thuộc tính ×${RB_MULT[rb + 1]}, +${RB_APT_PER} điểm tự do, giữ nguyên đồ/kỹ năng.</span>`}`; })()}</div>
     <div class="sec"><h5>Trang bị + bí kíp</h5> <button class="btn sm green" id="bAutoEq" style="float:right">Mặc nhanh bộ mạnh nhất</button><br>
       ${HERO_SLOTS.map(([k, n, ic]) => { const it = my.eq?.[k]; if (!it) return `<div class="fate off" data-eqslot="${k}" style="cursor:pointer">${ic} ${n}: chưa mặc <span class="small">(bấm để mặc đồ)</span></div>`; ensureEquip(it);
         return `<div class="fate" data-eqslot="${k}" style="cursor:pointer" title="Bấm để đổi/tháo/cường hóa">${ic} <b style="color:${QUALITY[it.q].color}">${it.name}${it.plus ? " +" + it.plus : ""}</b> Lv${it.lv} · ${HE_ICON[equipHe(it)]}${equipHe(it)} · ${EQ_LINES[equipLine(it)].icon} ${equipLineName(it)} · điểm ${fmt(equipScore(it))}${it.subLines.length ? `<br>✦ ${it.subLines.map(subLineTxt).join(" · ")}` : ""}${it.gems.some(Boolean) ? `<br>💎 ${it.gems.filter(Boolean).map((g) => ITEMS[g].name).join(" · ")}` : ""}</div>`; }).join("")}
@@ -99,6 +111,29 @@ function draw() {
     save(); refreshTop(); draw(); }));
   $("#bAutoEq").onclick = () => { const n = heroAutoEquip(sel); save(); draw();
     toast(n ? `⚔️ Đã mặc nhanh ${n} món mạnh nhất từ túi` : "Đang mặc bộ mạnh nhất trong túi rồi"); };
+  $("#card").querySelectorAll("[data-apt]").forEach((b) => (b.onclick = () => {
+    const [k, n] = b.dataset.apt.split(":"); const r = allocateApt(sel, k, +n);
+    if (r.err) return toast(r.err); draw(); }));
+  const ar = $("#aptReset"); if (ar) ar.onclick = () => { resetApt(sel); toast("Đã tẩy điểm — hoàn toàn bộ điểm tự do"); draw(); };
+  const rbBtn = $("#rebirth"); if (rbBtn) rbBtn.onclick = async () => {
+    const rb = my.rb || 0, before = heroStats(sel);
+    // chỉ số dự kiến sau trùng sinh ở cùng cấp 200 (hệ số mới / hệ số cũ)
+    const ratio = RB_MULT[rb + 1] / RB_MULT[rb];
+    const v = await paper({ title: `♻️ Trùng sinh ${h.name} lần ${rb + 1}?`,
+      body: `Về <b>cấp 1</b>, GIỮ phẩm/sao/kỹ năng/AOE/Buff/trang bị/bí kíp/danh hiệu — không mất đồ.<br>
+      Hệ số thuộc tính nền: <b>×${RB_MULT[rb]} → ×${RB_MULT[rb + 1]}</b> (gấp ${ratio.toFixed(2)} lần hiện tại)<br>
+      Chỉ số ở cấp 200 trước → sau khi lên lại 200:<br>
+      ⚔️ Công ${fmt(before.atk)} → <b>${fmt(Math.round(before.atk * ratio))}</b><br>
+      ❤️ Máu ${fmt(before.hp)} → <b>${fmt(Math.round(before.hp * ratio))}</b><br>
+      🧱 Thủ ${fmt(before.def)} → <b>${fmt(Math.round(before.def * ratio))}</b><br>
+      🔥 Lực chiến ${fmt(unitPower(before))} → <b>~${fmt(Math.round(unitPower(before) * ratio))}</b><br>
+      Nhận thêm <b>+${RB_APT_PER} điểm thuộc tính tự do</b> cộng tay Công/Máu/Thủ/Tốc/Bạo/Né, exp nhận +50%/lần trùng sinh nên lên cấp lại nhanh hơn.`,
+      buttons: [{ v: "ok", label: "♻️ Trùng sinh ngay" }, { v: "no", label: "Để sau" }] });
+    if (v !== "ok") return;
+    const r = rebirthHero(sel);
+    if (r.err) return toast(r.err);
+    toast(`♻️ ${r.name} trùng sinh lần ${r.rb} — hệ số thuộc tính ×${r.mul}, +${r.aptGain} điểm tự do!`);
+    draw(); };
   $("#bBd").onclick = () => { const r = nurture(sel); toast({ ok: `${h.name} bồi dưỡng thành công!`, item: "Thiếu Bồi Dưỡng Đan (mua ở Chợ / Mộng Minh Chủ)", max: "Đã bồi dưỡng tối đa" }[r]); save(); draw(); };
   $("#bSw").onclick = async () => { const others = ids.filter((x) => x !== sel); if (!others.length) return toast("Cần ít nhất 2 đệ tử");
     const pick = await paper(`<div class="small center">Đổi đệ tử: hoán đổi <b>cấp, kinh nghiệm, bồi dưỡng, bí kíp</b> giữa ${h.name} và đệ tử được chọn. Tốn 🔶 50 KNB.</div>` + others.map((id) => `<div class="itemrow"><div class="por" style="background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].lv}</span></div><div class="grow"><b>${HERO[id].name}</b><br><span class="small">bồi dưỡng ${S.heroes[id].bd || 0} · bí kíp ${S.heroes[id].sk || 1}</span></div></div>`).join(""),

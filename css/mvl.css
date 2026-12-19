@@ -32,7 +32,7 @@ html,body{margin:0;height:100%;background:#0b0806;color:#fff;font:13px/1.35 "Seg
 #sub{position:absolute;left:0;right:0;bottom:54px;height:30px;z-index:29;display:flex;align-items:center;gap:4px;padding:0 4px;background:linear-gradient(#0e3a4acc,#0a2a36ee);border-top:1px solid #2a7a9a;overflow-x:auto;scrollbar-width:none}
 #sub a{flex:1 0 auto;min-width:58px;padding:0 7px;height:24px;display:flex;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:#fff;font:700 11px/1 "Noto Serif",serif;text-shadow:0 1px 1px #000;
   background:linear-gradient(#3a8ad0,#1a4a8a);border:1px solid #9ad0ff;border-radius:3px;clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);white-space:nowrap;overflow:hidden}
-#sub a.on{background:linear-gradient(#ffb03a,#c86a0a);border-color:#ffe0a0}#sub .arr{color:#ffd66a;font-size:14px;flex:none}
+#sub a.on{background:linear-gradient(#ffb03a,#c86a0a);border-color:#ffe0a0}#sub .arr{color:#ffd66a;font-size:14px;flex:none;position:sticky;z-index:2;background:#0a2a36;padding:2px 3px;border-radius:3px}#sub .arr:first-child{left:0}#sub .arr:last-child{right:0}#sub a{scroll-snap-align:start}#sub{scroll-snap-type:x proximity}
 /* giấy cũ */
 .paper{background:linear-gradient(#f6e6bf,#ead2a0);color:var(--ink);border:3px solid #b88a4a;border-radius:6px;box-shadow:0 0 0 2px #6a3a14,inset 0 0 18px #c8a06a88,0 6px 18px #000a;position:relative}
 .paper::before,.paper::after{content:"❖";position:absolute;color:#9a6a2a;font-size:14px;top:2px;left:6px}.paper::after{left:auto;right:6px}

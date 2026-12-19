@@ -9,9 +9,20 @@
 import { mountShell, $, toast, paper, rewardPopup } from "./js/shell.js";
 import { load, save, grant } from "./js/state.js";
 import { ensureWar } from "./js/war.js";
+import { v21, hsReqLv, TL_RUNS_DAY } from "./js/v21.js";
 const scr = mountShell({ nav: "hdong" }); const S = load(); const W = ensureWar(S); const day = new Date().toISOString().slice(0, 10);
 S.kiemmo ||= { n: 0, last: "" };
+const V21 = v21(S);
 scr.innerHTML = `<div id="hd">
+  <a class="act" href="hoa-son.html"><div class="ic">🗡️</div><div><h3>Hoa Sơn Luận Kiếm</h3><p>Leo 30 tầng đỉnh Hoa Sơn, boss Ngũ Tuyệt tầng 10/20/30, Kiếm Ý nâng kỹ năng luận kiếm, trang bị Thông Thiên.</p></div><div class="st">tầng ${V21.hoason.best}/30${S.char.lv < hsReqLv(Math.min(30, V21.hoason.best + 1)) ? `<br>cấp ${hsReqLv(Math.min(30, V21.hoason.best + 1))}` : ""}</div></a>
+  <a class="act" href="tan-lang.html"><div class="ic">🏺</div><div><h3>Tần Thủy Hoàng Lăng</h3><p>6 khu × 3 độ khó, bẫy cơ quan chọn đường, boss Tần Thủy Hoàng, rơi Thông Thiên/Cố Sơn SR/SR+/SSS.</p></div><div class="st">${V21.tanlang.day === day ? Math.max(0, TL_RUNS_DAY + V21.tanlang.buys - V21.tanlang.runs) : TL_RUNS_DAY} lượt hôm nay</div></a>
+  <a class="act" href="thuong-hoi.html"><div class="ic">🧧</div><div><h3>Nhiệm Vụ Thương Hội</h3><p>Giao thương giữa các thành, giá biến động theo ngày, nâng xe hàng/kho/thương đội, rơi trang bị Cố Sơn.</p></div><div class="st">cấp thương hội ${V21.thuonghoi.lv}/10<br>${V21.thuonghoi.total} đơn đã giao</div></a>
+<a class="act" href="kinh-mach.html"><div class="ic">🧘</div><div><h3>Kinh Mạch · Chân Kinh</h3><p>Nhâm/Đốc + Bát Mạch Kỳ Kinh 48 huyệt, Chân Kinh 1→200, buff thật chưởng môn + đệ tử.</p></div><div class="st">${Object.values(V21.meridian.pts).filter(Boolean).length}/48 huyệt<br>Chân Kinh Lv ${V21.meridian.chankinh}</div></a>
+<a class="act" href="phong-van.html"><div class="ic">🌪️</div><div><h3>Phong Vân Luận Kiếm</h3><p>Bracket loại trực tiếp 8/16 kiếm khách, mã đội hình PvP, mùa tuần, thưởng Kiếm Ý/rương SR.</p></div><div class="st">vô địch ${V21.pv.cups} lần${S.char.lv < 25 ? "<br>cấp 25" : ""}</div></a>
+<a class="act" href="viem-de.html"><div class="ic">🔥</div><div><h3>Viêm Đế</h3><p>Boss lửa theo giờ, mốc sát thương thưởng lớn, kháng hỏa Băng Tâm/Cố Sơn quan trọng.</p></div><div class="st">${S.char.lv < 30 ? "cấp 30" : "3 lượt/ngày"}</div></a>
+<a class="act" href="me-cung.html"><div class="ic">🌫️</div><div><h3>Mê Cung Thiên Trì</h3><p>Mê cung sương mù ô lưới, chìa khóa/cửa ra, kho báu/bẫy/quái/boss, tầng sâu dần.</p></div><div class="st">tầng ${V21.mc.best}${S.char.lv < 20 ? "<br>cấp 20" : ""}</div></a>
+<a class="act" href="phong-lang-do.html"><div class="ic">⛵</div><div><h3>Phong Lăng Độ</h3><p>Thủy chiến bảo vệ thuyền qua 5 đợt địch, boss Thủy Tặc Vương, 3 độ khó.</p></div><div class="st">${V21.pld.best}/5 đợt${S.char.lv < 25 ? "<br>cấp 25" : ""}</div></a>
+<a class="act" href="cuu-chau.html"><div class="ic">🏯</div><div><h3>Loạn Chiến Cửu Châu</h3><p>Chiếm 9 châu, thuế châu mỗi ngày, chiến công, mùa tuần.</p></div><div class="st">giữ ${Object.keys(V21.cc.owned).length}/9 châu${S.char.lv < 30 ? "<br>cấp 30" : ""}</div></a>
   <a class="act" href="bang-hoi.html#bangchien"><div class="ic">⚔️</div><div><h3>Bang Chiến</h3><p>Mùa tuần: ghép bang địch theo lực chiến, thành viên mô phỏng + trận của bạn đánh thật.</p></div><div class="st">${S.guild ? W.bang.dayFights + " trận hôm nay" : "Cần bang"}</div></a>
   <a class="act" href="cong-thanh.html"><div class="ic">🏰</div><div><h3>Công Thành Chiến</h3><p>5 thành cấp 30–200: phá cổng, chiếm tháp/kho, hạ soái kỳ, nhận thuế mỗi ngày.</p></div><div class="st">${Object.keys(W.cong.owned).length} thành đang giữ${W.cong.session ? " · đang công dở" : ""}</div></a>
   <a class="act" href="tong-kim.html"><div class="ic">🚩</div><div><h3>Đại Chiến Tống Kim</h3><p>Chính vs Tà, 5 cứ điểm, Nguyên Soái giữa trận, quân hàm tới Nguyên Soái.</p></div><div class="st">${W.tong.weekMerit} chiến công tuần</div></a>

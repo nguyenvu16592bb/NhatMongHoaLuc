@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nhất Mộng Hoa Lục · Thương Hội</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#th{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 12%,#8a6a2a,#241408 72%);overflow-y:auto;padding:8px;color:#f0e0c0}
+.hd{font:900 italic 20px "Noto Serif",serif;color:#ffe9b0;text-shadow:0 2px 4px #000}
+.card{border:2px solid #c8a05a;border-radius:8px;background:linear-gradient(90deg,#3a2a10,#5a4218);padding:9px 10px;margin:8px 0}
+.card h3{margin:0;font:700 italic 16px "Noto Serif",serif;color:#ffe9b0}.card p{margin:3px 0;font-size:12px;line-height:1.5}
+#map{position:relative;height:190px;border-radius:8px;border:2px solid #c8a05a;background:linear-gradient(#a8c8a0,#6a8a5a 60%,#4a6a3a);overflow:hidden;margin:6px 0}
+.city{position:absolute;transform:translate(-50%,-50%);text-align:center;font:800 10.5px "Noto Serif",serif;color:#2a1a00;text-shadow:0 1px 0 #fff8;cursor:pointer;background:#fff8e0cc;border:1.5px solid #a07a3a;border-radius:7px;padding:2px 5px}
+.city .ic{font-size:17px;display:block}
+#cart{position:absolute;font-size:30px;transform:translate(-50%,-80%);transition:left .5s linear,top .5s linear;display:none;z-index:3}
+.order{border:2px solid #a07a3a;border-radius:8px;background:#241806;padding:8px;margin:6px 0}
+.profit{color:#7ff0a0;font-weight:800}.loss{color:#ff8a7a;font-weight:800}
+.row2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+table.price{width:100%;border-collapse:collapse;font-size:11px}table.price td,table.price th{padding:2.5px 3px;border-bottom:1px dashed #6a5228;text-align:right}
+table.price td:first-child,table.price th:first-child{text-align:left}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast, paper, rewardPopup, refreshTop, showLoading } from "./js/shell.js";
+import { load, save, grant, teamPower, useStamina, stamina, dq } from "./js/state.js";
+import { ITEMS } from "./js/data.js";
+import { v21, TH_CITIES, TH_GOODS, TH_QUESTS, thPrice, thOrders, thCapacity, thUpgradeCost, thLvNeed, makeFoes, runBattle21, today, weekKey } from "./js/v21.js";
+const scr = mountShell({ nav: "hdong", sub: "thuong-hoi.html" }); const S = load(), C = S.char, V = v21(S), T = V.thuonghoi;
+if (T.day !== today()) { T.day = today(); T.dayDone = 0; T.qDay = []; }
+if (T.week !== weekKey()) { T.week = weekKey(); T.weekDone = 0; T.qWeek = []; }
+T.qDay ||= []; T.qWeek ||= []; T.qChain ||= [];
+const city = (id) => TH_CITIES.find((c) => c.id === id), good = (id) => TH_GOODS.find((g) => g.id === id);
+function questProg(q) { return q.kind === "day" ? T.dayDone : q.kind === "week" ? T.weekDone : T.total; }
+function questGot(q) { return (q.kind === "day" ? T.qDay : q.kind === "week" ? T.qWeek : T.qChain).includes(q.id); }
+function draw() {
+  const orders = thOrders(S);
+  scr.innerHTML = `<div id="th"><div class="hd">🧧 Nhiệm Vụ Thương Hội</div>
+  <p style="font-size:12px;line-height:1.55">Nhận đơn giao thương giữa các thành: mua thấp bán cao, <b>giá biến động theo ngày (mô phỏng local)</b>, lãi/lỗ dự kiến hiện rõ trước khi nhận. Chạm thành trên bản đồ để xem giá. Trên đường có thể gặp cướp (đánh thật) hoặc thương nhân. Mở ở cấp <b>20</b>.<br>
+  Cấp thương hội <b style="color:#ffe14a">${T.lv}/10</b> (exp ${T.exp}/${T.lv >= 10 ? "MAX" : thLvNeed(T.lv)}) · uy tín ${fmt(T.rep)} · đã giao ${T.total} đơn · tổng lãi ${fmt(T.profit)} bạc · sức chở ${thCapacity(S)} kiện</p>
+  <div id="map">${TH_CITIES.map((c) => `<div class="city" data-city="${c.id}" style="left:${c.x}%;top:${c.y}%"><span class="ic">🏯</span>${c.name}</div>`).join("")}<div id="cart">🛒🐎</div></div>
+  <div class="card"><h3>📦 Đơn hàng hôm nay (${today()})</h3>
+  ${orders.map((o) => `<div class="order"><b>${good(o.good).icon} ${good(o.good).name} ×${o.qty}</b> · ${city(o.from).name} → ${city(o.to).name}<br>
+    <small>Mua ${fmt(o.buy)}/kiện · bán ${fmt(o.sell)}/kiện · phí vận chuyển ${fmt(o.fee)} · vốn cần <b>${fmt(o.cost)}</b> bạc · thu về ${fmt(o.revenue)} · ⚡${o.sta} thể lực · nguy cơ cướp ${Math.round(o.rob * 100)}%</small><br>
+    Lãi dự kiến: <span class="${o.profit >= 0 ? "profit" : "loss"}">${o.profit >= 0 ? "+" : ""}${fmt(o.profit)} bạc</span>
+    <button class="btn sm" data-ord="${o.id}" style="float:right" ${C.lv < 20 ? "disabled" : ""}>Nhận đơn</button></div>`).join("")}
+  <p class="small">Đơn lãi âm vẫn nhận được (lỗ thật) — xem kỹ giá trước khi nhận. Giao xong nhận bạc bán hàng + exp/uy tín thương hội, có cơ hội rơi trang bị ⛰️ Cố Sơn.</p></div>
+  <div class="card"><h3>🛒 Nâng cấp thương hội</h3>
+  ${[["cart", "Xe hàng", "sức chở +15 kiện/cấp"], ["warehouse", "Kho hàng", "sức chở +10 kiện/cấp"], ["team", "Thương đội hộ vệ", "phí vận chuyển −5%/cấp, nguy cơ cướp −3%/cấp"]].map(([k, nm, ds]) => {
+    const lv = T[k], c = thUpgradeCost(lv);
+    return `<div class="row2" style="justify-content:space-between;border-top:1px dashed #6a5228;padding:5px 0"><span><b>${nm}</b> Lv ${lv}/10<br><small>${ds}</small></span>
+    <span><button class="btn sm" data-up="${k}:gold" ${lv >= 10 ? "disabled" : ""}>⚪${fmt(c.gold)}</button>
+    <button class="btn sm blue" data-up="${k}:knb" ${lv >= 10 ? "disabled" : ""}>🔶${c.knb}</button></span></div>`; }).join("")}</div>
+  <div class="card"><h3>📜 Nhiệm vụ thương hội (ngày/tuần/chuỗi dài tới cấp 200)</h3>
+  ${TH_QUESTS.map((q) => { const cur = questProg(q), got = questGot(q), ready = cur >= q.goal && !got;
+    return `<div class="row2" style="justify-content:space-between;border-top:1px dashed #6a5228;padding:5px 0"><span>${q.kind === "day" ? "☀️" : q.kind === "week" ? "🗓️" : "⛓️"} <b>${q.name}</b> (${Math.min(cur, q.goal)}/${q.goal})<br><small>Thưởng: ${[q.rw.gold && `⚪${fmt(q.rw.gold)}`, q.rw.ingot && `🔶${q.rw.ingot}`, ...(q.rw.items || []).map(([id, n]) => `${ITEMS[id].icon}${ITEMS[id].name}×${n}`)].filter(Boolean).join(" · ")}</small></span>
+    ${got ? "<span>✅</span>" : ready ? `<button class="btn sm" data-q="${q.id}">Nhận</button>` : ""}</div>`; }).join("")}</div></div>`;
+  scr.querySelectorAll("[data-city]").forEach((el) => (el.onclick = () => {
+    const c = city(el.dataset.city);
+    paper(`<table class="price"><tr><th>Mặt hàng</th><th>Giá hôm nay</th><th>Giá nền</th></tr>
+      ${TH_GOODS.map((g) => { const p = thPrice(c.id, g.id); return `<tr><td>${g.icon} ${g.name}</td><td style="color:${p < g.base ? "#2a8a2a" : "#c8200e"};font-weight:800">${fmt(p)}</td><td>${fmt(g.base)}</td></tr>`; }).join("")}</table>
+      <div class="small center mt">Giá mô phỏng local, đổi theo ngày. Xanh = rẻ hơn giá nền (nên mua), đỏ = đắt (nên bán).</div>`,
+      [["Đóng", "red", 0]], `🏯 Giá chợ ${c.name}`); }));
+  scr.querySelectorAll("[data-ord]").forEach((b) => (b.onclick = () => deliver(orders.find((o) => o.id === b.dataset.ord))));
+  scr.querySelectorAll("[data-up]").forEach((b) => (b.onclick = () => { const [k, pay] = b.dataset.up.split(":"), lv = T[k], c = thUpgradeCost(lv);
+    if (lv >= 10) return;
+    if (pay === "gold") { if (C.gold < c.gold) return toast(`Không đủ bạc (cần ⚪${fmt(c.gold)})`); C.gold -= c.gold; }
+    else { if (C.ingot < c.knb) return toast(`Không đủ KNB (cần 🔶${c.knb})`); C.ingot -= c.knb; }
+    T[k]++; save(); refreshTop(); toast(`Đã nâng cấp ${k === "cart" ? "xe hàng" : k === "warehouse" ? "kho hàng" : "thương đội"} lên Lv ${T[k]}`); draw(); }));
+  scr.querySelectorAll("[data-q]").forEach((b) => (b.onclick = async () => { const q = TH_QUESTS.find((x) => x.id === b.dataset.q);
+    if (!q || questGot(q) || questProg(q) < q.goal) return;
+    (q.kind === "day" ? T.qDay : q.kind === "week" ? T.qWeek : T.qChain).push(q.id);
+    const g = grant(q.rw); save(); refreshTop(); await rewardPopup(g.lines, "Nhiệm vụ thương hội: " + q.name); draw(); }));
+}
+async function deliver(o) {
+  if (C.lv < 20) return toast("Thương Hội mở ở cấp 20");
+  if (C.gold < o.cost) return toast(`Không đủ vốn: cần ⚪${fmt(o.cost)} bạc (mua hàng + phí), đang có ⚪${fmt(C.gold)}`);
+  if (!useStamina(o.sta)) return toast(`Không đủ thể lực (cần ⚡${o.sta}, đang có ⚡${stamina()})`);
+  C.gold -= o.cost; save(); refreshTop();
+  const cart = $("#cart"), from = city(o.from), to = city(o.to);
+  cart.style.display = "block"; cart.style.left = from.x + "%"; cart.style.top = from.y + "%";
+  $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
+  let cancelled = false;
+  const ld = showLoading(`Vận chuyển ${good(o.good).name} tới ${to.name}…`, () => { cancelled = true; });
+  const sec = 5 + o.dist / 12; let t0 = performance.now(), eventDone = false, robWin = true, bonus = 0;
+  while (true) {
+    const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
+    cart.style.left = (from.x + (to.x - from.x) * k) + "%"; cart.style.top = (from.y + (to.y - from.y) * k) + "%";
+    ld.set(k, k < 0.4 ? `Rời ${from.name}, xe hàng lăn bánh…` : k < 0.8 ? "Qua đường núi, thương đội cảnh giác…" : `Sắp tới ${to.name}…`);
+    if (!eventDone && k >= 0.45) { eventDone = true;
+      if (Math.random() < o.rob) { ld.pause(); const pauseT = performance.now();
+        const go = await paper(`<div class="center">⚔️ <b>Sơn tặc chặn xe hàng!</b><br>Đánh thật bằng đội hình để giữ hàng, hoặc nộp phí qua đường ${fmt(Math.round(o.revenue * 0.25))} bạc.</div>`,
+          [["Nộp phí qua đường", "blue", "pay"], ["Đánh giữ hàng", "", "fight"]], "Cướp thương lộ");
+        if (go === "pay") { bonus -= Math.round(o.revenue * 0.25); }
+        else { ld.done();
+          const foes = makeFoes(0.72 + o.dist / 220, { seed: "throb" + o.id });
+          const res = await runBattle21({ foes, name: "Sơn tặc cướp hàng", theme: { sand: "#b8a888", sand2: "#8a7a60", cloth: "#6a4a1a" } });
+          robWin = res.win; res.close();
+          if (!robWin) bonus -= Math.round(o.revenue * 0.5);
+          draw(); return finish(o, bonus, robWin ? "Đánh lui sơn tặc, giữ nguyên hàng!" : "Thua sơn tặc, mất một nửa hàng hóa."); }
+        t0 += performance.now() - pauseT; ld.resume(); }
+      else if (Math.random() < 0.35) { ld.pause(); const pauseT = performance.now();
+        const deal = Math.round(o.revenue * 0.12);
+        const go = await paper(`<div class="center">🧧 <b>Thương nhân qua đường</b> muốn mua lại một phần hàng với giá cao hơn chợ ${fmt(deal)} bạc. Bán ngay?</div>`,
+          [["Không bán, giao đúng đơn", "blue", 0], [`Bán, +${fmt(deal)} bạc`, "", 1]], "Gặp thương nhân");
+        if (go === 1) bonus += deal;
+        t0 += performance.now() - pauseT; ld.resume(); } }
+    if (cancelled) { ld.done(); cart.style.display = "none"; toast("Đã hủy chuyến (vốn hàng đã chi, không hoàn)"); draw(); return; }
+    if (k >= 1) break;
+    await new Promise((r) => setTimeout(r, 180));
+  }
+  ld.done(); cart.style.display = "none";
+  finish(o, bonus, "Giao hàng tới nơi an toàn.");
+}
+async function finish(o, bonus, note) {
+  const revenue = o.revenue + bonus, profit = revenue - o.cost;
+  C.gold += revenue; T.total++; T.dayDone++; T.weekDone++; T.profit += profit;
+  T.rep += profit >= 0 ? 5 + T.lv : 1;
+  const expGain = 20 + Math.round(o.qty / 2) + (profit > 0 ? 15 : 0); T.exp += expGain;
+  let lvUp = "";
+  while (T.lv < 10 && T.exp >= thLvNeed(T.lv)) { T.exp -= thLvNeed(T.lv); T.lv++; lvUp = ` · 🎉 Thương hội lên cấp ${T.lv}!`; }
+  const lines = [`⚪ Thu về ${fmt(revenue)} bạc (vốn ${fmt(o.cost)})`, `${profit >= 0 ? "📈 Lãi" : "📉 Lỗ"} ${fmt(profit)} bạc`,
+    `🧧 Exp thương hội +${expGain}${lvUp}`, `⭐ Uy tín ${fmt(T.rep)}`];
+  if (Math.random() < 0.22 + T.lv * 0.015) { const q = Math.random() < 0.15 ? 6 : 5;
+    const g = grant({ equip: [null, q], equipOpt: { line: "coson", src: "thuonghoi" } });
+    lines.push("⛰️ Khách hàng tặng trang bị Cố Sơn: " + g.lines.join(" ")); }
+  dq("thuonghoi"); save(); refreshTop();
+  await rewardPopup(lines, `Giao đơn ${good(o.good).name}`, note);
+  draw();
+}
+draw(); window.G = { S, draw, deliver }; window.READY = true;
+</script></body></html>

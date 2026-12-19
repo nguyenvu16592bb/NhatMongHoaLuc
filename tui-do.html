@@ -2,7 +2,7 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
 <title>Nhất Mộng Hoa Lục · Túi nải</title><link rel="stylesheet" href="css/mvl.css">
 <style>#tn{position:absolute;inset:0;background:linear-gradient(#bfe8f0,#e8f4f0 40%,#a8d0d8);display:flex;flex-direction:column}
-#list{flex:1;overflow-y:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+#list{flex:1;overflow-y:auto;padding-bottom:24px;scroll-padding-bottom:24px;-webkit-overflow-scrolling:touch}
 #cap{margin:6px 8px 0;padding:6px 8px;border:2px solid #a07a3a;border-radius:8px;background:#fff8e8;color:#4a2a00;font-size:12px}
 #cap .row{flex-wrap:wrap;gap:4px;align-items:center}
 #seg{display:flex;gap:6px;padding:6px 8px 0}#seg button{flex:1;height:32px;border:2px solid #a07a3a;border-radius:8px;background:#fff8e8;color:#5a3a10;font:800 13px "Noto Serif",serif;cursor:pointer}
@@ -27,7 +27,33 @@
 .cmp .best{display:block;width:100%;margin:5px 0;height:auto;min-height:28px;white-space:normal}
 .cmp .who:first-of-type{border-top:0}
 .up{color:#1a8a2a;font-weight:800}.down{color:#c8200e;font-weight:800}
-input[type=checkbox].pick{width:20px;height:20px;flex:none;accent-color:#e8820e}</style></head><body>
+input[type=checkbox].pick{width:20px;height:20px;flex:none;accent-color:#e8820e}
+/* v2.1 thu gon Túi nải (anh dien thoai that): tom tat 1 dong, loc nang cao gap, luoi o gon */
+#cap{padding:4px 8px;font-size:12px}
+#seg{padding:4px 8px 0}#seg button{height:28px;font-size:12.5px}
+#mainbar{display:flex;gap:5px;padding:4px 8px 0;align-items:center;flex-wrap:wrap}
+#mainbar #chips{flex:1 1 100%;padding:0;min-width:0;display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}
+#mainbar .chip{padding:3px 2px;font-size:11px;white-space:nowrap;text-align:center;min-width:0}
+#mainbar input[type=search]{flex:1;min-width:0;height:28px;border:2px solid #a07a3a;border-radius:14px;padding:0 9px;font-size:12.5px;background:#fff}
+#adv{display:none;max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:4px 8px 0;padding:4px 2px 6px;border:2px dashed #a07a3a;border-radius:8px;background:#fff8e8cc}
+#adv.open{display:block}
+#adv #tools,#adv #qsell{padding-left:6px;padding-right:6px}
+#wornInfo{font-size:11.5px;color:#3a5a6a;padding:4px 8px 0;text-align:center}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 8px 20px}
+#cap .capline{text-align:center;line-height:1.5}
+#cap .capbtns{display:flex;gap:6px;margin-top:4px}
+#cap .capbtns .btn{flex:1;min-width:0;height:28px;white-space:nowrap}
+.cell{position:relative;border:2px solid #a07a3a;border-radius:9px;background:linear-gradient(#fff8e8,#f0dcb0);padding:5px 2px 4px;text-align:center;cursor:pointer;min-height:74px;box-sizing:border-box}
+.cell.sel{box-shadow:0 0 0 3px #ff5a3a}
+.cell .ic{font-size:27px;line-height:1.15}
+.cell .nm{font:700 10px/1.25 sans-serif;color:#3a1a00;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:25px}
+.cell .sub{font:700 9.5px sans-serif;color:#7a4a00}
+.cell .bdg{position:absolute;top:2px;right:3px;background:#c8200e;color:#fff;border-radius:8px;font:800 9.5px sans-serif;padding:0 4px}
+.cell .fl{position:absolute;top:1px;left:2px;font-size:10px}
+.cell input.pick{position:absolute;bottom:2px;left:2px;width:18px;height:18px}
+#detailModal{position:absolute;inset:0;z-index:60;background:#0009;display:flex;align-items:flex-end;justify-content:center}
+#detailModal .sheet{width:100%;max-height:78%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(#f6e6bf,#ead2a0);border-top:3px solid #b88a4a;border-radius:14px 14px 0 0;padding:8px 6px 12px;box-sizing:border-box}
+#detailModal .xrow{display:flex;justify-content:space-between;align-items:center;padding:0 6px 4px;font:800 13px "Noto Serif",serif;color:#5a2a00}</style></head><body>
 <script type="module">
 import { mountShell, $, fmt, toast, paper, rewardPopup, itemIco, refreshTop, Audio } from "./js/shell.js";
 import { load, save, count, openBox, openBoxBulk, useConsumable, addGold, useItem, pickBook, bagMax, bagExpandCost, buyBagExpand,
@@ -37,7 +63,8 @@ import { load, save, count, openBox, openBoxBulk, useConsumable, addGold, useIte
 import { ITEMS, QUALITY, SLOT, SELL_EQUIP, enhanceCost, EQ_SET, INV_KINDS, itemKind, itemRank, itemMeta, noDau, HE_ICON, equipHe, ensureEquip, subLineTxt, bonusTxt, EQ_LINES, equipLine, equipLineName, setProgressTxt, EQ_ATTR_NAME } from "./js/data.js";
 const scr = mountShell({ nav: "mphai" }); const S = load();
 let where = "bag", kind = "all", rankF = "all", lineF = "all", sortBy = "pham", query = "", favOnly = false, strongerOnly = false;
-let selMode = false; const selected = new Set(); let expandUid = null;
+let selMode = false; const selected = new Set(); let expandUid = null; let detailKey = null;
+let advOpen = sessionStorage.getItem("tui_adv") === "1";
 const usable = (d) => d.type === "chest" || d.type === "use" || d.type === "pick" || d.type === "special";
 const STONE_TIERS = Object.entries(ITEMS).filter(([, d]) => d.stoneMul).sort((a, b) => a[1].stoneMul - b[1].stoneMul);
 const stoneTotal = () => count("stone") + STONE_TIERS.reduce((a, [id, d]) => a + count(id) * d.stoneMul, 0);
@@ -47,8 +74,10 @@ const eff = (it, k) => (it?.stats?.[k] || 0) * (1 + 0.08 * (it?.plus || 0));
 scr.innerHTML = `<div id="tn">
   <div id="cap"></div>
   <div id="seg"><button data-w="bag">🎒 Túi nải</button><button data-w="warehouse">🏬 Kho phụ</button></div>
-  <div id="chips"></div>
-  <div id="tools"><input type="search" id="q" placeholder="🔎 Tìm tên (không dấu cũng được)">
+  <div id="mainbar"><div id="chips"></div><input type="search" id="q" placeholder="🔎 Tìm tên">
+    <button class="chip" id="advBtn">Lọc ▾</button></div>
+  <div id="adv">
+  <div id="tools">
     <select id="rankF"><option value="all">Phẩm: tất cả</option><option value="0">Phẩm B</option><option value="1">Phẩm A</option><option value="2">Phẩm S</option><option value="3">Phẩm SS</option><option value="4">Phẩm SR</option><option value="5">Phẩm SR+</option><option value="6">Phẩm SSS</option></select>
     <select id="lineF"><option value="all">Dòng: tất cả</option>${Object.values(EQ_LINES).map(l=>`<option value="${l.id}">${l.icon} ${l.name}</option>`).join("")}</select>
     <select id="sortBy"><option value="pham">Sắp: phẩm</option><option value="cap">Sắp: cấp</option><option value="gia">Sắp: giá</option><option value="moi">Sắp: mới nhận</option></select></div>
@@ -62,6 +91,8 @@ scr.innerHTML = `<div id="tn">
     <span>cấp ≤</span>
     <select id="qsLv"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option><option value="200">200</option></select>
     <button class="btn sm red" id="qsBtn">Bán nhanh</button><span id="qsPrev"></span></div>
+  <div id="wornInfo"></div>
+  </div>
   <div id="selbar"></div>
   <div id="list"></div></div>`;
 
@@ -121,10 +152,8 @@ function compareHtml(it) {
 }
 function drawCap() {
   const c = bagExpandCost(S), mails = overflowMails(S).length;
-  $("#cap").innerHTML = `<div class="row"><span>🎒 Túi <b>${S.bag.length}/${bagMax(S)}</b> ô (VIP ${vipLv(S)} nền ${bagMax(S) - Math.min(S.bagExtra || 0, bagMax(S))}${S.bagExtra ? ` + mở thêm ${S.bagExtra}` : ""}, trần 300)</span>
-    ${c ? `<button class="btn sm" data-expand="gold">Mở +${c.add} ô ⚪${fmt(c.gold)}</button><button class="btn sm blue" data-expand="knb">Mở +${c.add} ô 🔶${c.knb}</button>` : `<span class="up">Đã chạm trần 300 ô</span>`}</div>
-    <div class="row" style="margin-top:3px"><span>🏬 Kho phụ <b>${(S.warehouse || []).length}/${warehouseMax(S)}</b> ô (40 + cấp/20×10 + VIP×4; đồ kho không tính ô túi)</span>
-    ${mails ? `<button class="btn sm red" data-claimmail="1">📦 Thư tạm ${mails} món — Nhận lại</button>` : ""}</div>`;
+  $("#cap").innerHTML = `<div class="capline">🎒 Túi <b>${S.bag.length}/${bagMax(S)}</b> ô · 🏬 Kho <b>${(S.warehouse || []).length}/${warehouseMax(S)}</b> ô</div>
+    ${c || mails ? `<div class="capbtns">${c ? `<button class="btn sm" data-expand="gold">Mở +${c.add} ô ⚪${fmt(c.gold)}</button><button class="btn sm blue" data-expand="knb">Mở +${c.add} ô 🔶${c.knb}</button>` : `<span class="up" style="flex:1;text-align:center">Túi đã trần 300 ô</span>`}${mails ? `<button class="btn sm red" data-claimmail="1">📦 Thư tạm ${mails} món</button>` : ""}</div>` : ""}`;
   $("#cap").querySelectorAll("[data-expand]").forEach((b) => (b.onclick = () => {
     const r = buyBagExpand(b.dataset.expand);
     toast(r.err ? (r.err === "max" ? "Túi đã chạm trần 300 ô" : `Không đủ ${r.err === "knb" ? "🔶 KNB" : "⚪ bạc"} để mở ô`) : `🎒 Mở thêm ${r.add} ô, túi nay ${r.bagMax} ô`);
@@ -141,6 +170,9 @@ function draw() {
   document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("on", b.dataset.w === where));
   $("#chips").innerHTML = INV_KINDS.map(([g, name, ic]) => `<button class="chip ${kind === g ? "on" : ""}" data-g="${g}">${ic} ${name}</button>`).join("");
   $("#chips").querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { kind = b.dataset.g; draw(); }));
+  $("#adv").classList.toggle("open", advOpen);
+  $("#advBtn").textContent = advOpen ? "Lọc ▴" : "Lọc ▾";
+  $("#advBtn").classList.toggle("on", advOpen);
   $("#favOnly").classList.toggle("on", favOnly);
   $("#strongerOnly").classList.toggle("on", strongerOnly);
   $("#selMode").classList.toggle("on", selMode);
@@ -154,8 +186,9 @@ function draw() {
     <button class="btn sm" data-bulk="clear">Bỏ chọn</button>`;
   const L = entries();
   const lb = setBonus(Object.values(S.equip || {}).filter(Boolean), S.char?.sect);
-  const head = `<div class="center small" style="color:#3a5a6a;margin:6px">${where === "bag" ? `Túi nải ${S.bag.length}/${bagMax(S)} ô` : `Kho phụ ${(S.warehouse || []).length}/${warehouseMax(S)} ô — chuyển về túi để dùng/mặc/cường hóa`} · hiện ${L.length} mục${kind === "equip" || kind === "all" ? `<br>Chưởng môn đang mặc ${Object.values(S.equip || {}).filter(Boolean).length}/8 món${bonusTxt(lb) ? ` · bonus bộ/dòng phụ/đá: <b>${bonusTxt(lb)}</b><br>Tiến độ bộ: ${setProgressTxt(lb) || "—"}` : ""}` : ""}</div>`;
-  $("#list").innerHTML = head + (L.length ? L.map((e) => {
+  $("#wornInfo").innerHTML = `Chưởng môn đang mặc ${Object.values(S.equip || {}).filter(Boolean).length}/8 món${bonusTxt(lb) ? ` · bonus: <b>${bonusTxt(lb)}</b><br>Tiến độ bộ: ${setProgressTxt(lb) || "—"}` : ""}`;
+  const head = `<div class="center small" style="color:#3a5a6a;margin:5px 6px 0">${where === "bag" ? "🎒 Túi" : "🏬 Kho"} · hiện <b>${L.length}</b> mục — chạm món để xem chi tiết/mặc/bán</div>`;
+  const rowHtml = (e) => {
     const pick = selMode ? `<input type="checkbox" class="pick" data-pick="${e.key}" ${selected.has(e.key) ? "checked" : ""}>` : "";
     if (e.type === "equip") { const it = e.it;
       return `<div class="goldrow ${selected.has(e.key) ? "sel" : ""}">${pick}
@@ -181,11 +214,34 @@ function draw() {
         <button class="btn sm" data-useall="${e.id}">${chest ? "Mở tất cả" : "Dùng tất cả"}</button>`
         : e.kind === "bikip" ? `<a class="btn sm" href="bi-kip.html">Tham ngộ</a>` : ""}
         <button class="btn sm" data-moveid="${e.id}">${where === "bag" ? "→ Kho" : "← Túi"}</button></div></div>`;
-  }).join("") : `<div class="center mt" style="color:#3a5a6a">Không có món nào khớp lọc${query ? ` cho “${query}”` : ""}.</div>`);
+  };
+  const cellHtml = (e) => {
+    const pick = selMode ? `<input type="checkbox" class="pick" data-pick="${e.key}" ${selected.has(e.key) ? "checked" : ""}>` : "";
+    if (e.type === "equip") { const it = e.it;
+      return `<div class="cell ${selected.has(e.key) ? "sel" : ""}" data-cell="${e.key}" style="border-color:${QUALITY[it.q].color}">
+        ${e.fav ? `<span class="fl">⭐</span>` : ""}${it.plus ? `<span class="bdg">+${it.plus}</span>` : ""}
+        <div class="ic">${SLOT[it.slot].icon}</div>
+        <div class="nm" style="color:${QUALITY[it.q].color}">${it.name}</div>
+        <div class="sub">Lv${it.lv} · ${QUALITY[it.q].rank} · ${fmt(equipScore(it))}đ</div>${pick}</div>`;
+    }
+    const d = e.d;
+    return `<div class="cell ${selected.has(e.key) ? "sel" : ""}" data-cell="${e.key}">
+      ${e.fav ? `<span class="fl">⭐</span>` : ""}<span class="bdg">×${e.n > 99 ? "99+" : e.n}</span>
+      <div class="ic">${d.icon}</div><div class="nm">${d.name}</div>
+      <div class="sub">${e.rank != null ? QUALITY[e.rank + 1].rank : "vật phẩm"}</div>${pick}</div>`;
+  };
+  const detail = detailKey ? L.find((e) => e.key === detailKey) : null;
+  if (detailKey && !detail) detailKey = null;
+  $("#list").innerHTML = head + (L.length ? `<div id="grid">${L.map(cellHtml).join("")}</div>`
+    : `<div class="center mt" style="color:#3a5a6a">Không có món nào khớp lọc${query ? ` cho “${query}”` : ""}.</div>`)
+    + (detail ? `<div id="detailModal"><div class="sheet"><div class="xrow"><span>Chi tiết món đồ</span>
+        <button class="btn sm red" data-close="1">✕ Đóng</button></div>${rowHtml(detail)}</div></div>` : "");
+  const dm = $("#detailModal");
+  if (dm) dm.onclick = (ev) => { if (ev.target === dm) { detailKey = null; expandUid = null; draw(); } };
 }
-
 /* ---------- điều khiển lọc/sắp/chọn ---------- */
-document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => { where = b.dataset.w; selected.clear(); expandUid = null; draw(); }));
+document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => { where = b.dataset.w; selected.clear(); expandUid = null; detailKey = null; draw(); }));
+$("#advBtn").onclick = () => { advOpen = !advOpen; sessionStorage.setItem("tui_adv", advOpen ? "1" : "0"); draw(); };
 $("#q").oninput = (e) => { query = e.target.value; draw(); };
 $("#rankF").onchange = (e) => { rankF = e.target.value; draw(); };
 $("#lineF").onchange = (e) => { lineF = e.target.value; if (lineF !== "all") kind = "equip"; draw(); };
@@ -249,7 +305,10 @@ $("#selbar").onclick = async (e) => {
 $("#list").onchange = (e) => { const c = e.target.closest("input[data-pick]"); if (!c) return;
   if (c.checked) selected.add(c.dataset.pick); else selected.delete(c.dataset.pick); draw(); };
 $("#list").onclick = async (e) => {
+  const cell = e.target.closest("[data-cell]");
+  if (cell && !e.target.closest("button,input")) { detailKey = cell.dataset.cell; draw(); return; }
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.close) { detailKey = null; expandUid = null; draw(); return; }
   const D = b.dataset;
   if (D.fav) { const uids = D.fav.split(","), on = !uids.some((u) => isFav(u));
     for (const u of uids) if (isFav(u) !== on) toggleFav(u);

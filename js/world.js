@@ -302,10 +302,18 @@ export class World {
       const hm = heMul(src.he, tgt.he); dmg *= hm; // v1.7 ngũ hành khắc chế +15% / bị khắc -10%
       if (hm > 1 && src && this.t - (src._khacT || -9) > 4) { src._khacT = this.t; this.floatText(tgt, `${src.he} khắc ${tgt.he}!`, "#ffe14a"); }
     }
+    /* v2.1 Thông Thiên Nhất Kích: bộ Thông Thiên 4+ món, đòn thường/tuyệt kỹ 18% +60% sát thương (không áp đòn cố định/phản) */
+    if (!opt.fixed && !opt.reflected && src?.ttFx && dmg > 0 && Math.random() < src.ttFx.rate) {
+      const extra = Math.round(dmg * src.ttFx.mul); dmg += extra; src.ttProcs = (src.ttProcs || 0) + 1; src.ttDmg = (src.ttDmg || 0) + extra;
+      this.floatText(tgt, "🌌 Thông Thiên Nhất Kích +" + fmtDmg(extra), "#19d3da", true, "crit"); }
     dmg = Math.max(1, Math.round(dmg));
     if (tgt.shield > 0 && !opt.reflected) { const ab = Math.min(tgt.shield, dmg); tgt.shield -= ab; dmg -= ab;
       if (ab > 0) this.floatText(tgt, "Khiên -" + fmtDmg(ab), "#8ad8ff", false, "miss"); if (dmg <= 0) { this.emit("damage", src, tgt, 0, crit); return 0; } }
     tgt.hp = Math.max(0, tgt.hp - dmg); tgt.lastHit = this.t; tgt.hitBy = src;
+    /* v2.1 Cố Sơn Bất Động: bộ Cố Sơn 4+ món, máu tụt dưới 30% lần đầu mỗi trận → khiên 15% máu tối đa */
+    if (tgt.csFx && !tgt.csUsed && tgt.hp > 0 && tgt.hp < tgt.maxHp * 0.3) { tgt.csUsed = true; tgt.csProcs = (tgt.csProcs || 0) + 1;
+      tgt.shield = (tgt.shield || 0) + Math.round(tgt.maxHp * tgt.csFx.shield);
+      this.floatText(tgt, "⛰️ Cố Sơn Bất Động! Khiên +" + fmtDmg(Math.round(tgt.maxHp * tgt.csFx.shield)), "#e8c87a", true); }
     const mine = tgt.team === "p" || tgt.side === "A";
     this.floatText(tgt, fmtDmg(dmg), opt.color || (mine ? "#ff5a4a" : crit ? "#ffd23a" : "#ffffff"), crit, crit ? "crit" : mine ? "hurt" : "hit");
     const ls = (src?.lifesteal || 0) + (crit ? (src?.bkFx?.critLifesteal || 0) : 0); // v1.7 bí kíp hút máu khi bạo kích

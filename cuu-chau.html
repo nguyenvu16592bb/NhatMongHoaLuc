@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nhất Mộng Hoa Lục · Loạn Chiến Cửu Châu</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#cc{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,#4a2a12,#180c04 72%);overflow-y:auto;padding:8px;color:#ffedd8}
+.hd{font:900 italic 20px "Noto Serif",serif;color:#ffd66a;text-shadow:0 2px 4px #000}
+.card{border:2px solid #c88a3a;border-radius:8px;background:linear-gradient(90deg,#2e1c0a,#4a3012);padding:9px 10px;margin:8px 0}
+.card h3{margin:0;font:700 italic 16px "Noto Serif",serif;color:#ffd66a}.card p{margin:3px 0;font-size:12px;line-height:1.5}
+#map{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.prov{border:2px solid #8a6a3a;border-radius:9px;padding:9px 7px;text-align:center;background:#241408;cursor:pointer;font-size:12px;line-height:1.45}
+.prov.mine{border-color:#7ff0a0;background:#12300e;box-shadow:0 0 10px #2a8a3a66}.prov.sel{border-color:#ffe14a}
+.prov b{font:800 italic 15px "Noto Serif",serif;color:#ffe9b0}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast, rewardPopup } from "./js/shell.js";
+import { load, save, grant, teamPower, dq } from "./js/state.js";
+import { makeFoes, runBattle21, today } from "./js/v21.js";
+import { CC_REQ_LV, ccOwners } from "./js/v21b.js";
+const scr = mountShell({ nav: "hdong", sub: "cuu-chau.html" }); const S = load(), C = S.char, V = S.v21.cc;
+let sel = 0;
+function draw() {
+  const provs = ccOwners(S), mine = provs.filter((p) => p.mine), p = provs[sel];
+  const tax = mine.reduce((a, x) => a + x.tax, 0), canTax = mine.length && V.taxDay !== today();
+  scr.innerHTML = `<div id="cc"><div class="hd">🏯 Loạn Chiến Cửu Châu</div>
+  <p style="font-size:12px;line-height:1.55">Chiến trường 9 châu mở rộng Tống Kim: các phe <b>mô phỏng local</b> tranh châu theo mùa tuần, bạn đánh thật đội 6 + dự bị để chiếm châu, giữ châu nhận <b>thuế mỗi ngày</b> + điểm mùa + chiến công. Châu sau cấp yêu cầu cao hơn, boss châu giữ thành. Mở cấp ${CC_REQ_LV}.</p>
+  <p style="font-size:12px">Đang giữ <b style="color:#7ff0a0">${mine.length}/9 châu</b> · thuế/ngày ⚪${fmt(tax)} · chiến công ${fmt(V.merit)} (tổng ${fmt(V.totalMerit)}) · điểm mùa ${V.pts} · lực chiến đội ${fmt(teamPower())}</p>
+  <div id="map">${provs.map((x, i) => `<div class="prov ${x.mine ? "mine" : ""} ${i === sel ? "sel" : ""}" data-prov="${i}">
+    <b>${x.mine ? "🚩" : "🏯"} ${x.name}</b><br>${x.owner}<br><small>cấp ${x.reqLv} · thuế ⚪${fmt(x.tax)}/ngày</small></div>`).join("")}</div>
+  <div class="card"><h3>${p.name} — ${p.mine ? "🚩 Bạn đang giữ" : "Phe giữ: " + p.owner}</h3>
+  <p>Yêu cầu cấp ${p.reqLv} · địch ≈${Math.round((0.6 + sel * 0.06) * 100)}% lực chiến đội + boss châu + dự bị · thưởng chiếm: ⚪${fmt(p.tax * 2)} + chiến công ${100 + sel * 50}${sel >= 6 ? " + Thần Tinh" : ""}</p>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+  ${p.mine ? `<button class="btn" id="tax" ${canTax ? "" : "disabled"}>${canTax ? `Thu thuế 9 châu ⚪${fmt(tax)}` : "Đã thu thuế hôm nay"}</button>`
+    : `<button class="btn" id="attack" ${C.lv < p.reqLv ? "disabled" : ""}>${C.lv < p.reqLv ? `🔒 Cấp ${p.reqLv}` : `⚔️ Công chiếm ${p.name}`}</button>`}
+  </div></div></div>`;
+  scr.querySelectorAll("[data-prov]").forEach((el) => (el.onclick = () => { sel = +el.dataset.prov; draw(); }));
+  const at = $("#attack"); if (at) at.onclick = () => attack(sel);
+  const tx = $("#tax"); if (tx) tx.onclick = async () => {
+    if (V.taxDay === today()) return;
+    V.taxDay = today(); const got = grant({ gold: tax }); save(); draw();
+    await rewardPopup(got.lines, `🏯 Thuế ${mine.length} châu hôm nay`); };
+}
+async function attack(i) {
+  const provs = ccOwners(S), p = provs[i];
+  if (C.lv < p.reqLv) return toast(`${p.name} yêu cầu cấp ${p.reqLv}`);
+  if (!S.team.filter(Boolean).length) return toast("Đội hình trống — xếp đội trước");
+  const k = 0.6 + i * 0.06;
+  const foes = makeFoes(k, { seed: "cc" + i, boss: true, bossName: "Châu Mục " + p.name, minQ: i >= 5 ? 2 : 1 });
+  const foeReserve = makeFoes(k * 0.7, { seed: "ccr" + i, n: i >= 4 ? 6 : 3 });
+  const res = await runBattle21({ foes, foeReserve, name: `🏯 Công chiếm ${p.name}` });
+  if (!res.win) { res.close(); toast(`Công ${p.name} thất bại — châu đã giữ không mất`); return; }
+  V.owned[p.id] = true; V.captures++; V.pts += 100 + i * 40;
+  const merit = 100 + i * 50; V.merit += merit; V.totalMerit += merit;
+  const got = grant({ gold: p.tax * 2, items: i >= 6 ? [["thantinh", 1]] : [["linhdan", 10]] });
+  dq("cuuchau"); save(); res.close(); draw();
+  await rewardPopup(got.lines, `🚩 Chiếm được ${p.name}! +${merit} chiến công`);
+}
+draw(); window.G = { S, draw, attack }; window.READY = true;
+</script></body></html>

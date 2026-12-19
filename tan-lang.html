@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nhất Mộng Hoa Lục · Tần Thủy Hoàng Lăng</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#tl{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 12%,#5a4a2a,#140e04 72%);overflow-y:auto;padding:8px;color:#f0e0c0}
+.hd{font:900 italic 20px "Noto Serif",serif;color:#ffe9b0;text-shadow:0 2px 4px #000}
+.card{border:2px solid #c8a05a;border-radius:8px;background:linear-gradient(90deg,#2a2010,#4a3818);padding:9px 10px;margin:8px 0}
+.card h3{margin:0;font:700 italic 16px "Noto Serif",serif;color:#ffe9b0}.card p{margin:3px 0;font-size:12px;line-height:1.5}
+.zone{display:flex;gap:9px;align-items:center;border:2px solid #a07a3a;border-radius:8px;background:#1a1206;padding:8px;margin:6px 0}
+.zone .ic{font-size:32px}.zone.done{border-color:#7ff0a0}.zone.lock{opacity:.55}
+.diffs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.diffs button{flex:1;min-width:30%;padding:7px 2px;border:2px solid #c8a05a;border-radius:7px;background:#2a2010;color:#d8c8a0;font:800 13px "Noto Serif",serif;cursor:pointer}
+.diffs button.on{background:linear-gradient(#ff9a3a,#c8400e);color:#fff}
+.row2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast, paper, rewardPopup, refreshTop } from "./js/shell.js";
+import { load, save, grant, teamPower, useStamina, stamina, dq } from "./js/state.js";
+import { ITEMS, QUALITY } from "./js/data.js";
+import { v21, TL_DIFFS, TL_ZONES, TL_TRAPS, TL_RUNS_DAY, TL_BUY_KNB, tlReward, tlEquipQ, tlSweepCost, makeFoes, runBattle21, today } from "./js/v21.js";
+const scr = mountShell({ nav: "hdong", sub: "tan-lang.html" }); const S = load(), C = S.char, V = v21(S), T = V.tanlang;
+if (T.day !== today()) { T.day = today(); T.runs = 0; T.buys = 0; }
+let diff = TL_DIFFS[0];
+const runsLeft = () => TL_RUNS_DAY + T.buys - T.runs;
+const clearedN = () => Object.keys(T.cleared).filter((k) => T.cleared[k]).length;
+const rwTxt = (r) => [`🪙 ${fmt(r.gold)} bạc`, r.ingot && `🔶 ${r.ingot} KNB`,
+  ...(r.items || []).map(([id, n]) => `${ITEMS[id].icon} ${ITEMS[id].name} ×${n}`)].filter(Boolean).join(" · ");
+function draw() {
+  scr.innerHTML = `<div id="tl"><div class="hd">🏺 Tần Thủy Hoàng Lăng</div>
+  <p style="font-size:12px;line-height:1.55">Thám hiểm <b>6 khu</b> lăng mộ Tần Thủy Hoàng: bẫy/cơ quan chọn đường có hậu quả thật, quái/boss từng khu đánh thật bằng đội hình, kho báu mở rương, boss cuối <b>Tần Thủy Hoàng + đội quân đất nung</b>. Rơi trang bị <b>🌌 Thông Thiên / ⛰️ Cố Sơn</b> phẩm SR (Khó/Địa Ngục có SR+, Địa Ngục boss có SSS).<br>
+  Lượt hôm nay: <b style="color:#ffe14a">${runsLeft()}</b> (miễn phí ${TL_RUNS_DAY}/ngày) · đã qua ${clearedN()}/18 lượt khu · hạ Thủy Hoàng ${T.bossKills} lần · mở ${T.chests} rương kho báu · lực chiến đội ${fmt(teamPower())}</p>
+  <div class="diffs">${TL_DIFFS.map((d) => `<button data-d="${d.id}" class="${diff.id === d.id ? "on" : ""}">${d.name}<br><small>cấp ${d.reqLv}+ · thưởng ×${d.mul}</small></button>`).join("")}</div>
+  <div class="row2"><button class="btn sm blue" id="buy" ${T.buys >= TL_BUY_KNB.length ? "disabled" : ""}>Mua thêm lượt · 🔶${TL_BUY_KNB[Math.min(T.buys, TL_BUY_KNB.length - 1)]}</button>
+  <span class="small">Quét nhanh khu đã qua: ⚡${tlSweepCost} thể lực, 60% thưởng, không tốn lượt.</span></div>
+  ${TL_ZONES.map((z, i) => { const key = diff.id + ":" + z.id, done = !!T.cleared[key];
+    const lock = C.lv < Math.max(z.reqLv, diff.reqLv), r = tlReward(i, diff, C.lv);
+    return `<div class="zone ${done ? "done" : lock ? "lock" : ""}"><div class="ic">${z.icon}</div><div class="grow">
+      <h3 style="margin:0;font:700 italic 15px 'Noto Serif',serif;color:#ffe9b0">${i + 1}. ${z.name} ${done ? "✅" : ""}</h3>
+      <p style="margin:2px 0;font-size:11.5px">${z.desc}<br>Yêu cầu cấp ${Math.max(z.reqLv, diff.reqLv)} · địch ≈${Math.round((diff.k + i * 0.04) * 100)}% lực chiến đội<br>Thưởng: ${rwTxt(r)} + trang bị Thông Thiên/Cố Sơn</p></div>
+      <div><button class="btn sm" data-z="${i}" ${lock ? "disabled" : ""}>Vào lăng</button>
+      ${done ? `<button class="btn sm blue" data-sw="${i}" style="margin-top:4px">Quét ⚡${tlSweepCost}</button>` : ""}</div></div>`; }).join("")}
+  <p class="small">Khu/boss là mô phỏng local; trận đánh, bẫy, kho báu và trang bị rơi đều thật trong save của bạn.</p></div>`;
+  scr.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { diff = TL_DIFFS.find((d) => d.id === b.dataset.d); draw(); }));
+  $("#buy").onclick = () => { if (T.buys >= TL_BUY_KNB.length) return toast("Hôm nay đã mua tối đa lượt");
+    const price = TL_BUY_KNB[T.buys]; if (C.ingot < price) return toast(`Không đủ KNB (cần 🔶${price})`);
+    C.ingot -= price; T.buys++; save(); refreshTop(); toast(`Đã mua thêm 1 lượt Tần Lăng (còn ${runsLeft()} lượt hôm nay)`); draw(); };
+  scr.querySelectorAll("[data-z]").forEach((b) => (b.onclick = () => enter(+b.dataset.z)));
+  scr.querySelectorAll("[data-sw]").forEach((b) => (b.onclick = async () => { const i = +b.dataset.sw;
+    if (!useStamina(tlSweepCost)) return toast(`Không đủ thể lực (cần ⚡${tlSweepCost}, đang có ⚡${stamina()})`);
+    const r = tlReward(i, diff, C.lv);
+    const g = grant({ gold: Math.round(r.gold * 0.6), items: r.items.filter(([id]) => id !== "ruong_sr") });
+    save(); refreshTop(); await rewardPopup(g.lines, `Quét nhanh ${TL_ZONES[i].name} · ${diff.name}`); draw(); }));
+}
+async function enter(i) {
+  const z = TL_ZONES[i];
+  if (C.lv < Math.max(z.reqLv, diff.reqLv)) return toast(`${z.name} (${diff.name}) mở ở cấp ${Math.max(z.reqLv, diff.reqLv)}`);
+  if (runsLeft() <= 0) return toast("Hết lượt Tần Lăng hôm nay — mua thêm lượt bằng KNB hoặc mai quay lại");
+  if (!S.team.filter(Boolean).length) return toast("Đội hình trống");
+  T.runs++; T.total++; save();
+  /* bẫy/cơ quan chọn đường — hậu quả thật lên thưởng/trận */
+  const trap = TL_TRAPS[(i + T.total) % TL_TRAPS.length];
+  const choice = await paper(`<div class="center">⚠️ <b>${trap.name}</b> chặn lối vào ${z.name}!<br><br>
+    <b>A. ${trap.a[0]}</b><br><small>${trap.a[1]}</small><br><br><b>B. ${trap.b[0]}</b><br><small>${trap.b[1]}</small></div>`,
+    [[`A. ${trap.a[0]}`, "blue", "a"], [`B. ${trap.b[0]}`, "", "b"]], "Cơ quan trong lăng");
+  let goldMul = 1, kMul = 1, chest = false, extraItems = [], trapLog = "";
+  if (trap.id === "no") { if (choice === "b") { goldMul = 0.88; chest = true; trapLog = "Xông qua bẫy nỏ: đội trầy xước (−12% bạc) nhưng mở được rương kho báu."; } else trapLog = "Đi đường vòng tránh bẫy an toàn."; }
+  if (trap.id === "da") { if (choice === "a") { goldMul = 0.85; trapLog = "Phá đá tốn sức (−15% bạc)."; }
+    else if (Math.random() < 0.5) { extraItems.push(["thantinh", 1]); trapLog = "Leo qua khe đá, nhặt được Thần Tinh!"; }
+    else { goldMul = 0.9; trapLog = "Trượt ngã trong khe đá (−10% bạc)."; } }
+  if (trap.id === "doc") { if (choice === "a") { C.gold = Math.max(0, C.gold - 5000); trapLog = "Mua thuốc giải độc hết 5.000 bạc, qua an toàn."; }
+    else { goldMul = 0.8; extraItems.push(["linhdan", 10]); trapLog = "Nín thở xông qua khí độc (−20% bạc, +10 Linh Đan)."; } }
+  if (trap.id === "cua") { if (choice === "a") { chest = true; trapLog = "Giải đúng cơ quan bát quái — phòng bí mật mở ra rương kho báu!"; }
+    else { kMul = 1.15; goldMul = 1.25; trapLog = "Phá cửa báo động: quái kéo tới đông hơn (+15% sức địch) nhưng thưởng +25%."; } }
+  await paper(`<div class="center">${trapLog}</div>`, [["Tiếp tục vào lăng", "", 1]], trap.name);
+  const k = (diff.k + i * 0.04) * kMul;
+  const foes = makeFoes(k, { seed: "tl" + z.id + diff.id, boss: z.boss ? "Tần Thủy Hoàng" : null,
+    bossSkill: "Vạn Lý Trường Thành Trấn Áp", minQ: diff.id === "thuong" ? 1 : 2 });
+  const foeReserve = z.boss ? makeFoes(k * 0.6, { seed: "tlr", n: 6, minQ: 1 }) : i >= 3 ? makeFoes(k * 0.7, { seed: "tlr" + i, n: 3 }) : [];
+  const res = await runBattle21({ foes, foeReserve, name: `${z.name} · ${diff.name}`,
+    theme: { sand: "#8a7a5a", sand2: "#5a4a30", cloth: "#3a2a1a" } });
+  let lines = [];
+  if (res.win) {
+    T.cleared[diff.id + ":" + z.id] = true;
+    if (z.boss) T.bossKills++;
+    const r = tlReward(i, diff, C.lv);
+    const line = Math.random() < 0.5 ? "thongthien" : "coson", q = tlEquipQ(diff, z.boss);
+    const items = [...r.items, ...extraItems];
+    if (chest) { T.chests++; items.push(["ruongbaovat", 1], ["thantinh", 1]); }
+    const g = grant({ gold: Math.round(r.gold * goldMul), ingot: r.ingot, items,
+      equip: [null, q], equipOpt: { line, src: "tanlang" } });
+    lines = g.lines; dq("tanlang");
+  }
+  save(); refreshTop();
+  const { resultScreen } = await import("./js/bhud.js");
+  await resultScreen({ win: res.win, stars: res.win ? 3 - Math.min(2, res.deaths) : 0, silver: 0, exp: 0,
+    heroes: res.allies.map((id) => ({ id, name: id, lv: S.heroes[id]?.lv || 1, exp: 0 })),
+    extra: res.win ? `${trapLog}<br>Qua ${z.name} (${diff.name})! ${lines.join(" · ")}` : `${trapLog}<br>Chưa qua ${z.name} (${diff.name}). Lượt đã dùng, khu đã qua trước đó giữ nguyên.` });
+  res.close(); draw();
+}
+draw(); window.G = { S, enter, draw }; window.READY = true;
+</script></body></html>

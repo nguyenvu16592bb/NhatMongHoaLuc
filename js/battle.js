@@ -85,7 +85,8 @@ export class Battle {
     this.pendingSubs = 0; this.subs = 0; this.combo = 0; this.comboT = 0; this.comboDmg = 0; this.comboBest = 0; this.boss = null; tweens(this.w);
     this.seq = []; this.seqT = 0; this.skillCd = {}; this.hints = []; this.cstats = { chains: 0, joints: 0, reactions: 0, elem: 0, role: 0 }; this.lastUlt = null; this._decayT = 0;
     try { const Sv = JSON.parse(localStorage.getItem("mvl_save_v1")); this.mySect = Sv?.char?.sect; this.myLv = Sv?.char?.lv || 1; this.ride = Sv?.ride;
-      this.myName = Sv?.char?.name; this.myTitle = TITLES.find((t) => t.id === Sv?.title) || null; } catch {}
+      this.myName = Sv?.char?.name; this.myTitle = TITLES.find((t) => t.id === Sv?.title) || null;
+      this.myTitles = (Sv?.titles || [Sv?.title]).filter(Boolean).map((id) => TITLES.find((t) => t.id === id)).filter(Boolean); } catch {}
     this.hints = this.mySect ? nextHints(this.mySect, []) : [];
     const mk = (d, side, opt = {}) => { const p = this.pos(side, d.slot);
       const a = this.w.spawn(d.model || "hero", { team: side, name: d.name, lv: d.lv, h: d.h || (d.model === "hero" ? 1.75 : 1.8), maxHp: d.hp, atk: d.atk * 2, def: d.def, crit: d.crit, tint: d.tint, x: p.x, z: p.z, boss: d.boss, hid: d.id });
@@ -95,6 +96,7 @@ export class Battle {
       this.fx.footRing(a, side === "A" ? ["#3a9aff", "#c06bff", "#ff9a2a", "#ff3a4a", "#19d3da", "#ff4dd8", "#ffd700"][d.q ?? 0] : "#ff3a3a");
       this.units.push(a); a.atkN = 0; a.data = a.data || d; a.dodge = d.dodge ?? ({ ctrl: 0.08, dps: 0.05, heal: 0.05, tank: 0.03 }[d.role] || 0.04); a.lifesteal = d.lifesteal ?? (d.vfx === "magiao" ? 0.06 : 0); a.resist = d.resist || 0;
       for (const k of ["armorPen","critResist","critDmg","accuracy","ctrlResist","cdr","aoeDmg","buffEff","rageDrain","reflect","bossDmg","dmgReduce","rageGain","healEff","freeze","burn"]) a[k] = d[k] || 0;
+      a.ttFx = d.ttFx || null; a.csFx = d.csFx || null; a.titleId = d.titleId || null;
       a.aoe = d.aoe || null; a.buffSk = d.buffSk || null; a.aoeCd = 2 + Math.random() * 2; a.buffCd = 2 + Math.random() * 4; a.he = d.he || SECT[d.sect]?.he || SECT[d.vfx]?.he || a.he; a.bkFx = d.bkFx || {};
       a.data.entrant = !!opt.entrant;
       if (a.bkFx.rageStart) a.rage = Math.min(100, a.rage + a.bkFx.rageStart); // bí kíp tụ nộ đầu trận áp cả người thay (nộ nền 0)
@@ -118,7 +120,7 @@ export class Battle {
   say(u, text, dur = 2.6) { const W = this.w, d = document.createElement("div"); d.className = "bubble"; d.innerHTML = `<b>${u.name}:</b>${text}`; W.ov.appendChild(d);
     const t0 = W.t, f = () => { if (!d.isConnected) return; if (W.t - t0 > dur || u.gone) return d.remove(); const p = W.project(u.x, u.y + u.h + 0.6, u.z); d.style.left = p.x + "px"; d.style.top = p.y + "px"; requestAnimationFrame(f); }; f(); }
   run() { this.over = false; this.t = 0; this.sectT = 6; this.sectIdx = 0;
-    this.o.onLog?.(this.myTitle ? `<b style="color:${this.myTitle.color}">「${this.myTitle.name}」</b> ${this.myName || ""} khai chiến!` : "Khai chiến!");
+    this.o.onLog?.(this.myTitles?.length ? this.myTitles.map((t) => `<b style="color:${t.color}">「${t.name}」</b>`).join(" ") + ` ${this.myName || ""} khai chiến!` : "Khai chiến!");
     if (this.ride) { this.o.onMount?.(); this.combo = 5; this.comboT = 2.4; this.comboBest = 5; this.o.onLog?.("<b style=\"color:#ffd23a\">Thú cưỡi xung phong mở chuỗi x5!</b>"); this.o.onCombo?.(5, this); } return new Promise((res) => (this._done = res)); }
   finish() { if (this.over || this.pendingSubs > 0) return; this.over = true; const win = this.alive("A").length > 0 && !this.alive("B").length;
     for (const u of this.units) if (!u.dead) { u.play("idle", { force: true }); if (u.side === (win ? "A" : "B")) this.w.after(Math.random() * 0.3, () => cheer(u)); }

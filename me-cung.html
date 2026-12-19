@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nhất Mộng Hoa Lục · Mê Cung Thiên Trì</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#mc{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,#0e3a4a,#05141c 72%);overflow-y:auto;padding:8px;color:#d8f4ff}
+.hd{font:900 italic 20px "Noto Serif",serif;color:#aef0ff;text-shadow:0 2px 4px #000}
+.card{border:2px solid #3aa8c8;border-radius:8px;background:linear-gradient(90deg,#0a2432,#14404e);padding:9px 10px;margin:8px 0}
+.card h3{margin:0;font:700 italic 16px "Noto Serif",serif;color:#aef0ff}.card p{margin:3px 0;font-size:12px;line-height:1.5}
+#grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:350px;margin:8px auto}
+.cell{aspect-ratio:1;border-radius:7px;border:1.5px solid #2a6a84;background:#0a2432;display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer}
+.cell.fog{background:#06121a;color:#12303e}.cell.wall{background:#1a2a34}.cell.me{border-color:#ffe14a;box-shadow:0 0 10px #ffd66a}
+.cell.adj{border-color:#7ff0a0}.cell.done{opacity:.45}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast, paper, rewardPopup } from "./js/shell.js";
+import { load, save, grant, stamina, useStamina, dq } from "./js/state.js";
+import { makeFoes, runBattle21, today } from "./js/v21.js";
+import { MC_REQ_LV, MC_RUNS, MC_SIZE, mcReqLv, mcLayout, mcReward } from "./js/v21b.js";
+const scr = mountShell({ nav: "hdong", sub: "me-cung.html" }); const S = load(), C = S.char, V = S.v21.mc;
+if (V.day !== today()) { V.day = today(); V.runs = 0; save(); }
+let selFloor = Math.min(20, (V.best || 0) + 1);
+const ICON = { empty: "·", wall: "🧱", chest: "🎁", trap: "⚠️", monster: "👹", key: "🗝️", exit: "🚪", start: "🏁" };
+function reveal(cur) { for (const c of cur.cells)
+  if (Math.abs(c.x - cur.x) + Math.abs(c.y - cur.y) <= 1) cur.seen[c.x + "," + c.y] = true; }
+function draw() {
+  const cur = V.cur;
+  scr.innerHTML = `<div id="mc"><div class="hd">🌫️ Mê Cung Thiên Trì Mật Cảnh</div>
+  <p style="font-size:12px;line-height:1.55">Khám phá mê cung ô lưới phủ sương: chạm ô kề để di chuyển, nhặt <b>🗝️ chìa khóa</b> rồi tới <b>🚪 cửa ra</b>. Kho báu/bẫy/quái/boss thật, tầng sâu thưởng lớn (bí kíp/Thần Tinh/trang bị). Mở cấp ${MC_REQ_LV}, tầng kế +8 cấp yêu cầu, ${MC_RUNS} lượt vào/ngày, quét nhanh tầng đã qua ⚡8 thể lực.</p>
+  <p style="font-size:12px">Đã qua sâu nhất: <b style="color:#aef0ff">tầng ${V.best}</b> · rương đã mở ${V.chests} · lượt còn ${MC_RUNS - V.runs}/${MC_RUNS} · thể lực ⚡${stamina()}</p>
+  ${cur ? `<div class="card"><h3>Tầng ${cur.floor} · bước ${cur.steps} · ${cur.key ? "🗝️ Đã có chìa khóa — tới cửa 🚪" : "Chưa có chìa khóa"}</h3>
+    <div id="grid">${cur.cells.map((c) => { const seen = cur.seen[c.x + "," + c.y], me = c.x === cur.x && c.y === cur.y;
+      const adj = Math.abs(c.x - cur.x) + Math.abs(c.y - cur.y) === 1, done = cur.done[c.x + "," + c.y];
+      return `<div class="cell ${seen ? "" : "fog"} ${c.type === "wall" && seen ? "wall" : ""} ${me ? "me" : adj ? "adj" : ""} ${done ? "done" : ""}" data-cell="${c.x},${c.y}">${me ? "🧙" : seen ? ICON[c.type] : "🌫️"}</div>`; }).join("")}</div>
+    <button class="btn sm red" id="quit">Rời mê cung (mất tiến độ tầng này)</button></div>`
+  : `<div class="card"><h3>Chọn tầng</h3><p>Tầng ${selFloor} · yêu cầu cấp ${mcReqLv(selFloor)} · thưởng qua tầng: ⚪${fmt(mcReward(selFloor, C.lv).gold)} + Thần Tinh/Linh Đan${selFloor % 3 === 0 ? " + cơ hội trang bị SR" : ""}</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm blue" id="prev">◀</button><button class="btn sm blue" id="next">▶</button>
+    <button class="btn" id="enter" ${C.lv < mcReqLv(selFloor) ? "disabled" : ""}>${C.lv < mcReqLv(selFloor) ? `🔒 Cấp ${mcReqLv(selFloor)}` : "🌫️ Vào mê cung"}</button>
+    ${selFloor <= V.best ? `<button class="btn blue" id="sweep">Quét nhanh tầng ${selFloor} ⚡8</button>` : ""}</div></div>`}
+  </div>`;
+  const pv = $("#prev"), nx = $("#next");
+  if (pv) pv.onclick = () => { selFloor = Math.max(1, selFloor - 1); draw(); };
+  if (nx) nx.onclick = () => { selFloor = Math.min(20, selFloor + 1); draw(); };
+  const en = $("#enter"); if (en) en.onclick = () => enter(selFloor);
+  const sw = $("#sweep"); if (sw) sw.onclick = async () => {
+    if (!useStamina(8)) return toast("Không đủ thể lực (cần ⚡8)");
+    const rw = mcReward(selFloor, C.lv);
+    const got = grant({ gold: Math.round(rw.gold * 0.6), items: rw.items }); save(); draw();
+    await rewardPopup(got.lines, `Quét nhanh Mê Cung tầng ${selFloor} (60% thưởng)`); };
+  const q = $("#quit"); if (q) q.onclick = () => { V.cur = null; save(); draw(); };
+  scr.querySelectorAll("[data-cell]").forEach((el) => (el.onclick = () => move(...el.dataset.cell.split(",").map(Number))));
+}
+function enter(floor) {
+  if (C.lv < mcReqLv(floor)) return toast(`Tầng ${floor} yêu cầu cấp ${mcReqLv(floor)}`);
+  if (floor > V.best + 1) return toast(`Phải qua tầng ${V.best + 1} trước`);
+  if (V.runs >= MC_RUNS) return toast("Hết lượt vào mê cung hôm nay");
+  V.runs++;
+  V.cur = { floor, x: 0, y: MC_SIZE - 1, key: false, steps: 0, seen: {}, done: {}, cells: mcLayout(floor) };
+  reveal(V.cur); save(); draw();
+}
+async function move(x, y) {
+  const cur = V.cur; if (!cur) return;
+  if (Math.abs(x - cur.x) + Math.abs(y - cur.y) !== 1) return toast("Chỉ di chuyển sang ô kề");
+  const cell = cur.cells.find((c) => c.x === x && c.y === y);
+  if (cell.type === "wall") return toast("🧱 Tường đá chặn đường");
+  cur.x = x; cur.y = y; cur.steps++; reveal(cur);
+  const k = x + "," + y, first = !cur.done[k];
+  if (first && cell.type === "chest") { cur.done[k] = true; V.chests++;
+    const got = grant({ gold: Math.round(6000 * cur.floor * (1 + C.lv / 100)), items: [["linhdan", 5 + cur.floor]] });
+    save(); draw(); await rewardPopup(got.lines, "🎁 Rương kho báu Thiên Trì"); return; }
+  if (first && cell.type === "trap") { cur.done[k] = true; save(); draw();
+    const v = await paper({ title: "⚠️ Bẫy cơ quan!", body: "Sàn đá sụt xuống, tên độc bắn ra!", buttons: [
+      { v: "dodge", label: "Nhảy tránh (50% thoát)" }, { v: "shield", label: "Dựng khiên (mất ⚪20.000)" }] });
+    if (v === "shield") { if (C.gold >= 20000) { C.gold -= 20000; toast("Khiên chắn hết tên độc"); } else toast("Không đủ bạc — trúng tên!"); }
+    else toast(Math.random() < 0.5 ? "Tránh được bẫy!" : "Trúng bẫy — đội mất sức, quái tầng này mạnh hơn");
+    if (v !== "shield" && Math.random() < 0.5) cur.trapHit = true;
+    save(); draw(); return; }
+  if (first && cell.type === "monster") { cur.done[k] = true; save();
+    const kk = (0.55 + cur.floor * 0.04) * (cur.trapHit ? 1.15 : 1);
+    const res = await runBattle21({ foes: makeFoes(kk, { seed: "mc" + cur.floor + k }),
+      foeReserve: cur.floor >= 5 ? makeFoes(kk * 0.7, { seed: "mcr", n: 3 }) : [], name: `👹 Quái Mê Cung tầng ${cur.floor}` });
+    res.close();
+    if (!res.win) { V.cur = null; save(); draw(); toast("Thua quái mê cung — bị đẩy ra ngoài, tầng đã qua giữ nguyên"); return; }
+    const got = grant({ gold: Math.round(4000 * cur.floor * (1 + C.lv / 100)) }); save(); draw();
+    await rewardPopup(got.lines, "Hạ quái mê cung"); return; }
+  if (cell.type === "key" && !cur.key) { cur.key = true; toast("🗝️ Nhặt được chìa khóa Thiên Trì!"); }
+  if (cell.type === "exit") {
+    if (!cur.key) { toast("🚪 Cửa khóa — cần 🗝️ chìa khóa trước"); save(); draw(); return; }
+    // boss giữ cửa tầng chia hết 3, còn lại qua thẳng
+    if (cur.floor % 3 === 0 && !cur.bossDone) { cur.bossDone = true; save();
+      const kk = 0.7 + cur.floor * 0.04;
+      const res = await runBattle21({ foes: makeFoes(kk, { seed: "mcb" + cur.floor, boss: true, bossName: "Thiên Trì Thủ Hộ", minQ: 2 }),
+        foeReserve: makeFoes(kk * 0.65, { seed: "mcbr", n: 6 }), name: `👑 Boss Mê Cung tầng ${cur.floor}` });
+      res.close();
+      if (!res.win) { V.cur = null; save(); draw(); toast("Thua boss giữ cửa — tầng đã qua giữ nguyên"); return; } }
+    const floor = cur.floor; V.best = Math.max(V.best, floor); V.cur = null;
+    const rw = mcReward(floor, C.lv);
+    const got = grant({ gold: rw.gold, items: rw.items,
+      ...(floor % 3 === 0 ? { equip: [null, 5], equipOpt: { src: "tanlang" } } : {}) });
+    dq("mecung"); save(); selFloor = Math.min(20, floor + 1); draw();
+    await rewardPopup(got.lines, `🌫️ Qua Mê Cung Thiên Trì tầng ${floor} (${cur.steps} bước)`); return; }
+  save(); draw();
+}
+draw(); window.G = { S, draw, enter, move }; window.READY = true;
+</script></body></html>

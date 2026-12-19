@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nhất Mộng Hoa Lục · Phong Vân Luận Kiếm</title><link rel="stylesheet" href="css/mvl.css"><link rel="stylesheet" href="css/battle.css">
+<style>#pv{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,#3a2a5a,#100a22 72%);overflow-y:auto;padding:8px;color:#efe8ff}
+.hd{font:900 italic 20px "Noto Serif",serif;color:#ffe9b0;text-shadow:0 2px 4px #000}
+.card{border:2px solid #c8a05a;border-radius:8px;background:linear-gradient(90deg,#1e1434,#34245a);padding:9px 10px;margin:8px 0}
+.card h3{margin:0;font:700 italic 16px "Noto Serif",serif;color:#ffe9b0}.card p{margin:3px 0;font-size:12px;line-height:1.5}
+.brk{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.rnd{min-width:118px}.rnd h4{margin:2px 0;font-size:12px;color:#ffe14a}
+.match{border:1.5px solid #8a7ab0;border-radius:7px;padding:5px 7px;margin:5px 0;font-size:11.5px;background:#140e2a}
+.match.me{border-color:#ffe14a}.match.win{opacity:.75;border-color:#7ff0a0}
+input{width:100%;padding:7px;border-radius:7px;border:1.5px solid #c8a05a;background:#0e0a1e;color:#fff;box-sizing:border-box}</style></head><body>
+<script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
+<script type="module">
+import { mountShell, $, fmt, toast, paper, rewardPopup } from "./js/shell.js";
+import { load, save, grant, teamPower, dq } from "./js/state.js";
+import { makeFoes, runBattle21, today } from "./js/v21.js";
+import { PV_REQ_LV, pvReward, pvRank } from "./js/v21b.js";
+import { encodeTeamCode, decodeTeamCode, codeFoes, codeReserve } from "./js/pvp.js";
+const scr = mountShell({ nav: "hdong", sub: "phong-van.html" }); const S = load(), C = S.char, V = S.v21.pv;
+if (V.day !== today()) { V.day = today(); V.n = 0; save(); }
+const NAMES = ["Bộ Kinh Vân", "Nhiếp Phong", "Hùng Bá", "Vô Danh", "Kiếm Thánh", "Đoạn Lãng", "Tần Sương", "Minh Nguyệt",
+  "Độc Cô Nhất Phương", "Tuyệt Vô Thần", "Phá Quân", "Hoàng Ảnh", "Thiên Hoàng", "Đế Thích Thiên", "Hỏa Kỳ Lân"];
+let size = 8, round = 0, alive = null; // bracket đang chạy (không lưu save — thua/rời trang là kết thúc giải)
+const roundName = (r, total) => r === total - 1 ? "🏆 Chung kết" : r === total - 2 ? "Bán kết" : r === total - 3 ? "Tứ kết" : `Vòng ${r + 1}`;
+function draw() {
+  const total = Math.log2(size), rank = pvRank(S);
+  scr.innerHTML = `<div id="pv"><div class="hd">🌪️ Phong Vân Luận Kiếm</div>
+  <p style="font-size:12px;line-height:1.55">Giải đấu loại trực tiếp khác Hoa Sơn: bracket <b>8/16 kiếm khách</b>, đội <b>6 + 6 dự bị</b> đấu thật từng vòng, địch mạnh dần (vòng đầu ≈62% lực chiến, chung kết ≈105%). Kiếm khách + bảng xếp hạng <b>mô phỏng local</b>, mùa giải theo tuần. Thưởng Phong Vân Kiếm Ý (cộng vào Kiếm Ý nâng kỹ năng luận kiếm), rương SR, Thần Tinh khi vô địch. Mở cấp ${PV_REQ_LV}, hôm nay đã vào giải ${V.n}/3 lượt.</p>
+  <p style="font-size:12px">🏆 Vô địch <b style="color:#ffe14a">${V.cups} lần</b> · thắng trận ${V.wins} · điểm mùa ${V.pts} · lực chiến đội ${fmt(teamPower())}</p>
+  <div class="card"><h3>${alive ? `Đang thi đấu — ${roundName(round, total)}` : "Vào giải"}</h3>
+  ${alive ? `<div class="brk">${Array.from({ length: total }, (_, r) => `<div class="rnd"><h4>${roundName(r, total)}</h4>
+    ${alive[r].map((m) => `<div class="match ${m.me ? "me" : ""} ${m.done ? "win" : ""}">${m.a} ⚔️ ${m.b}${m.done ? `<br>→ <b>${m.winner}</b>` : ""}</div>`).join("")}</div>`).join("")}</div>
+    <button class="btn" id="fight">⚔️ Đấu ${roundName(round, total)}</button>`
+  : `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ${size === 8 ? "" : "blue"}" data-size="8">Bracket 8</button>
+     <button class="btn ${size === 16 ? "" : "blue"}" data-size="16">Bracket 16</button>
+     <button class="btn" id="start" ${C.lv < PV_REQ_LV ? "disabled" : ""}>${C.lv < PV_REQ_LV ? `🔒 Mở cấp ${PV_REQ_LV}` : "🌪️ Bắt đầu giải"}</button></div>`}
+  </div>
+  <div class="card"><h3>📋 Mã đội hình PvP</h3><p>Chia sẻ mã đội của bạn, hoặc dán mã đội người khác để thách đấu giao hữu (đội 6 + dự bị thật theo mã).</p>
+  <input id="code" placeholder="Dán mã đội hình PvP…">
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm blue" id="myCode">Mã đội của tôi</button>
+  <button class="btn sm" id="duel">Thách đấu theo mã</button></div></div>
+  <div class="card"><h3>🏅 Xếp hạng mùa tuần (mô phỏng local)</h3>
+  ${rank.map((r, i) => `<p style="${r.me ? "color:#ffe14a;font-weight:800" : ""}">#${i + 1} ${r.name} — ${fmt(r.pts)} điểm</p>`).join("")}</div></div>`;
+  scr.querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => { size = +b.dataset.size; draw(); }));
+  const st = $("#start"); if (st) st.onclick = () => startCup();
+  const ft = $("#fight"); if (ft) ft.onclick = () => fightRound();
+  $("#myCode").onclick = async () => { const code = encodeTeamCode(S); $("#code").value = code;
+    try { await navigator.clipboard.writeText(code); toast("Đã sao chép mã đội hình"); } catch { toast("Mã đội đã hiện trong ô — sao chép thủ công"); } };
+  $("#duel").onclick = () => duelCode();
+}
+function startCup() {
+  if (C.lv < PV_REQ_LV) return toast(`Phong Vân Luận Kiếm mở cấp ${PV_REQ_LV}`);
+  if (!S.team.filter(Boolean).length) return toast("Đội hình trống — xếp đội trước");
+  if (V.n >= 3) return toast("Hôm nay đã vào giải 3 lượt — mai quay lại");
+  V.n++; save();
+  const bots = [...NAMES].sort(() => Math.random() - 0.5).slice(0, size - 1);
+  const entrants = [C.name, ...bots], total = Math.log2(size);
+  alive = Array.from({ length: total }, () => []);
+  for (let i = 0; i < size; i += 2) alive[0].push({ a: entrants[i], b: entrants[i + 1], me: i === 0, done: false });
+  round = 0; draw();
+}
+async function fightRound() {
+  const total = Math.log2(size), k = 0.62 + round * (0.43 / Math.max(1, total - 1));
+  const foes = makeFoes(k, { seed: "pv" + V.cups + round, minQ: 2 });
+  const foeReserve = makeFoes(k * 0.75, { seed: "pvr" + round, n: 6, minQ: 1 });
+  const res = await runBattle21({ foes, foeReserve, name: `Phong Vân · ${roundName(round, total)}` });
+  // các cặp bot mô phỏng kết quả
+  for (const m of alive[round]) { m.done = true;
+    m.winner = m.me ? (res.win ? m.a : m.b) : (Math.random() < 0.5 ? m.a : m.b); }
+  if (!res.win) { alive = null; draw(); toast("Thua vòng này — giải kết thúc, tiến độ vô địch cũ giữ nguyên"); res.close(); return; }
+  V.wins++; V.pts += 40 + round * 30;
+  const rw = pvReward(round, total, C.lv); S.v21.hoason.kiemY += rw.kiemY;
+  const got = grant({ gold: rw.gold, ingot: rw.ingot, items: rw.items });
+  if (round >= total - 1) { V.cups++; V.pts += 200; dq("phongvan"); save(); alive = null; res.close(); draw();
+    await rewardPopup(got.lines, `🏆 VÔ ĐỊCH PHONG VÂN LUẬN KIẾM! +${rw.kiemY} Kiếm Ý`); return; }
+  const winners = alive[round].map((m) => m.winner);
+  for (let i = 0; i < winners.length; i += 2)
+    alive[round + 1].push({ a: winners[i], b: winners[i + 1], me: winners[i] === C.name || winners[i + 1] === C.name, done: false });
+  round++; dq("phongvan"); save(); res.close(); draw();
+  toast(`Thắng! Vào ${roundName(round, total)} · +${rw.kiemY} Kiếm Ý`);
+}
+async function duelCode() {
+  const code = $("#code").value.trim(); if (!code) return toast("Dán mã đội hình trước");
+  let d; try { d = decodeTeamCode(code); } catch { return toast("Mã đội hình không hợp lệ"); }
+  if (!d) return toast("Mã đội hình không hợp lệ");
+  const res = await runBattle21({ foes: codeFoes(d), foeReserve: codeReserve(d), name: "Thách đấu mã đội hình" });
+  res.close(); toast(res.win ? "🏆 Thắng giao hữu mã đội hình!" : "Thua giao hữu — xếp lại đội rồi thử tiếp");
+}
+draw(); window.G = { S, draw, startCup, fightRound }; window.READY = true;
+</script></body></html>

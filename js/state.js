@@ -60,6 +60,7 @@ export function load() {
   for (const it of [...(S.bag || []), ...(S.warehouse || []), ...Object.values(S.equip || {}),
     ...Object.values(S.heroes || {}).flatMap((h) => Object.values(h.eq || {}))]) ensureEquip(it);
   if (S.heroes) for (const h of Object.values(S.heroes)) { h.bks = Array.from({ length: 4 }, (_, i) => h.bks?.[i] || null); h.ultPath ||= {}; }
+  ensureV21(S); // v2.1: 6 ô danh hiệu + Hoa Sơn/Tần Lăng/Thương Hội, save cũ tự bổ sung
   return S;
 }
 export function save() { if (S) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.warn("Không lưu được", e); } }
@@ -85,7 +86,8 @@ export function stats(s = load()) {
   const late = 1 + Math.max(0, c.lv - 40) / 160 * 4.2; // v1.5 thang damage lớn cuối game
   const o = { hp: d.base.hp + d.grow.hp * L * late * 3.2, mp: d.base.mp + d.grow.mp * L * late, atk: d.base.atk + d.grow.atk * L * late * 3.4, def: d.base.def + d.grow.def * L * late * 2.6, crit: d.base.crit, speed: 5.2, range: d.range };
   for (const it of Object.values(s.equip)) { if (!it) continue; const k = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) o[a] += v * k; }
-  const sb = setBonus(Object.values(s.equip), c.sect); o.atk *= 1 + sb.atk; o.hp *= 1 + sb.hp; o.def *= 1 + sb.def; o.crit += sb.crit;
+  const sb = setBonus(Object.values(s.equip), c.sect), mdb = meridianBuff(s);
+  o.atk *= 1 + sb.atk + mdb.atk; o.hp *= 1 + sb.hp + mdb.hp; o.def *= 1 + sb.def + mdb.def; o.crit += sb.crit + mdb.crit;
   o.dodge = Math.min(0.6, sb.dodge || 0); o.lifesteal = Math.min(0.5, sb.lifesteal || 0); o.eqBonus = sb;
   o.speed *= 1 + (sb.spd || 0) / 500;
   for (const k of ["armorPen","critResist","critDmg","accuracy","ctrlResist","cdr","aoeDmg","buffEff","rageDrain","reflect","bossDmg","dmgReduce","rageGain","healEff","freeze","burn"]) o[k] = sb[k] || 0;
@@ -413,10 +415,12 @@ export function fatesOf(id, team = load().team) { return FATES.filter((f) => (f.
 export function heroStats(id, team = load().team) {
   const s = load();
   if (id === "leader") { const o = stats(); return { id, name: s.char.name, sect: s.char.sect, lv: s.char.lv, hp: Math.round(o.hp * 1.6), atk: o.atk, def: o.def, spd: Math.round(100 + (o.eqBonus?.spd || 0)), crit: o.crit, q: 3, role: "dps", model: "hero", melee: SECT[s.char.sect].range < 4, he: SECT[s.char.sect].he, dodge: o.dodge || 0, lifesteal: o.lifesteal || 0, eqBonus: o.eqBonus,
-      armorPen:o.armorPen,critResist:o.critResist,critDmg:o.critDmg,accuracy:o.accuracy,ctrlResist:o.ctrlResist,cdr:o.cdr,aoeDmg:o.aoeDmg,buffEff:o.buffEff,rageDrain:o.rageDrain,reflect:o.reflect,bossDmg:o.bossDmg,dmgReduce:o.dmgReduce,rageGain:o.rageGain,healEff:o.healEff,freeze:o.freeze,burn:o.burn, bkFx: {}, skill: { name: SECT[s.char.sect].skills[3], kind: "all", mult: 1.3 + 0.05 * (s.skills[3] - 1) }, leader: true }; }
+      armorPen:o.armorPen,critResist:o.critResist,critDmg:o.critDmg,accuracy:o.accuracy,ctrlResist:o.ctrlResist,cdr:o.cdr,aoeDmg:o.aoeDmg,buffEff:o.buffEff,rageDrain:o.rageDrain,reflect:o.reflect,bossDmg:o.bossDmg,dmgReduce:o.dmgReduce,rageGain:o.rageGain,healEff:o.healEff,freeze:o.freeze,burn:o.burn, bkFx: {},
+      ttFx: Object.values(s.equip || {}).filter((it) => it?.line === "thongthien").length >= 4 ? { n: 4, rate: 0.18, mul: 0.6 } : null,
+      csFx: Object.values(s.equip || {}).filter((it) => it?.line === "coson").length >= 4 ? { n: 4, shield: 0.15 } : null, skill: { name: SECT[s.char.sect].skills[3], kind: "all", mult: 1.3 + 0.05 * (s.skills[3] - 1) }, leader: true }; }
   const h = HERO[id], my = s.heroes[id], lv = my.lv, hq = heroQ(h, my), hline = heroLine(h, my), base = heroStatsAt(h, lv, my.star, my.var || 0, hq);
   const fate = fatesOf(id, team).length * 0.15;
-  const cb = titleCollectBuff(s), tb0 = TITLES.find((t) => t.id === s.title)?.buff || {}, mb = MOUNT_BUFF[s.ride] || {}, pb0 = PET_BUFF[s.pet] || {}, pk = petLvMul(s.pets?.[s.pet]?.lv || 1), pe = petEvo(s.pets?.[s.pet]?.lv || 1), tb = { atk: (tb0.atk || 0) + cb + (mb.atk || 0) + (pb0.atk || 0) * pk + pe.team, hp: (tb0.hp || 0) + cb + (mb.hp || 0) + (pb0.hp || 0) * pk + pe.team, def: (tb0.def || 0) + (pb0.def || 0) * pk + pe.team, crit: (pb0.crit || 0) * pk + pe.team / 2 }, bd = 1 + 0.02 * (my.bd || 0);
+  const cb = titleCollectBuff(s), tb0 = titleBuffTotal(s), htb = TITLES.find((t) => t.id === my.titleId)?.buff || {}, hsb = hsSkillBuff(s), mdb = meridianBuff(s), rb = Math.min(10, my.rb || 0), rbMul = RB_MULT[rb], apt = my.apt || {}, mb = MOUNT_BUFF[s.ride] || {}, pb0 = PET_BUFF[s.pet] || {}, pk = petLvMul(s.pets?.[s.pet]?.lv || 1), pe = petEvo(s.pets?.[s.pet]?.lv || 1), tb = { atk: (tb0.atk || 0) + (htb.atk || 0) * 0.5 + hsb.atk + mdb.atk + cb + (mb.atk || 0) + (pb0.atk || 0) * pk + pe.team, hp: (tb0.hp || 0) + (htb.hp || 0) * 0.5 + hsb.hp + mdb.hp + cb + (mb.hp || 0) + (pb0.hp || 0) * pk + pe.team, def: (tb0.def || 0) + (htb.def || 0) * 0.5 + hsb.def + mdb.def + (pb0.def || 0) * pk + pe.team, crit: (pb0.crit || 0) * pk + pe.team / 2 + hsb.crit + mdb.crit + rb * 0.01 }, bd = 1 + 0.02 * (my.bd || 0);
   const eqs = { atk: 0, hp: 0, def: 0, crit: 0 }; for (const it of Object.values(my.eq || {})) { const pk = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) eqs[a] = (eqs[a] || 0) + v * pk; }
   const sb = setBonus(Object.values(my.eq || {}), h.sect); tb.atk += sb.atk; tb.hp += sb.hp; tb.def += sb.def; eqs.crit += sb.crit;
   const bk = heroBkStats(id, s); tb.atk += bk.atk; tb.hp += bk.hp; tb.def += bk.def; eqs.crit += bk.crit;
@@ -433,6 +437,11 @@ export function heroStats(id, team = load().team) {
   if (hline === "bangtam" && sameLine) { res.freeze += Math.min(0.08, sameLine * 0.02); res.cdr += Math.min(0.08, sameLine * 0.02); }
   if (hline === "lietdiem" && sameLine) { res.burn += Math.min(0.10, sameLine * 0.025); capAdd("atk", Math.min(0.08, sameLine * 0.02), 0.2); }
   if (hline === "sinhmenh" && sameLine) { res.healEff += Math.min(0.16, sameLine * 0.04); capAdd("hp", Math.min(0.08, sameLine * 0.02), 0.2); }
+  /* v2.1 cộng hưởng Thông Thiên/Cố Sơn: đệ tử dòng mới + trang bị cùng dòng; bất kỳ đệ tử nào mặc bộ 4+ cũng có hiệu ứng đặc biệt trong trận (ttFx) */
+  const ttN = Object.values(my.eq || {}).filter((it) => it?.line === "thongthien").length;
+  const csN = Object.values(my.eq || {}).filter((it) => it?.line === "coson").length;
+  if (hline === "thongthien" && ttN) { capAdd("atk", Math.min(0.08, ttN * 0.02), 0.2); res.armorPen = (res.armorPen || 0) + Math.min(0.08, ttN * 0.02); }
+  if (hline === "coson" && csN) { capAdd("def", Math.min(0.08, csN * 0.02), 0.2); res.ctrlResist += Math.min(0.12, csN * 0.03); }
   const teamIds = (team || []).filter((x) => x && x !== "leader" && s.heroes[x] && HERO[x]);
   const lineCount = (l) => teamIds.filter((x) => heroLine(HERO[x], s.heroes[x]) === l).length;
   const teamTxt = [];
@@ -445,20 +454,27 @@ export function heroStats(id, team = load().team) {
   if (hline === "bangtam" && lineCount("bangtam") >= 2) { res.ctrlResist += 0.10; teamTxt.push("❄️ Băng Tâm x2: kháng khống chế +10%"); }
   if (hline === "lietdiem" && lineCount("lietdiem") >= 2) { res.burn += 0.06; teamTxt.push("🔥 Liệt Diệm x2: thiêu đốt +6%"); }
   if (hline === "sinhmenh" && lineCount("sinhmenh") >= 2) { res.healEff += 0.10; teamTxt.push("🌿 Sinh Mệnh x2: hồi máu +10%"); }
+  const wear4 = (line) => teamIds.filter((x) => Object.values(s.heroes[x].eq || {}).filter((it) => it?.line === line).length >= 4).length;
+  if (wear4("thongthien") >= 2) { tb.atk += 0.04; teamTxt.push("🌌 Thông Thiên x2 bộ 4: toàn đội Công +4%"); }
+  if (wear4("coson") >= 2) { tb.def += 0.04; tb.hp += 0.04; teamTxt.push("⛰️ Cố Sơn x2 bộ 4: toàn đội Thủ/Máu +4%"); }
   if (s.stance === "cuong") { tb.atk += 0.08; tb.def -= 0.05; } else if (s.stance === "tiem") { tb.def += 0.08; tb.atk -= 0.05; }
   if ((s.buffUntil || 0) > Date.now()) tb.atk += 0.1; // Chiến Cổ Lệnh: +10% Công đệ tử khi còn hiệu lực
   return { id, name: h.name, sect: h.sect, lv, star: my.star, q: hq, line: hline, teamTxt, role: h.role, model: h.model, tint: h.tint, melee: h.melee,
     var: my.var || 0, varName: HERO_VARIANTS[my.var || 0].name, base,
-    hp: Math.round((base.hp * (1 + fate) * bd + eqs.hp) * (1 + (tb.hp || 0))),
-    mp: base.mp, atk: Math.round((base.atk * (1 + fate) * bd + eqs.atk) * (1 + (tb.atk || 0))),
-    def: Math.round((base.def * bd + eqs.def) * (1 + (tb.def || 0))),
-    spd: Math.round(base.spd + bk.spd + (sb.spd || 0) + res.spd), crit: Math.min(0.75, base.crit + eqs.crit + (tb.crit || 0) + res.crit),
-    dodge: Math.min(0.6, base.dodge + bk.dodge + (sb.dodge || 0)),
+    hp: Math.round((base.hp * (1 + fate) * bd + eqs.hp) * (1 + (tb.hp || 0)) * rbMul * (1 + (apt.hp || 0) * 0.003)),
+    mp: base.mp, atk: Math.round((base.atk * (1 + fate) * bd + eqs.atk) * (1 + (tb.atk || 0)) * rbMul * (1 + (apt.atk || 0) * 0.003)),
+    def: Math.round((base.def * bd + eqs.def) * (1 + (tb.def || 0)) * rbMul * (1 + (apt.def || 0) * 0.003)),
+    spd: Math.round(base.spd + bk.spd + (sb.spd || 0) + res.spd + (apt.spd || 0) * 0.15),
+    crit: Math.min(0.75, base.crit + eqs.crit + (tb.crit || 0) + res.crit + (apt.crit || 0) * 0.0005),
+    dodge: Math.min(0.6, base.dodge + bk.dodge + (sb.dodge || 0) + (apt.dodge || 0) * 0.0005),
     lifesteal: Math.min(0.5, base.lifesteal + bk.lifesteal + (sb.lifesteal || 0)), resist: base.resist, bks: (my.bks || []).filter(Boolean),
-    armorPen:sb.armorPen||0,critResist:sb.critResist||0,critDmg:sb.critDmg||0,accuracy:sb.accuracy||0,ctrlResist:(sb.ctrlResist||0)+res.ctrlResist,cdr:(sb.cdr||0)+res.cdr,
-    aoeDmg:sb.aoeDmg||0,buffEff:sb.buffEff||0,rageDrain:sb.rageDrain||0,reflect:sb.reflect||0,bossDmg:sb.bossDmg||0,dmgReduce:sb.dmgReduce||0,
-    rageGain:sb.rageGain||0,healEff:(sb.healEff||0)+res.healEff,freeze:(sb.freeze||0)+res.freeze,burn:(sb.burn||0)+res.burn,
-    he: SECT[h.sect]?.he, eqBonus: sb, bkFx: heroBkFx(id, s),
+    armorPen:(sb.armorPen||0)+(res.armorPen||0)+mdb.armorPen,critResist:sb.critResist||0,critDmg:sb.critDmg||0,accuracy:sb.accuracy||0,ctrlResist:(sb.ctrlResist||0)+res.ctrlResist+mdb.ctrlResist,cdr:(sb.cdr||0)+res.cdr,
+    aoeDmg:sb.aoeDmg||0,buffEff:sb.buffEff||0,rageDrain:sb.rageDrain||0,reflect:(sb.reflect||0)+mdb.reflect,bossDmg:sb.bossDmg||0,dmgReduce:sb.dmgReduce||0,
+    rageGain:(sb.rageGain||0)+mdb.rageGain,healEff:(sb.healEff||0)+res.healEff+mdb.healEff,freeze:(sb.freeze||0)+res.freeze,burn:(sb.burn||0)+res.burn,
+    he: SECT[h.sect]?.he, eqBonus: sb, rb, rbMul, apt, bkFx: { ...heroBkFx(id, s),
+      rageStart: (heroBkFx(id, s).rageStart || 0) + mdb.rageStart, shieldStart: (heroBkFx(id, s).shieldStart || 0) + mdb.shieldStart },
+    titleId: my.titleId || null,
+    ttFx: ttN >= 4 ? { n: ttN, rate: 0.18, mul: 0.6 } : null, csFx: csN >= 4 ? { n: csN, shield: 0.15 } : null,
     eq: my.eq || {}, aoe: aoeInfo(h, my), buffSk: buffInfo(h, my), skill: ultPathApply({ ...h.skill, mult: h.skill.mult * skHeroMul(my.sk || 1) * (1 + 0.08 * Math.max(0, hq - h.q)), lv: my.sk || 1 }, my), fate, tactic: s.tactics?.[id] || "near" };
 }
 export const unitPower = (u) => Math.round(u.hp * 0.5 + u.atk * 8 + u.def * 6 + u.spd * 2 + ((u.armorPen||0)+(u.critDmg||0)+(u.bossDmg||0)+(u.dmgReduce||0)+(u.cdr||0)) * 50000);
@@ -545,7 +561,8 @@ export function heroStarUp(id) { const s = load(), my = s.heroes[id], c = starCo
 /** exp sau trận cho các đệ tử ra trận (không vượt cấp chưởng môn) */
 export function heroExp(ids, n) {
   const s = load();
-  for (const id of ids) { if (id === "leader" || !s.heroes[id]) continue; const my = s.heroes[id]; my.exp += n;
+  for (const id of ids) { if (id === "leader" || !s.heroes[id]) continue; const my = s.heroes[id];
+    my.exp += Math.round(n * (1 + Math.min(10, my.rb || 0) * 0.5)); // trùng sinh: exp đệ tử +50%/lần trùng sinh
     while (my.lv < s.char.lv && my.exp >= expNeed(my.lv)) { my.exp -= expNeed(my.lv); my.lv++; } if (my.lv >= s.char.lv) my.exp = Math.min(my.exp, expNeed(my.lv)); }
 }
 
@@ -627,6 +644,73 @@ export const titlesOwned = (s = load()) => TITLES.filter((t) => { try { return t
     Áp trong heroStats cùng buff danh hiệu đang đeo; không áp cho chưởng môn (stats) như buff đeo cũ. */
 export const titleCollectBuff = (s = load()) => Math.min(0.05, titlesOwned(s).length * 0.001);
 export const wornTitle = (s = load()) => TITLES.find((t) => t.id === s.title) || null;
+/* ===== v2.1: đeo tối đa 6 danh hiệu cùng lúc trên đầu chưởng môn =====
+   save.titles = mảng 6 ô (id hoặc null), save.title = ô 1 (tương thích code cũ/chat/xếp hạng).
+   Mỗi danh hiệu đeo cộng buff thật cho đệ tử; TỔNG trần: Công +35% · Sinh lực +35% · Thủ +25%.
+   Bộ cùng nhóm: 2 cái +1,5% Công/Máu · 3 cái +3% · 4+ cái +4,5% (tính trong trần tổng).
+   Đệ tử đeo 1 danh hiệu riêng (heroes[id].titleId): nhận 50% buff của danh hiệu đó, chỉ cho mình. */
+export const TITLE_SLOTS = 6, TITLE_CAP = { atk: 0.35, hp: 0.35, def: 0.25 };
+export function ensureV21(s = load()) {
+  const valid = (id) => TITLES.some((t) => t.id === id) ? id : null;
+  if (!Array.isArray(s.titles)) s.titles = [valid(s.title), null, null, null, null, null];
+  const seen = new Set();
+  s.titles = Array.from({ length: TITLE_SLOTS }, (_, i) => { const id = valid(s.titles[i]); if (!id || seen.has(id)) return null; seen.add(id); return id; });
+  if (!s.titles.some(Boolean) && valid(s.title)) s.titles[0] = s.title;
+  s.title = s.titles.find(Boolean) || null;
+  s.v21 = s.v21 && typeof s.v21 === "object" ? s.v21 : {};
+  const v = s.v21;
+  /* bổ sung trường thiếu TẠI CHỖ (không thay object — trang đang giữ tham chiếu v.hoason/tanlang/thuonghoi) */
+  const fill = (o, d) => { for (const [k, val] of Object.entries(d)) if (o[k] === undefined) o[k] = val; return o; };
+  v.hoason = fill(v.hoason && typeof v.hoason === "object" ? v.hoason : {},
+    { best: 0, wins: 0, kiemY: 0, skill: {}, week: "", weekPts: 0, sweepDay: "", sweeps: 0 });
+  v.hoason.skill ||= {};
+  v.tanlang = fill(v.tanlang && typeof v.tanlang === "object" ? v.tanlang : {},
+    { cleared: {}, total: 0, bossKills: 0, chests: 0, day: "", runs: 0, buys: 0 });
+  v.tanlang.cleared ||= {};
+  v.thuonghoi = fill(v.thuonghoi && typeof v.thuonghoi === "object" ? v.thuonghoi : {},
+    { lv: 1, exp: 0, rep: 0, total: 0, profit: 0, cart: 0, warehouse: 0, team: 0, day: "", dayDone: 0, week: "", weekDone: 0, chain: 0, active: null });
+  v.meridian = fill(v.meridian && typeof v.meridian === "object" ? v.meridian : {}, { pts: {}, chankinh: 1 });
+  v.meridian.pts ||= {};
+  v.pv = fill(v.pv && typeof v.pv === "object" ? v.pv : {}, { cups: 0, wins: 0, week: "", pts: 0, day: "", n: 0 });
+  v.vd = fill(v.vd && typeof v.vd === "object" ? v.vd : {}, { day: "", runs: 0, dmg: 0, totalDmg: 0, kills: 0, claimed: [] });
+  v.vd.claimed ||= [];
+  v.mc = fill(v.mc && typeof v.mc === "object" ? v.mc : {}, { best: 0, day: "", runs: 0, chests: 0, cur: null });
+  v.pld = fill(v.pld && typeof v.pld === "object" ? v.pld : {}, { best: 0, wins: 0, day: "", runs: 0 });
+  v.cc = fill(v.cc && typeof v.cc === "object" ? v.cc : {}, { merit: 0, totalMerit: 0, owned: {}, week: "", pts: 0, taxDay: "", captures: 0 });
+  v.cc.owned ||= {};
+  v.rebirth = fill(v.rebirth && typeof v.rebirth === "object" ? v.rebirth : {}, { total: 0 });
+  if (s.char && !v.mailSent) { v.mailSent = true; s.mail = Array.isArray(s.mail) ? s.mail : [];
+    s.mail.unshift({ id: "v21mail", kind: "pt", title: "🎖️ Cập nhật v2.1: 6 danh hiệu + Hoa Sơn + Tần Lăng + Thương Hội",
+      body: "Thêm <b>Kinh Mạch Nhâm/Đốc/Bát Mạch + Chân Kinh</b>, <b>Phong Vân Luận Kiếm</b>, boss <b>Viêm Đế</b>, <b>Mê Cung Thiên Trì</b>, <b>Phong Lăng Độ</b>, <b>Loạn Chiến Cửu Châu</b> và <b>Trùng Sinh đệ tử cấp 200</b> (Hoạt động). Chưởng môn nay đeo được <b>6 danh hiệu cùng lúc</b> trên đầu (trang Danh hiệu). Mở <b>Hoa Sơn Luận Kiếm</b> 30 tầng, <b>Tần Thủy Hoàng Lăng</b> 6 khu × 3 độ khó và <b>Nhiệm vụ Thương Hội</b> giao thương giữa các thành — vào từ Hoạt động. Trang bị mới <b>Thông Thiên</b> (công/phá giáp) và <b>Cố Sơn</b> (thủ/bất động) phẩm SR/SR+/SSS rơi ở các hệ trên. (Mô phỏng local, không phải online thật.)",
+      r: { gold: 50000, items: [["gaquay", 5]] } }); }
+  return v;
+}
+export const wornTitles = (s = load()) => { ensureV21(s); return s.titles.map((id) => TITLES.find((t) => t.id === id) || null); };
+export function titleBuffTotal(s = load()) {
+  ensureV21(s);
+  const worn = s.titles.filter(Boolean).map((id) => TITLES.find((t) => t.id === id)).filter(Boolean);
+  const out = { atk: 0, hp: 0, def: 0 }, groups = {};
+  for (const t of worn) { for (const k of ["atk", "hp", "def"]) out[k] += t.buff?.[k] || 0; groups[t.group] = (groups[t.group] || 0) + 1; }
+  const setBonus = [];
+  for (const [g, n] of Object.entries(groups)) if (n >= 2) { const v = n >= 4 ? 0.045 : n === 3 ? 0.03 : 0.015;
+    out.atk += v; out.hp += v; setBonus.push({ group: g, n, v }); }
+  for (const k of ["atk", "hp", "def"]) out[k] = Math.min(out[k], TITLE_CAP[k]);
+  out.setBonus = setBonus; out.worn = worn;
+  return out;
+}
+/** kỹ năng luận kiếm Hoa Sơn: 4 kỹ, mỗi kỹ tối đa cấp 20, nâng bằng Kiếm Ý — cộng thật cho đệ tử */
+export const HS_SKILLS = [
+  { id: "kiem", name: "Kiếm Ý Quyết", icon: "🗡️", desc: "Công đệ tử +0,4%/cấp", per: { atk: 0.004 } },
+  { id: "than", name: "Hoa Sơn Thân Pháp", icon: "💨", desc: "Bạo kích +0,15%/cấp", per: { crit: 0.0015 } },
+  { id: "khi", name: "Tử Hà Thần Công", icon: "🟣", desc: "Sinh lực đệ tử +0,4%/cấp", per: { hp: 0.004 } },
+  { id: "thu", name: "Thiết Kiếm Thủ Thế", icon: "🛡️", desc: "Thủ đệ tử +0,3%/cấp", per: { def: 0.003 } }];
+export const hsSkillCost = (lv) => 5 + lv * 5; // Kiếm Ý cho cấp kế (lv hiện tại 0→1: 5, 19→20: 100)
+export function hsSkillBuff(s = load()) {
+  const sk = s.v21?.hoason?.skill || {}, out = { atk: 0, hp: 0, def: 0, crit: 0 };
+  for (const d of HS_SKILLS) { const lv = Math.min(20, sk[d.id] || 0);
+    for (const [k, v] of Object.entries(d.per)) out[k] += v * lv; }
+  return out;
+}
 /** bồi dưỡng tư chất: mỗi bậc +2% chỉ số, tốn Bồi Dưỡng Đan = 5*(bậc+1) */
 export const nurtureCost = (b) => 5 * (b + 1);
 export function nurture(id) { const s = load(), my = s.heroes[id], c = nurtureCost(my.bd || 0); if ((my.bd || 0) >= 20) return "max"; if (!useItem("boiduong", c)) return "item"; my.bd = (my.bd || 0) + 1; return "ok"; }
@@ -1170,11 +1254,14 @@ export function heroRankUp(id, insure = "") { // insure: "" | "phu" (Phù Bảo 
   if (!insure) useItem("tinhhoa", c.tinhhoa); // không bảo hiểm mất cả Tinh Hoa; có bảo hiểm giữ Tinh Hoa
   return { ok: false, q, insured: !!insure, name: h.name };
 }
-/** bể Hoàng Kim riêng: KNB, SR 62/SR+ 30/SSS 8, 70% ra dòng Hoàng Kim, pity chung với bể thường */
+/** bể Hoàng Kim riêng: chỉ KNB (vé thường không dùng), x1 300 / x10 2.700 (giảm 10%),
+    VIP giảm giá áp trên giá mới; SR 62/SR+ 30/SSS 8, 70% ra dòng Hoàng Kim, pity chung bể thường */
+export const recruitHKCost = (times, s = load()) =>
+  Math.max(1, Math.round((times === 10 ? RECRUIT_HK.cost10 : RECRUIT_HK.cost1) * (1 - vipPerks(s).shopOff)));
 export function doRecruitHK(times = 1) {
   const s = load(); if (![1, 10].includes(times)) return { err: "Lượt quay không hợp lệ" };
-  const cost = times === 10 ? RECRUIT_HK.cost10 : RECRUIT_HK.cost1;
-  if (s.char.ingot < cost) return { err: `Không đủ KNB: cần 🔶 ${cost}, đang có 🔶 ${s.char.ingot}` };
+  const cost = recruitHKCost(times, s);
+  if (s.char.ingot < cost) return { err: `Không đủ KNB quay Hoàng Kim x${times}: cần 🔶 ${cost.toLocaleString("vi-VN")}, đang có 🔶 ${s.char.ingot.toLocaleString("vi-VN")} (vé thường không dùng cho Hoàng Kim)` };
   addIngot(-cost);
   s.rec = { day: "", free1: 0, t2: 0, t3: 0, total: 0, pityS: 0, pitySS: 0, pitySR: 0, pitySRp: 0, pitySSS: 0, ...(s.rec || {}) };
   const startLv = recruitStartLv(s.char.lv), results = [];
@@ -1281,3 +1368,101 @@ export function claimAllLevelRewards() { const lines = []; let n = 0;
   for (const [lv] of LEVEL_REWARDS) { const g = claimLevelReward(lv); if (g) { n++; lines.push(...g.lines); } }
   for (const [lv] of LEVEL_REWARDS_V20) { const g = claimLevelRewardV20(lv); if (g) { n++; lines.push(...g.lines); } }
   return { n, lines }; }
+
+/* ===== v2.1b KINH MẠCH: Nhâm/Đốc + Bát Mạch Kỳ Kinh + Chân Kinh =====
+   10 mạch, 48 huyệt: Nhâm 8 + Đốc 8 (mở cấp 10), Bát mạch mỗi mạch 4 huyệt mở dần cấp 20→90.
+   Huyệt mở tuần tự trong mạch bằng bạc + Linh Đan (nội lực). Mỗi huyệt cộng chỉ số thật cho
+   chưởng môn + đệ tử; thông cả mạch mở hiệu ứng đặc biệt. Chân Kinh cấp 1→200 nhân hiệu quả
+   toàn kinh mạch ×(1 + cấp×0,5%) (cấp 200 = ×2). */
+export const MERIDIANS = [
+  { id: "nham", name: "Nhâm Mạch", icon: "🌊", reqLv: 10, color: "#4ac8ff", per: { hp: 0.006 },
+    points: ["Hội Âm", "Khúc Cốt", "Trung Cực", "Quan Nguyên", "Khí Hải", "Thần Khuyết", "Đản Trung", "Thừa Tương"],
+    full: { healEff: 0.10 }, fullTxt: "Thông Nhâm Mạch: hiệu quả hồi máu +10%" },
+  { id: "doc", name: "Đốc Mạch", icon: "🔥", reqLv: 10, color: "#ff7a3a", per: { atk: 0.006 },
+    points: ["Trường Cường", "Mệnh Môn", "Chí Dương", "Đại Chùy", "Phong Phủ", "Bách Hội", "Thần Đình", "Ngân Giao"],
+    full: { rageStart: 20 }, fullTxt: "Thông Đốc Mạch: vào trận +20 nộ" },
+  { id: "xung", name: "Xung Mạch", icon: "⚡", reqLv: 20, color: "#ffe14a", per: { crit: 0.002 },
+    points: ["Hoành Cốt", "Đại Hách", "Khí Huyệt", "U Môn"], full: { armorPen: 0.05 }, fullTxt: "Thông Xung Mạch: phá giáp +5%" },
+  { id: "dai", name: "Đới Mạch", icon: "🌀", reqLv: 30, color: "#7affd4", per: { def: 0.006 },
+    points: ["Đới Mạch Huyệt", "Ngũ Khu", "Duy Đạo", "Hoàn Khiêu"], full: { shieldStart: 0.06 }, fullTxt: "Thông Đới Mạch: khiên đầu trận 6% máu" },
+  { id: "duongkieu", name: "Dương Kiều Mạch", icon: "🦶", reqLv: 40, color: "#ffb03a", per: { atk: 0.005 },
+    points: ["Thân Mạch", "Bộc Tham", "Phụ Dương", "Cự Liêu"], full: { rageGain: 0.10 }, fullTxt: "Thông Dương Kiều: hồi nộ +10%" },
+  { id: "amkieu", name: "Âm Kiều Mạch", icon: "🌙", reqLv: 50, color: "#c06bff", per: { hp: 0.005 },
+    points: ["Chiếu Hải", "Giao Tín", "Tình Minh", "Thủy Tuyền"], full: { healEff: 0.08 }, fullTxt: "Thông Âm Kiều: hồi máu +8%" },
+  { id: "duongduy", name: "Dương Duy Mạch", icon: "☀️", reqLv: 60, color: "#ff4d6a", per: { def: 0.005 },
+    points: ["Kim Môn", "Dương Giao", "Nhu Hội", "Thiên Liêu"], full: { reflect: 0.05 }, fullTxt: "Thông Dương Duy: phản sát thương +5%" },
+  { id: "amduy", name: "Âm Duy Mạch", icon: "🌑", reqLv: 70, color: "#8a9aff", per: { crit: 0.002 },
+    points: ["Trúc Tân", "Phúc Ai", "Đại Hoành", "Kỳ Môn"], full: { ctrlResist: 0.10 }, fullTxt: "Thông Âm Duy: kháng khống chế +10%" },
+  { id: "thaiam", name: "Thái Âm Mạch", icon: "🍃", reqLv: 80, color: "#4ae88a", per: { hp: 0.006 },
+    points: ["Trung Phủ", "Vân Môn", "Thiên Phủ", "Xích Trạch"], full: { hp: 0.04 }, fullTxt: "Thông Thái Âm: Sinh lực +4%" },
+  { id: "thieuduong", name: "Thiếu Dương Mạch", icon: "🌅", reqLv: 90, color: "#ff9a5a", per: { atk: 0.006 },
+    points: ["Đồng Tử Liêu", "Thính Hội", "Thượng Quan", "Hàm Yếm"], full: { atk: 0.04 }, fullTxt: "Thông Thiếu Dương: Công +4%" }];
+export const meridianOpenCount = (s = load()) => Object.values(s.v21?.meridian?.pts || {}).filter(Boolean).length;
+export const meridianPointCost = (meridianIdx, pointIdx) => ({
+  gold: Math.round(8000 * (pointIdx + 1) * (1 + meridianIdx * 0.6)), linhdan: 2 + pointIdx * 2 + meridianIdx });
+export const chankinhCost = (lv) => ({ gold: Math.round(5000 * Math.pow(lv, 1.35)), linhdan: 1 + Math.floor(lv / 10) });
+export function meridianBuff(s = load()) {
+  const out = { atk: 0, hp: 0, def: 0, crit: 0, armorPen: 0, rageGain: 0, healEff: 0, reflect: 0,
+    ctrlResist: 0, rageStart: 0, shieldStart: 0 };
+  const m = s.v21?.meridian; if (!m) return out;
+  const mul = 1 + Math.min(200, m.chankinh || 1) * 0.005;
+  for (const d of MERIDIANS) {
+    const n = d.points.filter((_, i) => m.pts?.[d.id + ":" + i]).length;
+    for (const [k, v] of Object.entries(d.per)) out[k] += v * n;
+    if (n >= d.points.length) for (const [k, v] of Object.entries(d.full)) out[k] += v;
+  }
+  for (const k of Object.keys(out)) out[k] *= mul;
+  out.rageStart = Math.round(out.rageStart);
+  return out;
+}
+/** mở 1 huyệt: kiểm cấp/tuần tự/tài nguyên, trừ thật. Trả {ok} hoặc {err} */
+export function openMeridianPoint(mid, idx) {
+  const s = load(); ensureV21(s); const m = s.v21.meridian;
+  const mi = MERIDIANS.findIndex((d) => d.id === mid), d = MERIDIANS[mi];
+  if (!d || idx < 0 || idx >= d.points.length) return { err: "Huyệt không hợp lệ" };
+  if (s.char.lv < d.reqLv) return { err: `${d.name} mở ở cấp ${d.reqLv} (bạn cấp ${s.char.lv})` };
+  if (m.pts[mid + ":" + idx]) return { err: "Huyệt đã mở" };
+  if (idx > 0 && !m.pts[mid + ":" + (idx - 1)]) return { err: `Phải mở huyệt ${d.points[idx - 1]} trước` };
+  const c = meridianPointCost(mi, idx);
+  if (s.char.gold < c.gold) return { err: `Không đủ bạc: cần ⚪${c.gold.toLocaleString("vi-VN")}` };
+  if (count("linhdan") < c.linhdan) return { err: `Thiếu Linh Đan (nội lực): cần ×${c.linhdan}, có ×${count("linhdan")}` };
+  addGold(-c.gold); useItem("linhdan", c.linhdan); m.pts[mid + ":" + idx] = true; save();
+  return { ok: true, cost: c, full: d.points.every((_, i) => m.pts[mid + ":" + i]) };
+}
+export function upgradeChankinh() {
+  const s = load(); ensureV21(s); const m = s.v21.meridian, lv = m.chankinh || 1;
+  if (lv >= 200) return { err: "Chân Kinh đã cấp 200 tối đa" };
+  const c = chankinhCost(lv);
+  if (s.char.gold < c.gold) return { err: `Không đủ bạc: cần ⚪${c.gold.toLocaleString("vi-VN")}` };
+  if (count("linhdan") < c.linhdan) return { err: `Thiếu Linh Đan: cần ×${c.linhdan}, có ×${count("linhdan")}` };
+  addGold(-c.gold); useItem("linhdan", c.linhdan); m.chankinh = lv + 1; save();
+  return { ok: true, lv: m.chankinh, cost: c };
+}
+
+/* ===== v2.1b TRÙNG SINH ĐỆ TỬ CẤP 200 (mốc 1→10) =====
+   Điều kiện duy nhất cấp 200 vì bản chất trùng sinh. Về cấp 1, GIỮ phẩm/sao/kỹ năng/AOE/Buff/
+   trang bị/bí kíp/danh hiệu; HỆ SỐ THUỘC TÍNH NỀN NHÂN GẤP NHIỀU LẦN theo RB_MULT
+   (1 lần ×2, 2 ×3,5, 3 ×5,5, 5 ×11, 10 ×42 — không trần cứng) + 100 điểm thuộc tính tự do/lần
+   cộng tay Công/Máu/Thủ/Tốc/Bạo/Né; exp nhận +50%/lần nên lên cấp lại nhanh hơn. Không mất đồ. */
+export const REBIRTH_MAX = 10;
+/** hệ số thuộc tính nền theo số lần trùng sinh: gấp nhiều lần, tới 10 lần = ×42 (không trần cứng) */
+export const RB_MULT = [1, 2, 3.5, 5.5, 8, 11, 15, 20, 26, 33, 42];
+export const RB_APT_PER = 100; // điểm thuộc tính tự do nhận mỗi lần trùng sinh
+export const aptFree = (my) => (my.rb || 0) * RB_APT_PER - Object.values(my.apt || {}).reduce((a, b) => a + b, 0);
+export function allocateApt(id, key, n = 1) {
+  const s = load(), my = s.heroes?.[id];
+  if (!my || !["atk", "hp", "def", "spd", "crit", "dodge"].includes(key)) return { err: "Thuộc tính không hợp lệ" };
+  if (n > 0 && aptFree(my) < n) return { err: `Không đủ điểm tự do (còn ${aptFree(my)})` };
+  my.apt ||= {}; my.apt[key] = Math.max(0, (my.apt[key] || 0) + n); save();
+  return { ok: true, apt: my.apt, free: aptFree(my) };
+}
+export function resetApt(id) { const s = load(), my = s.heroes?.[id]; if (!my) return { err: "Không tìm thấy đệ tử" };
+  my.apt = {}; save(); return { ok: true, free: aptFree(my) }; }
+export function rebirthHero(id) {
+  const s = load(); ensureV21(s); const my = s.heroes?.[id];
+  if (!my) return { err: "Không tìm thấy đệ tử" };
+  if ((my.rb || 0) >= REBIRTH_MAX) return { err: "Đã trùng sinh tối đa 10 lần" };
+  if (my.lv < 200) return { err: `Trùng sinh cần đệ tử cấp 200 (đang cấp ${my.lv})` };
+  my.rb = (my.rb || 0) + 1; my.lv = 1; my.exp = 0; my.apt ||= {}; s.v21.rebirth.total++; save();
+  return { ok: true, rb: my.rb, mul: RB_MULT[my.rb], aptGain: RB_APT_PER, name: HERO[id]?.name };
+}

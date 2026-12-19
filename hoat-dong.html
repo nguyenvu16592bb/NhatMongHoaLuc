@@ -14,6 +14,7 @@ const scr = mountShell({ nav: "hdong" }); const S = load(); const W = ensureWar(
 S.kiemmo ||= { n: 0, last: "" };
 const V21 = v21(S);
 scr.innerHTML = `<div id="hd">
+  <a class="act" href="online.html"><div class="ic">🌐</div><div><h3>Online Người Thật</h3><p>Vào thẳng bằng nhân vật hiện có, không đăng nhập/mật khẩu. Thành chính 32 người thật/phòng, chat/PK/chợ/bang/arena qua máy chủ; chưa nối được máy chủ thì offline mô phỏng.</p></div><div class="st">v2.2</div></a>
   <a class="act" href="hoa-son.html"><div class="ic">🗡️</div><div><h3>Hoa Sơn Luận Kiếm</h3><p>Leo 30 tầng đỉnh Hoa Sơn, boss Ngũ Tuyệt tầng 10/20/30, Kiếm Ý nâng kỹ năng luận kiếm, trang bị Thông Thiên.</p></div><div class="st">tầng ${V21.hoason.best}/30${S.char.lv < hsReqLv(Math.min(30, V21.hoason.best + 1)) ? `<br>cấp ${hsReqLv(Math.min(30, V21.hoason.best + 1))}` : ""}</div></a>
   <a class="act" href="tan-lang.html"><div class="ic">🏺</div><div><h3>Tần Thủy Hoàng Lăng</h3><p>6 khu × 3 độ khó, bẫy cơ quan chọn đường, boss Tần Thủy Hoàng, rơi Thông Thiên/Cố Sơn SR/SR+/SSS.</p></div><div class="st">${V21.tanlang.day === day ? Math.max(0, TL_RUNS_DAY + V21.tanlang.buys - V21.tanlang.runs) : TL_RUNS_DAY} lượt hôm nay</div></a>
   <a class="act" href="thuong-hoi.html"><div class="ic">🧧</div><div><h3>Nhiệm Vụ Thương Hội</h3><p>Giao thương giữa các thành, giá biến động theo ngày, nâng xe hàng/kho/thương đội, rơi trang bị Cố Sơn.</p></div><div class="st">cấp thương hội ${V21.thuonghoi.lv}/10<br>${V21.thuonghoi.total} đơn đã giao</div></a>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nhất Mộng Hoa Lục · Online người thật</title><link rel="stylesheet" href="css/mvl.css">
+<style>#on{position:absolute;inset:0;background:linear-gradient(#bfe8f0,#e8f4f0 40%,#a8d0d8);overflow-y:auto;padding:6px}
+.opt{display:flex;align-items:center;gap:8px;margin:6px 0;padding:8px 10px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(90deg,#e8d0a0,#d8b070);color:#4a2a00;font:700 12.5px "Noto Serif",serif}
+.opt .grow{min-width:0}.opt input{flex:1;min-width:0;height:30px;border:1px solid #a07a3a;border-radius:4px;padding:0 8px}</style></head><body>
+<script type="module">
+import { mountShell, $, toast, fmt } from "./js/shell.js";
+import { load } from "./js/state.js";
+import { OnlineClient, charSummary, sectName, savedServerUrl, setServerUrl,
+  serverHttpBase, onlineOff, setOnlineOff } from "./js/online.js";
+const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char, sum = charSummary(S);
+scr.innerHTML = `<div id="on">
+  <div class="opt"><span class="grow">🌐 <b>Online người thật</b><br>
+    <small>Vào thẳng bằng nhân vật hiện có — <b>không đăng ký, không đăng nhập, không mật khẩu</b>.
+    Máy tự sinh mã thiết bị ẩn danh, máy chủ chỉ lưu bản băm. Khi nối được máy chủ, thành chính hiện
+    người thật (phòng tối đa 32 người) thay người mô phỏng; chat/PK/chợ/bang/arena là thật qua máy chủ.</small></span></div>
+  <div class="opt"><span class="grow">Nhân vật: <b>${C.name}</b> · Cấp ${C.lv} · ${sectName(C.sect)} · lực chiến ${fmt(sum.power)}<br>
+    <small id="status">⚪ Offline · người mô phỏng</small></span>
+    <button class="btn sm" id="toggle"></button></div>
+  <div class="opt"><span class="grow">Địa chỉ máy chủ<br>
+    <small>Để trống = cùng địa chỉ đang mở game (khi chạy qua máy chủ). Mở bằng GitHub Pages/file thì nhập địa chỉ máy chủ, VD https://ten-may-chu.example.com</small></span></div>
+  <div class="opt"><input id="srv" placeholder="Để trống = cùng origin" value="${savedServerUrl()}">
+    <button class="btn sm" id="saveSrv">Lưu + thử nối</button></div>
+  <div class="opt"><span class="grow" id="detail"><small>Đang kiểm tra máy chủ…</small></span></div>
+  <div class="opt"><span class="grow">🏯 Vào thành chính gặp người thật</span>
+    <a class="btn sm" href="thanh-chinh.html">Vào thành</a></div>
+  <div class="opt"><span class="grow">⚠️ Giới hạn danh tính ẩn danh<br>
+    <small>Không có mật khẩu nên <b>mất máy hoặc xóa dữ liệu trình duyệt là mất danh tính online</b>
+    (bạc/KNB/túi online/bang gắn với mã thiết bị, không khôi phục được). Save offline trên máy vẫn nguyên,
+    không bị ghi đè. Máy chủ online hiện <b>chưa triển khai</b> — bản này chạy local để kiểm thử,
+    điện thoại chưa vào online từ xa được cho tới khi triển khai (xem README mục Online v2.2 trong gói game).</small></span></div>
+</div>`;
+const client = new OnlineClient();
+const draw = () => {
+  $("#status").textContent = client.statusText();
+  $("#toggle").textContent = onlineOff() ? "Bật online" : client.isOnline ? "Ngắt kết nối" : "Thử nối";
+  const me = client.me;
+  $("#detail").innerHTML = me
+    ? `<small>🟢 Đã nối máy chủ ${serverHttpBase()} · Phòng ${client.room} · ${client.online} người thật đang online<br>
+       Ví online: ⚪ ${fmt(me.gold)} bạc · 🔶 ${fmt(me.knb)} KNB · điểm PK ${me.pkPoints}${me.guild ? ` · bang ${me.guild}` : ""}</small>`
+    : `<small>${onlineOff() ? "Online đang tắt — thành chính hiện người mô phỏng."
+        : serverHttpBase() ? `Chưa nối được máy chủ ${serverHttpBase()} (máy chủ chưa chạy/chưa triển khai) — vẫn chơi offline với người mô phỏng.`
+        : "Chưa có địa chỉ máy chủ — nhập ở trên, hoặc mở game qua máy chủ."}</small>`;
+};
+client.on("state", draw);
+client.on("welcome", draw); client.on("online_list", draw); client.on("me_update", draw);
+$("#toggle").onclick = async () => {
+  if (onlineOff()) { setOnlineOff(false); toast("Đã bật online, đang nối…"); await client.connect(); }
+  else if (client.isOnline) { client.disconnect(); toast("Đã ngắt kết nối online (vào thành chính sẽ tự nối lại; muốn tắt hẳn thì bấm Tắt online)"); }
+  else { toast("Đang thử nối máy chủ…"); const ok = await client.connect(); if (!ok) toast("Chưa nối được máy chủ — vẫn offline mô phỏng"); }
+  draw();
+};
+$("#saveSrv").onclick = async () => {
+  setServerUrl($("#srv").value); setOnlineOff(false);
+  client.disconnect(); client.everOnline = false;
+  toast("Đã lưu địa chỉ máy chủ, đang thử nối…");
+  const ok = await client.connect();
+  toast(ok ? "🟢 Đã nối máy chủ online người thật" : "Chưa nối được máy chủ ở địa chỉ này");
+  draw();
+};
+// nút tắt hẳn online (không tự nối khi vào thành chính)
+const offRow = document.createElement("div"); offRow.className = "opt";
+offRow.innerHTML = `<span class="grow">Tự nối online khi vào thành chính</span><button class="btn sm" id="autoB"></button>`;
+$("#on").appendChild(offRow);
+const drawAuto = () => { $("#autoB").textContent = onlineOff() ? "Đang tắt" : "Đang bật"; };
+$("#autoB").onclick = () => { setOnlineOff(!onlineOff()); if (onlineOff()) client.disconnect(); drawAuto(); draw(); };
+drawAuto(); draw();
+if (!onlineOff()) client.connect().then(draw);
+window.ONLINE_PAGE = client;
+</script></body></html>

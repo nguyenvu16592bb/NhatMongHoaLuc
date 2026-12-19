@@ -180,12 +180,15 @@ export class World {
     // v2.1.2 chống đen màn hình (điện thoại thật Mali-G57): canvas nền trời, không alpha đen;
     // mất WebGL context (GPU hết bộ nhớ khi đông người/model) thì tự tải lại 1 lần ở mức nhẹ hơn.
     this.cv.style.background = "linear-gradient(#8fb6cc,#c8d8c8)";
+    // v2.2 (user chốt): mất context thì KHÔNG hiện chữ/bảng khôi phục — giữ nền sáng
+    // và tự tải lại im lặng, người chơi chỉ thấy map hiện lại luôn. Tối đa 2 lần,
+    // lần vào lại giảm người mô phỏng (mvl_ctxlost_t) cho nhẹ GPU.
     this.cv.addEventListener("webglcontextlost", (e) => { e.preventDefault();
       try { const n = +(sessionStorage.getItem("mvl_ctxlost") || 0);
         if (n < 2) { sessionStorage.setItem("mvl_ctxlost", String(n + 1)); sessionStorage.setItem("mvl_ctxlost_t", String(Date.now()));
-          const d = document.createElement("div"); d.textContent = "Đang khôi phục hình ảnh…";
-          d.style.cssText = "position:absolute;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#8fb6cc;color:#123;font:700 16px sans-serif";
-          this.cv.parentElement?.appendChild(d); setTimeout(() => location.reload(), 600); } } catch {} });
+          this.cv.style.background = "linear-gradient(#8fb6cc,#c8d8c8)";
+          if (this.cv.parentElement) this.cv.parentElement.style.background = "linear-gradient(#8fb6cc,#c8d8c8)";
+          setTimeout(() => location.reload(), 150); } } catch {} });
     this.cv.addEventListener("webglcontextrestored", () => { try { location.reload(); } catch {} });
     this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: false, premultipliedAlpha: false, powerPreference: "default" } });
     this.dpr = Math.min(this.qCap, this.q.dpr, devicePixelRatio || 1); this.engine.canvas.resizeByClientSize(this.dpr);

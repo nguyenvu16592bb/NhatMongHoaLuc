@@ -1,0 +1,1 @@
+{"description":"Nhất Mộng Hoa Lục — game Galacean + máy chủ online người thật (server.js, không đăng nhập/mật khẩu)","engines":{"node":">=18"},"main":"server.js","name":"nhat-mong-hoa-luc","private":true,"scripts":{"start":"node server.js"},"version":"2.2.0"}

@@ -28,8 +28,8 @@ scr.innerHTML = `<div id="on">
   <div class="opt"><span class="grow">⚠️ Giới hạn danh tính ẩn danh<br>
     <small>Không có mật khẩu nên <b>mất máy hoặc xóa dữ liệu trình duyệt là mất danh tính online</b>
     (bạc/KNB/túi online/bang gắn với mã thiết bị, không khôi phục được). Save offline trên máy vẫn nguyên,
-    không bị ghi đè. Máy chủ online hiện <b>chưa triển khai</b> — bản này chạy local để kiểm thử,
-    điện thoại chưa vào online từ xa được cho tới khi triển khai (xem README mục Online v2.2 trong gói game).</small></span></div>
+    không bị ghi đè. Máy chủ online đã triển khai tại <b>nhatmonghoaluc-production.up.railway.app</b> —
+    mở game từ GitHub Pages hay từ máy chủ đều tự nối vào thành chính người thật.</small></span></div>
 </div>`;
 const client = new OnlineClient();
 const draw = () => {
@@ -40,7 +40,7 @@ const draw = () => {
     ? `<small>🟢 Đã nối máy chủ ${serverHttpBase()} · Phòng ${client.room} · ${client.online} người thật đang online<br>
        Ví online: ⚪ ${fmt(me.gold)} bạc · 🔶 ${fmt(me.knb)} KNB · điểm PK ${me.pkPoints}${me.guild ? ` · bang ${me.guild}` : ""}</small>`
     : `<small>${onlineOff() ? "Online đang tắt — thành chính hiện người mô phỏng."
-        : serverHttpBase() ? `Chưa nối được máy chủ ${serverHttpBase()} (máy chủ chưa chạy/chưa triển khai) — vẫn chơi offline với người mô phỏng.`
+        : serverHttpBase() ? `Chưa nối được máy chủ ${serverHttpBase()} (máy chủ đang ngủ/khởi động lại, thử lại sau ít phút) — vẫn chơi offline với người mô phỏng.`
         : "Chưa có địa chỉ máy chủ — nhập ở trên, hoặc mở game qua máy chủ."}</small>`;
 };
 client.on("state", draw);

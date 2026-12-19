@@ -1,8 +1,9 @@
 // v2.2 Online người thật — KHÔNG đăng ký/đăng nhập/mật khẩu.
 // Vào thẳng bằng nhân vật hiện có + mã thiết bị ẩn danh tự sinh lưu local
 // (máy chủ chỉ lưu bản băm). Tự nối nền khi vào thành chính: máy chủ cùng origin
-// hoặc địa chỉ đã lưu trong Cài đặt/trang online.html. Không nối được (Pages/file,
-// máy chủ chưa triển khai) thì chơi offline như cũ, người quanh thành là mô phỏng.
+// hoặc địa chỉ đã lưu trong Cài đặt/trang online.html. Mở từ GitHub Pages/file thì
+// mặc định nối máy chủ Railway đã triển khai. Không nối được thì chơi offline
+// như cũ, người quanh thành là mô phỏng.
 // Save offline (localStorage) không bị ghi đè: bạc/KNB/túi online là ví riêng phía server.
 import { load, power, heroStats } from "./state.js";
 import { SECT, TITLES, ITEMS } from "./data.js";
@@ -26,11 +27,15 @@ export function setServerUrl(u) {
   try { u ? localStorage.setItem(K_SERVER, u.trim()) : localStorage.removeItem(K_SERVER); } catch {}
 }
 /** Địa chỉ HTTP của máy chủ: đã lưu trong Cài đặt, hoặc cùng origin khi chạy qua server. */
+export const DEFAULT_SERVER = "https://nhatmonghoaluc-production.up.railway.app";
 export function serverHttpBase() {
   const saved = savedServerUrl();
   if (saved) return saved.replace(/\/+$/, "");
-  if (location.protocol === "http:" || location.protocol === "https:") return location.origin;
-  return "";
+  // Mở từ chính máy chủ (Railway/localhost) thì cùng origin;
+  // mở từ GitHub Pages hoặc file thì mặc định nối máy chủ Railway đã triển khai.
+  if ((location.protocol === "http:" || location.protocol === "https:")
+      && !location.hostname.endsWith(".github.io")) return location.origin;
+  return DEFAULT_SERVER;
 }
 export function serverWsUrl() {
   const base = serverHttpBase(); if (!base) return "";
@@ -292,7 +297,7 @@ export function mountCityOnline(ctx) {
       const r = await paper(`<div class="small"><b>${client.statusText()}</b><br><br>
         Online người thật: vào thẳng bằng nhân vật <b>${esc(S.char.name)}</b>, không đăng ký/đăng nhập/mật khẩu.
         Khi nối được máy chủ, thành chính hiện người thật thay người mô phỏng, chat/PK/chợ/bang/arena là thật.<br>
-        ${onlineOff() ? "Online đang <b>tắt</b> trong Cài đặt." : serverHttpBase() ? `Máy chủ: ${esc(serverHttpBase())} — chưa nối được (máy chủ chưa triển khai hoặc chưa chạy).` : "Chưa có địa chỉ máy chủ (mở bằng file thì nhập địa chỉ trong Cài đặt)."}</div>`,
+        ${onlineOff() ? "Online đang <b>tắt</b> trong Cài đặt." : serverHttpBase() ? `Máy chủ: ${esc(serverHttpBase())} — chưa nối được (máy chủ đang ngủ/khởi động lại, thử lại sau ít phút).` : "Chưa nối được máy chủ mặc định."}</div>`,
         [["Đóng", "red", 0], ["🔄 Thử nối lại", "", "retry"], ["⚙️ Cài đặt máy chủ", "blue", "settings"]], "🌐 Online người thật");
       if (r === "retry") { setOnlineOff(false); client.connect(); }
       if (r === "settings") location.href = "online.html";

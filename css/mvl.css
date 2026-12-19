@@ -142,3 +142,36 @@ html.lowq .por.q6{animation:none}
   .goldrow{margin:5px 4px;padding:5px 6px;gap:6px}
   .ptitle{font-size:18px}
 }
+
+/* v2.3.2 bản PC: khung rộng dùng màn hình lớn, nền hai bên trang trí võ hiệp thay đen trống.
+   Điện thoại (<900px) giữ nguyên trọn bề ngang như v2.3.1. */
+#bgBlur{background:linear-gradient(180deg,#1a2a3acc,#0a141acc),url("../assets/bg/city_quangtruong.jpg") center/cover no-repeat;filter:blur(5px) brightness(.62) saturate(1.05)}
+#ticker span{animation-duration:22s}
+@keyframes tick{to{transform:translateX(calc(-100% - 100vw))}}
+.por,#tbAva{background-position:50% 16%!important}
+@media (min-width:900px){
+  html,body{font-size:14px}
+  #bgBlur::before,#bgBlur::after{content:"Nhất Mộng Hoa Lục · Giang Hồ Ký Sự";position:absolute;top:50%;writing-mode:vertical-rl;
+    font:700 italic 26px "Noto Serif",serif;letter-spacing:8px;color:#ffd66a99;text-shadow:0 2px 8px #000;transform:translateY(-50%)}
+  #bgBlur::before{left:26px}#bgBlur::after{right:26px}
+  #app{width:min(1240px,96vw);max-width:1240px;border-left:2px solid #c8a05a;border-right:2px solid #c8a05a;box-shadow:0 0 60px #000c}
+  #ticker{height:20px;font-size:12.5px}#ticker span{top:2px;animation-duration:30s}
+  #topbar{top:20px;height:52px;padding:0 14px;gap:12px}
+  #tbAva{width:48px;height:48px}#tbName{font-size:15px}
+  #tbRes{flex-direction:row;align-items:center;gap:10px;font-size:13px}
+  #screen{top:72px;bottom:96px}
+  #sub{bottom:62px;height:34px;padding:0 8px;gap:6px}
+  #sub a{flex:1 1 0;height:28px;font-size:12.5px;padding:0 8px}
+  #nav{height:62px;padding:0 24px 4px}
+  #nav a .ic{font-size:30px;line-height:34px}#nav a .lb{font-size:13px}
+  .mvmodal .paper{max-width:560px}
+  #guide{left:28px;bottom:126px}#guide .say{width:250px!important;font-size:13px}
+  #rightIcons{right:12px;top:52px;gap:8px}
+  #rightIcons a{width:42px;height:42px;font-size:21px}
+  /* nội dung danh sách/thẻ căn giữa bề rộng đọc thoải mái, không kéo giãn hết 1240px */
+  #screen .scroll>*,#screen .war>*,#screen #bh>*,#screen #cm>*{max-width:1020px;margin-left:auto;margin-right:auto}
+  #screen .war{padding:14px 18px}
+  .btn{height:34px;font-size:13.5px;padding:0 18px}.btn.sm{height:28px;font-size:12.5px}
+  .ptitle{font-size:23px}
+}
+@media (min-width:900px) and (max-width:1100px){#bgBlur::before,#bgBlur::after{display:none}}

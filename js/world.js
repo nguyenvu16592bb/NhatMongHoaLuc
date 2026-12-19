@@ -755,7 +755,12 @@ export class World {
       if (a.lazyModel && !a.model) { if (a.ui.style.display !== "none") a.ui.style.display = "none"; continue; }
       const far = this.player ? a.dist(this.player) > this.q.far : false; const s = far ? null : this.project(a.x, a.y + a.h + 0.35, a.z);
       if (!s || s.x < -60 || s.y < -40 || s.x > W + 60 || s.y > H + 40 || (a.dead && a.team !== "p")) { if (a.ui.style.display !== "none") a.ui.style.display = "none"; continue; }
-      a.ui.style.display = ""; a.ui.style.transform = `translate(${s.x | 0}px,${s.y | 0}px) translate(-50%,-100%)`;
+      a.ui.style.display = "";
+      // v2.3.2 nhãn tên không bị cắt mép/cột icon phải che: kẹp tâm nhãn trong khung, chừa cột icon phải 48px
+      if (!a._uiW || a.ui.offsetWidth > a._uiW) a._uiW = a.ui.offsetWidth || 80;
+      const half = Math.min(a._uiW / 2, Math.max(30, W / 2 - 52));
+      const lx = Math.max(half + 4, Math.min(W - half - 48, s.x)), ly = Math.max(26, Math.min(H - 6, s.y));
+      a.ui.style.transform = `translate(${lx | 0}px,${ly | 0}px) translate(-50%,-100%)`;
       if (a.uiBar) { const bw = Math.round(a.hp / a.maxHp * 200) / 2; if (a._bw !== bw) { a._bw = bw; a.uiBar.style.width = bw + "%"; } a.ui.classList.toggle("hurt", a.hp < a.maxHp || this.target === a); a.ui.classList.toggle("sel", this.target === a); } }
   }
   /** số sát thương bay lên kiểu video: nhiều đòn liên tiếp xếp chồng thành cột, bạo kích to vàng, máu hồi xanh, "Né" */

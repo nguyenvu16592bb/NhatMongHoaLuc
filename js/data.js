@@ -1,5 +1,5 @@
 // Dữ liệu tĩnh của Nhất Mộng Hoa Lục (prototype, tên cũ Mộng Võ Lâm). Mọi trang đều import file này.
-export const GAME = { name: "Nhất Mộng Hoa Lục", publisher: "SohaGame (prototype)", version: "2.0" };
+export const GAME = { name: "Nhất Mộng Hoa Lục", publisher: "SohaGame (prototype)", version: "2.3.2" };
 
 /* ---------------------------------------------------------------- MÁY CHỦ */
 export const SERVERS = [

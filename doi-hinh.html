@@ -9,7 +9,7 @@
    không tràn ngang/cắt nửa ô như ảnh user; nhân vật thu nhỏ tia sáng xoay như cũ cân giữa */
 #teamRow{display:flex;gap:4px;padding:6px 4px 0;align-items:center;position:relative;z-index:2}
 #teamRow .arr{flex:none;color:#ffd66a;font-size:14px}
-#teamRow .por{flex:1 1 0;width:auto;min-width:0;height:auto;aspect-ratio:1;max-height:54px;cursor:pointer}#teamRow .por.sel{border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}
+#teamRow{justify-content:center}#teamRow .por{flex:1 1 0;width:auto;min-width:0;max-width:60px;height:auto;aspect-ratio:1;cursor:pointer;background-position:50% 14%}#teamRow .por.sel{border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}
 #teamRow .q{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font:900 clamp(20px,7vw,28px) serif;color:#fff;text-shadow:0 2px 0 #8a5a0a}
 #teamRow .lk{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font-size:clamp(17px,6vw,24px)}
 #mid{flex:1;min-height:190px;position:relative;overflow:hidden}
@@ -36,12 +36,20 @@
 #acts .btn{flex:1 1 28%;min-width:0;padding:0 2px;font-size:clamp(9.5px,2.9vw,11.5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #acts #aAutoEq{flex:1.9 1 42%}#acts #aLv{flex:1.2 1 32%}#acts #aList,#acts a.btn{flex:.75 1 20%}
 #reserveRow{display:flex;gap:4px;padding:4px 4px 0;align-items:center;position:relative;z-index:2}
-#reserveRow .por{flex:1 1 0;width:auto;min-width:0;height:auto;aspect-ratio:1;max-height:44px;cursor:pointer;position:relative}#reserveRow .por.sel{border-color:#3affc8;box-shadow:0 0 8px #3affc8}
+#reserveRow{justify-content:center;padding-left:6px}#reserveRow .por{flex:1 1 0;width:auto;min-width:0;max-width:52px;height:auto;aspect-ratio:1;cursor:pointer;position:relative;background-position:50% 14%}#reserveRow .por.sel{border-color:#3affc8;box-shadow:0 0 8px #3affc8}
 #reserveRow .q{background:linear-gradient(#7ad8c8,#1a8a7a);display:flex;align-items:center;justify-content:center;font:900 clamp(17px,6vw,22px) serif;color:#fff;text-shadow:0 2px 0 #0a4a3a}
 #reserveRow .rm{position:absolute;right:-4px;top:-6px;width:17px;height:17px;border-radius:50%;border:1px solid #fff;background:#c8200e;color:#fff;font:900 11px/15px sans-serif;text-align:center;z-index:3}
-#reserveRow .lbl{flex:0 1 54px;min-width:0;color:#d8fff4;font:800 10.5px "Noto Serif",serif;text-shadow:0 1px 2px #000;line-height:1.25}
+#reserveRow .lbl{flex:0 0 60px;min-width:60px;padding-left:2px;white-space:normal;color:#d8fff4;font:800 10.5px "Noto Serif",serif;text-shadow:0 1px 2px #000;line-height:1.25}
 @media (max-width:370px){#hname .n{font-size:12.5px}#hname .stars{font-size:11px!important}}
-</style></head><body>
+@media (min-width:900px){
+ #teamRow,#reserveRow{max-width:760px;margin:0 auto;width:100%}
+ #teamRow .por{max-width:72px}#reserveRow .lbl{flex-basis:80px;min-width:80px;font-size:12.5px}#reserveRow .por{max-width:60px}
+ #v3{left:50%;right:auto;width:min(62%,680px);transform:translateX(-50%)}
+ .col.l{left:max(10px,calc(50% - 390px))}.col.r{right:max(10px,calc(50% - 390px))}
+ .slotb{width:52px;height:52px;font-size:28px}
+ #stats,#acts{max-width:980px;margin-left:auto;margin-right:auto;width:calc(100% - 16px)}
+ #stats .sum{font-size:13px}#acts .btn{font-size:13px;height:36px}
+}</style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
 import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, qColor, rewardPopup, refreshTop } from "./js/shell.js";

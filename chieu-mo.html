@@ -7,11 +7,11 @@
 #pavil::after{content:"Phục Hổ Lâu";position:absolute;left:50%;top:34%;transform:translateX(-50%);font:700 italic 22px "Noto Serif",serif;color:#fff;text-shadow:0 2px 4px #000}
 #pool{margin:6px;padding:8px;color:#f0e0c0}
 #pool .rates{display:flex;gap:5px;margin:6px 0}
-#pool .rate{flex:1;text-align:center;border-radius:6px;padding:5px 2px;color:#fff;font:800 12px "Noto Serif",serif;text-shadow:0 1px 2px #000}
+#pool .rate{flex:1;min-width:0;text-align:center;border-radius:6px;padding:6px 2px;color:#fff;font:800 13px/1.3 "Noto Serif",serif;text-shadow:0 1px 2px #000;white-space:nowrap}
 .payrow{display:flex;gap:5px;margin:6px 0;flex-wrap:wrap;align-items:center}
 .payrow .chip{border:2px solid #a07a3a;background:#2a1a0e;color:#d8c8a0;border-radius:14px;padding:3px 10px;font:700 12px "Noto Serif",serif;cursor:pointer}
 .payrow .chip.on{background:linear-gradient(#ffe9a0,#e8b84a);color:#4a2a00}
-.rollrow{display:flex;gap:6px}.rollrow .btn{flex:1;height:40px;font-size:14px}
+.rollrow{display:flex;gap:6px}.rollrow .btn{flex:1 1 0;min-width:0;height:auto;min-height:48px;font-size:14px;line-height:1.2;padding:6px 4px;white-space:normal}.rollrow .btn small{display:block;font-size:12px;margin-top:2px;white-space:nowrap}
 #rgrid .rcard{width:62px;text-align:center;color:#fff;font-size:10px}
 #rgrid .rcard .por{width:52px;height:52px;margin:0 auto}
 #rgrid .rcard.flip{animation:rcflip .5s both}
@@ -22,8 +22,8 @@
 .cd .sil{font-size:64px;line-height:90px;filter:brightness(0) drop-shadow(0 0 6px #7ff0ff);opacity:.85}
 .cd .sil.q2{filter:brightness(0) drop-shadow(0 0 8px #c06bff)}.cd .sil.q3{filter:brightness(0) drop-shadow(0 0 8px #ffa23a)}
 .cd .qm{position:absolute;left:0;right:0;top:34px;font:900 40px serif;color:#e8f8ff;text-shadow:0 0 8px #000}
-.cd .tt{font:700 11px "Noto Serif",serif;color:#ffe9b0}.tier{display:inline-block;width:20px;height:20px;border-radius:50%;font:700 9px/20px sans-serif;color:#fff;margin:2px 1px}
-.cd .fr{font-size:10.5px;color:#fff;min-height:28px}.cd .btn{margin-top:4px;min-width:0;width:100%}
+.cd .tt{font:700 11px "Noto Serif",serif;color:#ffe9b0}.tier{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:22px;padding:0 8px;border-radius:11px;font:800 11px/22px sans-serif;color:#fff;margin:3px 2px;white-space:nowrap;text-shadow:0 1px 2px #000}
+.cd .fr{font-size:12px;line-height:1.35;color:#fff;min-height:34px}.cd .btn{margin-top:4px;min-width:0;width:100%}
 #reveal{position:absolute;inset:0;z-index:70;display:none;background:radial-gradient(ellipse at 50% 40%,#2a3a6a,#0a0e1e 60%,#020308)}
 #reveal::before{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 20%,#fff,transparent),radial-gradient(2px 2px at 40% 70%,#aef,transparent),radial-gradient(1px 1px at 85% 60%,#fff,transparent),radial-gradient(1px 1px at 10% 80%,#fff,transparent);background-size:200px 200px;opacity:.8}
 #rv3{position:absolute;left:0;right:0;top:8%;height:58%;width:100%}#ovR{display:none}
@@ -31,7 +31,13 @@
 #rq{position:absolute;left:0;right:0;top:56%;text-align:center;padding:0 8px}
 #rgrid{position:absolute;left:0;right:0;top:61%;max-height:29%;overflow-y:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 24px}#rgrid .por{width:52px;height:52px}
 #rok{position:absolute;left:50%;bottom:6%;transform:translateX(-50%)}
-</style></head><body>
+#pool .small{font-size:12.5px;line-height:1.55}
+.cd .tt{font-size:12.5px}
+@media (min-width:900px){
+ #pool,.cards{max-width:1020px;margin-left:auto;margin-right:auto}
+ #pavil{height:150px}.cd{padding:12px 10px 10px}.cd .sil{font-size:84px;line-height:110px}
+ #pool .small{font-size:13.5px}
+}</style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
 import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, qColor, refreshTop } from "./js/shell.js";

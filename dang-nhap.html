@@ -9,11 +9,11 @@
 .box input{width:100%;height:34px;margin:4px 0;border-radius:4px;border:1px solid #8a6a3a;background:#f8f0e0;padding:0 10px;font-size:14px}
 .sv{display:flex;align-items:center;gap:6px;background:#3a2a1a;border:1px solid #8a6a3a;border-radius:4px;padding:7px 10px;margin:6px 0;cursor:pointer;color:#ffe9b0;font:700 13px "Noto Serif",serif}
 .sv .dot{width:9px;height:9px;border-radius:50%;background:#3fbf8f}.sv.hot .dot{background:#ff4a2a}.sv em{margin-left:auto;font-style:normal;font-size:11px;color:#ff8a5a}
-.ver{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:11px;color:#fff8}</style></head><body>
+.ver{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:11px;color:#fff8}@media (min-width:900px){.box{left:50%;right:auto;width:min(520px,90%);transform:translateX(-50%)}.logo{font-size:64px;top:9%}}</style></head><body>
 <div id="bgBlur"></div><div id="app"><div id="ink"></div><div class="logo">Nhất Mộng Hoa Lục<small>MỘNG MINH CHỦ · PROTOTYPE</small></div>
 <div class="box" id="b1"><input id="acc" placeholder="Tài khoản" maxlength="20"><input id="pw" type="password" placeholder="Mật khẩu (chỉ minh hoạ, không lưu)"><div class="row mt" style="justify-content:space-between"><button class="btn" id="login">Đăng Nhập</button><button class="btn blue" id="guest">Chơi ngay</button></div></div>
 <div class="box" id="b2" style="display:none"><div class="row"><b class="goldtx grow" id="who"></b><button class="btn red sm" id="out">Đổi TK</button></div><div id="svs"></div><div class="center mt"><button class="btn" id="enter" style="min-width:160px;height:38px;font-size:15px">Vào game</button></div></div>
-<div class="ver">Phiên bản 1.5.1 · dữ liệu lưu trong trình duyệt · <a href="index.html" style="color:#ffd66a">Lộ trình</a></div></div>
+<div class="ver">Phiên bản 2.3.2 · dữ liệu lưu trong trình duyệt · <a href="index.html" style="color:#ffd66a">Lộ trình</a></div></div>
 <script type="module">
 import { load, save } from "./js/state.js";
 import { SERVERS } from "./js/data.js";

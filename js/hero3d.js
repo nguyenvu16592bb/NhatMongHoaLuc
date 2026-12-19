@@ -2,7 +2,7 @@
 import { World } from "./world.js";
 import { HERO } from "./data.js";
 export async function heroViewer(canvas, overlay, dist = 6.8) {
-  const w = await World.create({ canvas, overlay, shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0.62, 0.76, 0.86, 1); w.scene.fogMode = 0;
+  const w = await World.create({ canvas, overlay, shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0); // v2.3.2 trong suốt: không mảng màu trống che nền, nhân vật hiện trên nền trang w.scene.fogMode = 0;
   w.camFocus = { x: 0, z: 0, y: 0.15 }; Object.assign(w.view, { dist, pitch: 8, yaw: 0 }); w.cam.fieldOfView = 32; w.sunFollow = false; w._treeFade = () => {};
   const { Vector3 } = await import("@galacean/engine"); w.sunE.transform.setPosition(3, 6, 8); w.sunE.transform.lookAt(new Vector3(0, 1, 0)); w.scene.ambientLight.diffuseIntensity = 1;
   // v1.8.1 căn khung theo chiều cao canvas thật: nhân vật cao ~82% khung, tâm hơi trên giữa

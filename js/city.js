@@ -276,7 +276,12 @@ export function mountCity211(ctx) {
       if (dist > vd) { d.style.display = "none"; continue; }
       const s = w.project(pl.x, (w.nav.h(pl.x, pl.z) || 0) + 2.7, pl.z);
       if (s.x < -40 || s.y < 0 || s.x > W + 40 || s.y > H) { d.style.display = "none"; continue; }
-      d.style.display = ""; d.style.transform = `translate(${s.x | 0}px,${s.y | 0}px) translate(-50%,-100%)`;
+      d.style.display = "";
+      // v2.3.2 biển hiệu khu không bị cắt mép/cột icon phải che
+      if (!d._w || d.offsetWidth > d._w) d._w = d.offsetWidth || 90;
+      const half = Math.min(d._w / 2, Math.max(36, W / 2 - 56));
+      const lx = Math.max(half + 4, Math.min(W - half - 52, s.x)), ly = Math.max(30, Math.min(H - 8, s.y));
+      d.style.transform = `translate(${lx | 0}px,${ly | 0}px) translate(-50%,-100%)`;
     }
     const targets = { event: CITY_PLACES.find((p) => p.id === ev.place),
       quest: CITY_PLACES.find((p) => p.id === "phuthanh"), home: CITY_PLACES.find((p) => p.id === "tieuvien") };

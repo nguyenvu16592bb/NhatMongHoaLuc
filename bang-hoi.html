@@ -23,10 +23,13 @@ const bossSimDmg = () => Math.round(bossHpMax() * 0.35);
 function draw() {
   const el = $("#war");
   if (!S.guild) {
+    const noTabs = [["tong", "🏯 Tổng quan"], ["chien", "⚔️ Bang Chiến"], ["boss", "👹 Boss bang"], ["kynang", "📜 Kỹ năng"]];
     el.innerHTML = `<div class="hd2">🏯 Bang Hội</div>
-    <div class="card"><h3>Chưa có bang — chưa đánh được Bang Chiến / Công Thành</h3>
-    Gia nhập một bang mô phỏng bên dưới (vào ngay) hoặc lập bang riêng tốn 10.000 ⚪. Có bang mới mở tab <b>Bang Chiến</b>,
-    boss bang và kỹ năng chiến bang. Bang địch/thành viên là <b>mô phỏng local</b>, trận của bạn đánh thật bằng đội hình 6 + dự bị 6.</div>
+    <div class="tabs2">${noTabs.map(([k, n]) => `<button data-notab="${k}" class="${tab === k ? "on" : ""}">${n}</button>`).join("")}</div>
+    <div class="card" id="noGuildCard"><h3>${tab === "chien" ? "⚔️ Bang Chiến — cần có bang mới tham chiến" : tab === "boss" ? "👹 Boss bang — cần có bang mới đánh boss" : tab === "kynang" ? "📜 Kỹ năng chiến bang — cần có bang mới học" : "Chưa có bang — chưa đánh được Bang Chiến / Công Thành"}</h3>
+    <b>Cốt truyện:</b> Di thư của bang chủ tiền nhiệm để lại: “Bang Chiến không phải chỗ cho kẻ độc hành. Muốn tranh điểm mùa tuần, hạ boss Thiết Giáp Ma Ngưu, học kỹ năng chiến bang — trước hết phải có một mái nhà để đồng đội đứng sau lưng.”<br>
+    <b>Điều kiện:</b> gia nhập một bang mô phỏng bên dưới (vào ngay, không điều kiện cấp) hoặc lập bang riêng tốn 10.000 ⚪. Có bang mới mở <b>Bang Chiến</b> mùa tuần, boss bang và kỹ năng chiến bang. Bang địch/thành viên là <b>mô phỏng local</b>, trận của bạn đánh thật bằng đội hình 6 + dự bị 6.
+    <div class="row2 mt"><button class="btn" id="goJoin">🏯 Chọn bang gia nhập</button><button class="btn blue" id="goMake">✍️ Lập bang riêng</button></div></div>
     ${GUILDS.map((g) => `<div class="grow2"><span class="tg">Cấp ${g.lv}</span><span class="grow">${g.name} <small>(${g.members}/${g.max}) · Bang chủ ${g.leader}</small></span><button class="btn sm" data-join="${g.id}">Xin vào</button></div>`).join("")}
     <div class="card"><div class="row2"><input id="gn" class="grow" placeholder="Tên bang mới" style="height:32px;border:2px solid #a07a3a;border-radius:4px;padding:0 8px;min-width:120px">
     <button class="btn" id="mk">Lập bang (10.000 ⚪)</button></div></div>
@@ -37,6 +40,9 @@ function draw() {
       if (C.gold < 10000) return toast("Không đủ bạc (cần 10.000 ⚪)"); addGold(-10000);
       S.guild = { id: "me", name: n, lv: 1, members: 1, max: 30, leader: C.name, power: teamPower(), role: "Bang chủ" };
       save(); refreshTop(); tab = "chien"; draw(); };
+    el.querySelectorAll("[data-notab]").forEach((b) => (b.onclick = () => { tab = b.dataset.notab; draw(); }));
+    const gj = $("#goJoin"); if (gj) gj.onclick = () => document.querySelector("[data-join]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const gm = $("#goMake"); if (gm) gm.onclick = () => { $("#gn")?.scrollIntoView({ behavior: "smooth", block: "center" }); $("#gn")?.focus(); };
     return;
   }
   const g = S.guild; S.guildSkills ||= {};

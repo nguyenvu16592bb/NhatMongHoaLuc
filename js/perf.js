@@ -4,9 +4,12 @@
 const KEY = "mvl_save_v1";
 export const PRESETS = {
   // view = bán kính hiện vật thể quanh nhân vật (mét): ngoài bán kính ẩn hẳn, KHÔNG phủ sương (v2.1.1)
-  low:  { id: "low",  name: "Thấp", dpr: 1,    shadow: false, shadowRes: "Low",    shadowDist: 26, aa: false, particles: 0.4,  npc: 3, cityNpc: 12,  hudMs: 100, treeMs: 300, far: 26, chatMs: 9000, animFar: 18, view: 30 },
-  med:  { id: "med",  name: "Vừa",  dpr: 1.25, shadow: true,  shadowRes: "Low",    shadowDist: 36, aa: true,  particles: 0.7,  npc: 6, cityNpc: 24, hudMs: 50,  treeMs: 150, far: 34, chatMs: 6000, animFar: 26, view: 40 },
-  high: { id: "high", name: "Cao",  dpr: 1.5,  shadow: true,  shadowRes: "Medium", shadowDist: 45, aa: true,  particles: 1,    npc: 10, cityNpc: 36, hudMs: 33,  treeMs: 60,  far: 42, chatMs: 4500, animFar: 40, view: 54 },
+  // v2.2.3 tối ưu thành chính: module lưới 12m (modPad = đệm kích hoạt module ngoài view),
+  // actorShow/actorCap = bán kính + trần nhân vật gắn model đồng thời (lazy spawn),
+  // lodTreeDist = xa hơn thì ẩn lớp lá phụ của cây, fpsCap Thấp 30 tránh nóng máy yếu.
+  low:  { id: "low",  name: "Thấp", dpr: 0.9,  shadow: false, shadowRes: "Low",    shadowDist: 26, aa: false, particles: 0.25, npc: 3,  cityNpc: 12, hudMs: 150, treeMs: 400, far: 24, chatMs: 12000, animFar: 16, view: 28, fpsCap: 30, modCell: 12, modPad: 4, modPerFrame: 3, actorShow: 24, actorCap: 14, actorPerFrame: 1, lodTreeDist: 15, normalMap: false, aniso: 2 },
+  med:  { id: "med",  name: "Vừa",  dpr: 1.25, shadow: true,  shadowRes: "Low",    shadowDist: 36, aa: true,  particles: 0.7,  npc: 6,  cityNpc: 24, hudMs: 50,  treeMs: 150, far: 34, chatMs: 6000,  animFar: 26, view: 40, fpsCap: 60, modCell: 12, modPad: 6, modPerFrame: 4, actorShow: 36, actorCap: 28, actorPerFrame: 2, lodTreeDist: 26, normalMap: true,  aniso: 4 },
+  high: { id: "high", name: "Cao",  dpr: 1.5,  shadow: true,  shadowRes: "Medium", shadowDist: 45, aa: true,  particles: 1,    npc: 10, cityNpc: 36, hudMs: 33,  treeMs: 60,  far: 42, chatMs: 4500,  animFar: 40, view: 54, fpsCap: 60, modCell: 12, modPad: 8, modPerFrame: 6, actorShow: 50, actorCap: 44, actorPerFrame: 3, lodTreeDist: 999, normalMap: true, aniso: 8 },
 };
 const ORDER = ["low", "med", "high"];
 export function readSettings() {
@@ -43,6 +46,8 @@ export function quality() {
   if (PRESETS[s.view]) { _q.view = PRESETS[s.view].view; _q.viewMode = s.view; } else _q.viewMode = tier;
   return _q;
 }
+/** governor đổi mức trong trận: cập nhật cache quality() để mọi nơi đọc cùng mức mới */
+export function setRuntimeQuality(q) { _q = q; return _q; }
 export function setQualityMode(mode) {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -67,7 +72,7 @@ export class FpsGovernor {
     if (this.cool > 0) return;
     const i = ORDER.indexOf(this.tier);
     // v2.1.1: ngưỡng xa nhau + chờ lâu hơn — đổi mức liên tục làm canvas/bóng dựng lại, map nhấp nháy lúc hiện lúc mất
-    if (this.fps < 24 && i > 0) { this.tier = ORDER[i - 1]; this.cool = 12; this.apply({ ...PRESETS[this.tier], mode: "auto", tier: this.tier, auto: true }); }
+    if (this.fps < 26 && i > 0) { this.tier = ORDER[i - 1]; this.cool = 12; this.apply({ ...PRESETS[this.tier], mode: "auto", tier: this.tier, auto: true }); }
     else if (this.fps > 57 && i < ORDER.length - 1 && this.tier !== detectTier()) { this.tier = ORDER[i + 1]; this.cool = 20; this.apply({ ...PRESETS[this.tier], mode: "auto", tier: this.tier, auto: true }); }
   }
 }

@@ -19,7 +19,7 @@ const ROOT = __dirname; // thư mục game (chứa index.html + server.js này)
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "online-data.json");
 const PORT = Number(process.env.PORT || 8095); // cổng cũ của máy chủ game
 const HOST = process.env.HOST || "0.0.0.0";
-const VERSION = "2.2";
+const VERSION = "2.3";
 const ROOM_CAP = 32;                       // tối đa 32 người thật/phòng thành chính
 const SAFE = { x: -4, z: 0, r: 6 };       // khu an toàn trung tâm: trong này không PK
 const PK_RANGE = 16, PK_COOLDOWN_MS = 30000, PK_CHALLENGE_TTL_MS = 30000;

@@ -20,9 +20,9 @@
 import { mountShell, $, fmt, toast, paper, guide, clearGuide, por, showLoading, rewardPopup, recruitReady } from "./js/shell.js";
 import { quality } from "./js/perf.js";
 import { load, save, grant } from "./js/state.js";
-import { HERO, SECT_LEADER, BOTS, TITLES, CITY_NPCS } from "./js/data.js";
+import { HERO, SECT_LEADER, TITLES, CITY_NPCS } from "./js/data.js";
 import { World, HUD3D_CSS } from "./js/world.js";
-import { MOUNT, MOUNTS, mountActor } from "./js/mount.js";
+import { MOUNT, mountActor } from "./js/mount.js";
 import { PET, petFollow } from "./js/pets.js";
 import { MFX } from "./js/fx-mvl.js";
 import { SECT } from "./js/data.js";
@@ -32,18 +32,46 @@ document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}</style>`);
 const scr = mountShell({ nav: "hthanh", inCity: true }); const S = load(), C = S.char;
 scr.innerHTML = `<canvas id="c"></canvas><div id="ov"></div>
   <div id="rightIcons"><a href="xep-hang.html" title="Xếp hạng">🏆</a><a href="hoat-dong.html" title="Hoạt động">⚔️</a><a href="cong-thanh.html" title="Công Thành Chiến">🏰</a><a href="tong-kim.html" title="Tống Kim">🚩</a><a href="cai-dat.html" title="Cài đặt">⚙️</a><a href="thu.html" title="Thư">✉️${(S.mail||[]).length?`<span class="badge">${S.mail.length}</span>`:""}</a><a href="#" id="chatB" title="Chat">💬</a><a href="mong-minh-chu.html" title="Mộng Minh Chủ">👑</a><a href="top-mon-phai.html" title="Top Môn Phái">🏯</a><a href="danh-hieu.html" title="Danh hiệu">🎖️</a><a href="chieu-mo.html" title="Chiêu mộ đệ tử" style="background:radial-gradient(#c83a2a,#6a0a0a)">🎴${recruitReady(S) ? '<span class="badge">!</span>' : ""}</a></div>
-  <button class="btn blue sm" id="npcListBtn" style="position:absolute;left:8px;top:48px;z-index:25">🧑 NPC (36)</button><div id="chatTip"></div><div id="chat"><div class="paper"><div class="tabs"><button class="on" data-ch="Thế giới">Thế giới</button><button data-ch="Thành chính">Thành chính</button><button data-ch="Gần">Gần</button><span class="small" id="chatMode" style="align-self:center;color:#8a6a4a">mô phỏng</span><button id="chatX" style="margin-left:auto">✕</button></div><div id="chatL"></div><div class="row" style="padding:4px"><input id="chatI" class="grow" placeholder="Nhập nội dung…" style="height:26px;border:1px solid #a07a3a;border-radius:4px;padding:0 6px"><button class="btn sm" id="chatS">Gửi</button></div></div></div>`;
+  <button class="btn blue sm" id="npcListBtn" style="position:absolute;left:8px;top:48px;z-index:25">🧑 NPC (36)</button><div id="chatTip"></div><div id="chat"><div class="paper"><div class="tabs"><button class="on" data-ch="Thế giới">Thế giới</button><button data-ch="Thành chính">Thành chính</button><button data-ch="Gần">Gần</button><span class="small" id="chatMode" style="align-self:center;color:#8a6a4a">offline</span><button id="chatX" style="margin-left:auto">✕</button></div><div id="chatL"></div><div class="row" style="padding:4px"><input id="chatI" class="grow" placeholder="Nhập nội dung…" style="height:26px;border:1px solid #a07a3a;border-radius:4px;padding:0 6px"><button class="btn sm" id="chatS">Gửi</button></div></div></div>`;
 const ld = showLoading("Đang vào thành chính…", () => { location.href = "gameplay.html"; });
+// v2.2.3 giữ vị trí: khóa riêng, không đụng save nhân vật. Mất context/tải lại trang đều về đúng chỗ cũ.
+const POS_KEY = "mvl_city_pos_v1";
+let savedPos = null;
+try { const p = JSON.parse(localStorage.getItem(POS_KEY)); if (p && isFinite(p.x) && isFinite(p.z)) savedPos = p; } catch {}
 const w = await World.create({ shadow: S.settings.shadow !== false, dpr: 1.25 });
 let pr = [0, 0]; const lb = () => ld.set(pr[0] * 0.65 + pr[1] * 0.35, pr[0] < 1 ? "Tải bản đồ thành (lần đầu hơi lâu, lần sau có cache)…" : "Tải nhân vật…");
 const cityModels = [...new Set([HERO[S.team.find((x) => x && x !== "leader") || SECT_LEADER[C.sect].hero].model, "kiemkhach", "hoathuong", "vosu", ...(S.ride === "mama" || (S.pet === "kylan" || S.pet === "thienmabach") ? ["ngua"] : [])])];
 await Promise.all([w.loadVillage((k) => { pr[0] = k; lb(); }), w.loadModels(cityModels, (k) => { pr[1] = k; lb(); })]);
 ld.done();
-// camera nhìn chéo kiểu isometric như thành chính trong video
+// camera nhìn chéo kiểu isometric như thành chính trong video; có vị trí cũ thì khôi phục góc cũ
 Object.assign(w.view, { dist: 20, pitch: 48, yaw: 38 }); w.cam.fieldOfView = 40;
+if (savedPos) {
+  if (isFinite(savedPos.camYaw)) w.view.yaw = savedPos.camYaw;
+  if (isFinite(savedPos.camPitch)) w.view.pitch = Math.max(25, Math.min(75, savedPos.camPitch));
+  if (isFinite(savedPos.camDist)) w.view.dist = Math.max(8, Math.min(34, savedPos.camDist));
+}
 const lead = S.team.find((x) => x && x !== "leader") || SECT_LEADER[C.sect].hero, LH = HERO[lead];
-const start = w.nav.nearest(-4.5, 0.5);
-const P = w.spawn(LH.model, { team: "p", hid: lead, name: C.name, h: 1.75, x: start.x, z: start.z, maxHp: 1, speed: 4.6, tint: LH.tint }); w.setPlayer(P); P.ui.className = "hud3d me";
+// chỉ lần đầu (chưa có vị trí lưu) mới xuất phát ở quảng trường; lệch lưới đi thì kéo về ô đi được gần nhất
+const start = savedPos ? (w.nav.nearest(savedPos.x, savedPos.z) || w.nav.nearest(-4.5, 0.5)) : w.nav.nearest(-4.5, 0.5);
+const P = w.spawn(LH.model, { team: "p", hid: lead, name: C.name, h: 1.75, x: start.x, z: start.z, maxHp: 1, speed: 4.6, tint: LH.tint, flash: false });
+w.setPlayer(P); P.ui.className = "hud3d me";
+if (savedPos && isFinite(savedPos.yaw)) P.face(savedPos.yaw, true);
+w.view.tx = P.x; w.view.tz = P.z; w.view.ty = P.y;
+// lưu vị trí liên tục: throttle 1s khi di chuyển, lưu ngay khi dừng/ẩn trang/đóng trang/mất WebGL context
+let _posT = 0, _posMoved = false, _lastPX = P.x, _lastPZ = P.z;
+const saveCityPos = () => { try { localStorage.setItem(POS_KEY, JSON.stringify({
+  x: +P.x.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(3),
+  camYaw: w.view.yaw, camPitch: w.view.pitch, camDist: w.view.dist, t: Date.now() })); } catch {} };
+w.onContextLost = saveCityPos;
+addEventListener("beforeunload", saveCityPos);
+addEventListener("pagehide", saveCityPos);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveCityPos(); });
+w.on("tick", (dt) => { _posT += dt;
+  const moved = Math.hypot(P.x - _lastPX, P.z - _lastPZ) > 0.05;
+  if (moved) { _posMoved = true; _lastPX = P.x; _lastPZ = P.z; }
+  if (_posT >= 1) { _posT = 0; if (_posMoved) { saveCityPos(); _posMoved = false; } }
+  else if (_posMoved && !moved && !P.path?.length) { saveCityPos(); _posMoved = false; } });
+saveCityPos();
 const TTs = (S.titles || [S.title]).filter(Boolean).map((id) => TITLES.find((t) => t.id === id)).filter(Boolean);
 const TT = TTs[0] || null, lowQ = quality().tier === "low";
 /* v2.1: tối đa 6 danh hiệu xếp chồng gọn trên đầu, chữ nhỏ 10px không che nhân vật; bậc IV+ khung/hào quang nhẹ, mức Thấp tắt */
@@ -55,39 +83,16 @@ document.head.insertAdjacentHTML("beforeend", `<style>.ttBan{position:absolute;l
 // v1.2: 36 NPC — mức Thấp hiện 12 NPC cốt lõi (prio 1), Vừa 24, Cao đủ 36; NPC đứng yên, model chung sẵn có
 const npcShow = quality().cityNpc || 36;
 const npcs = CITY_NPCS.filter((n) => n.prio <= (npcShow >= 36 ? 3 : npcShow >= 24 ? 2 : 1)).map((n) => { const p = w.nav.nearest(n.x, n.z);
-  const a = w.spawn(n.model, { team: "n", name: n.name, title: n.title, h: 1.9, x: p.x, z: p.z, maxHp: 1, href: n.href, tint: n.tint }); a.npc = n; a.faceTo(P); return a; });
-// v2.1.1: tối đa 32 người chơi mô phỏng local (ghi rõ mô phỏng, không online thật), dùng chung model,
-// chỉ hiện trong tầm nhìn thu hẹp (world culling ẩn xa), tên/cấp/phái gọn, mức Thấp mặc định 16 người.
-const models = cityModels.filter((m) => m !== "ngua"), tints = [[1.2, 0.7, 0.9], [0.8, 0.9, 1.2], [1.1, 1, 0.7], [0.9, 0.7, 1.2], [1, 1, 1], [1.2, 0.6, 0.6]];
-const EXTRA_BOTS = ["Thanh Phong Kiếm", "Mộ Dung Phục", "Vương Ngữ Yên", "A Châu", "A Tử", "Đinh Xuân Thu", "Tô Tinh Hà", "Huyền Nạn", "Du Thản Chi", "Chung Linh", "Mộc Uyển Thanh", "Nguyễn Tinh Trúc"]
-  .map((name, i) => ({ name, sect: Object.keys(SECT)[i % 14], lv: 35 + i * 7 }));
-const ALL_BOTS = [...BOTS, ...EXTRA_BOTS];
-let cityPlayersN = [0, 8, 16, 32].includes(S.settings.cityPlayers) ? S.settings.cityPlayers : (quality().tier === "low" ? 16 : 32);
-// v2.1.2: vừa mất WebGL context (đen màn) thì lần vào lại giảm còn 8 người mô phỏng cho nhẹ GPU
-try { if (Date.now() - +(sessionStorage.getItem("mvl_ctxlost_t") || 0) < 120000) cityPlayersN = Math.min(cityPlayersN, 8); } catch {}
-const BOT_SAY = ["Đi Hoa Sơn không?", "Ai bán Huyền Tinh?", "Bang mình tuyển người!", "Vừa trùng sinh đệ tử xong!", "Chợ phiên rẻ thật", "Đấu trường ai thách đấu?"];
-const others = ALL_BOTS.slice(0, cityPlayersN).map((b, i) => {
-  const gx = -20 + (i % 8) * 4 + (Math.random() * 2 - 1), gz = -7 + Math.floor(i / 8) * 4 + (Math.random() * 2 - 1);
-  const p = w.nav.nearest(gx, gz) || w.nav.randomNear(-8, -2, 12);
-  const a = w.spawn(models[i % models.length], { team: "n", name: b.name, h: 1.7 + Math.random() * 0.15, x: p.x, z: p.z, maxHp: 1, speed: 2 + Math.random() * 1.5, tint: tints[i % tints.length] });
-  const bt = TITLES.filter((t) => t.group === "capdo" && t.progress({ char: { lv: b.lv } })[1] <= b.lv).pop();
-  a.bot = b; a.ui.className = "hud3d";
-  a.ui.innerHTML = `${bt ? `<div class="ttl" style="color:${bt.color};font-size:10.5px">「${bt.name}」</div>` : ""}<div class="nm" style="font-size:11px">${b.name} <small>Cấp ${b.lv} · ${SECT[b.sect]?.name || ""}</small> ${i % 3 === 0 ? `<span class="vip">[V${1 + (i % 5)}]</span>` : ""}</div><div class="say" style="display:none;background:#fff;color:#222;border-radius:8px;padding:1px 6px;font-size:11px"></div>`;
-  a.wander = Math.random() * 4; a.sayT = 4 + Math.random() * 20; return a; });
-// thú cưỡi: người chơi + vài người chơi khác cưỡi ngựa như video
+  // v2.2.3 lazy spawn: vỏ nhẹ, gần mới gắn model (Thấp chỉ 12 NPC cốt lõi, trần gắn model theo mức)
+  const a = w.spawn(n.model, { team: "n", name: n.name, title: n.title, h: 1.9, x: p.x, z: p.z, maxHp: 1, href: n.href, tint: n.tint, lazy: true, lazyPrio: 1, flash: false });
+  a.npc = n; a.faceTo(P); return a; });
+// v2.2.3 (user chốt): BỎ HẲN người mô phỏng local trong thành chính, kể cả offline/Pages.
+// Thành chỉ có nhân vật của mình + NPC + người chơi thật online (tối đa 32 người thật/phòng).
+const models = cityModels.filter((m) => m !== "ngua");
+// thú cưỡi của người chơi
 const riders = []; if (S.ride && MOUNT[S.ride]) { riders.push(mountActor(w, P, MOUNT[S.ride])); P.speed *= 1 + MOUNT[S.ride].speed; }
-others.forEach((a, i) => { if (i % 8 === 1) { riders.push(mountActor(w, a, MOUNTS[i % MOUNTS.length])); a.speed *= 1.5; } });
 if (S.pet && PET[S.pet]) riders.push(petFollow(w, P, PET[S.pet], S.pets?.[S.pet]?.lv || 1));
 w.on("tick", (dt) => { for (const r of riders) r(dt); });
-let botAcc = 0;
-w.on("tick", (dt) => { if (window.ONLINE?.isOnline()) return; botAcc += dt; const step = botAcc; // gộp cập nhật người mô phỏng, xa tầm nhìn bỏ qua hẳn
-  for (const a of others) { if (a._culled) continue;
-    if ((a.sayT -= dt) <= 0) { a.sayT = 14 + Math.random() * 26; const say = a.ui.querySelector(".say");
-      if (say && Math.hypot(a.x - P.x, a.z - P.z) < 18) { say.textContent = BOT_SAY[Math.floor(Math.random() * BOT_SAY.length)]; say.style.display = "";
-        setTimeout(() => (say.style.display = "none"), 3200); } }
-    if (a.path?.length) { a.moveAlong(dt, false); continue; } a.play("idle");
-    if ((a.wander -= dt) <= 0) { a.wander = 3 + Math.random() * 6; const p = w.nav.randomNear(a.x, a.z, 7); if (p) a.path = w.nav.path(a.x, a.z, p.x, p.z) || null; } }
-  botAcc = 0; });
 const city211 = mountCity211({ w, P, S, scr }); window.CITY = city211;
 w.on("tapGround", (p) => { P.order = null; w.goTo(p.x, p.z); });
 // đi tới NPC rồi mở thoại; nếu không tìm được đường hoặc đi quá lâu (kẹt vật cản) thì mở thoại luôn, không để chạm mà không có gì xảy ra
@@ -117,25 +122,25 @@ $("#npcListBtn").onclick = async () => {
       document.querySelector(".mvmodal .btn")?.click();
       if (a) goNpc(a); else location.href = n.href; })); }, 60);
   await p; };
-// chat giả lập
-const msgs = [["Hư Lão Ma", "up lv nhanh thế nào vậy"], ["Kiều Phong", "nhập code vào lấy quà tân thủ nha: MONGVOLAM"], ["Cửu Chuy TOP", "mẹo nhỏ cho ae Tiên đan đừng ăn nhiều 1 lúc"], ["Thiên Ma Tiên Phật", "tối ưu nhất là cấp càng cao ăn càng ngon"], ["Tiểu Long Nữ", "ai đi Hắc Mộc Nhai không?"], ["Hoàng Dung", "bang Đào Hoa Đảo tuyển thành viên"]];
-let mi = 0; const _pool = TITLES.filter((t) => t.group === "capdo" && t.tier <= 3);
+// chat: chỉ người thật qua máy chủ online; offline ghi rõ, không giả người/tin nhắn giả
+const _pool = TITLES.filter((t) => t.group === "capdo" && t.tier <= 3);
 const _ttlOf = (n) => n === C.name ? TT : _pool[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % _pool.length];
 const pushMsg = (n, t) => { const tt = _ttlOf(n), th = tt ? `<span style="color:${tt.color};font-weight:800">「${tt.name}」</span> ` : "";
   const d = document.createElement("div"); d.innerHTML = `${th}<b>${n}</b> <small>${new Date().toLocaleTimeString("vi-VN").slice(0, 5)}</small><br>${t}`; $("#chatL").appendChild(d); $("#chatL").scrollTop = 1e9; $("#chatTip").innerHTML = `${th}<b style="color:#1a6ab0">${n}:</b> ${t}`; };
-setInterval(() => { if (document.hidden || window.ONLINE?.isOnline()) return; const [n, t] = msgs[mi++ % msgs.length]; pushMsg(n, t); while ($("#chatL").children.length > 30) $("#chatL").firstChild.remove(); }, quality().chatMs); pushMsg(...msgs[mi++]);
+$("#chatTip").textContent = "💬 Đang nối online người thật…";
+setTimeout(() => { if (!window.ONLINE?.isOnline()) $("#chatTip").textContent = "💬 Offline: thành chỉ có mình + NPC, chat người thật khi nối được máy chủ"; }, 6000);
 $("#chatB").onclick = (e) => { e.preventDefault(); $("#chat").style.display = "flex"; $("#chatTip").style.display = "none"; clearGuide(); };
 let curChannel = "Thế giới";
 document.querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => { document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x === b)); curChannel = b.dataset.ch;
-  if (!window.ONLINE?.isOnline()) pushMsg("Hệ thống", "Đã chuyển kênh " + b.dataset.ch + " (mô phỏng)"); }));
+  if (!window.ONLINE?.isOnline()) pushMsg("Hệ thống", "Đã chuyển kênh " + b.dataset.ch + " (offline, chưa nối máy chủ)"); }));
 $("#chatX").onclick = () => { $("#chat").style.display = "none"; $("#chatTip").style.display = "block"; };
 $("#chatS").onclick = () => { const t = $("#chatI").value.trim(); if (!t) return; $("#chatI").value = "";
   if (window.ONLINE?.isOnline()) { const ch = { "Thế giới": "world", "Thành chính": "city", "Gần": "near" }[curChannel] || "city";
     window.ONLINE.sendChat(ch, t); } // máy chủ phát lại cho mọi người kể cả mình
   else pushMsg(C.name, t); };
-// v2.2: tự nối online người thật nền (không đăng nhập/mật khẩu); không nối được thì offline mô phỏng như cũ
-window.ONLINE = mountCityOnline({ w, P, S, scr, others, models, pushMsg,
-  setChatMode: (on) => { const el = $("#chatMode"); if (el) el.textContent = on ? "người thật" : "mô phỏng"; } });
+// v2.2: tự nối online người thật nền (không đăng nhập/mật khẩu); không nối được thì offline chỉ mình + NPC
+window.ONLINE = mountCityOnline({ w, P, S, scr, models, pushMsg,
+  setChatMode: (on) => { const el = $("#chatMode"); if (el) el.textContent = on ? "người thật" : "offline"; } });
 w.run(); window.W = w; window.P = P;
 // hướng dẫn tân thủ (giống video)
 if (S.guide < 1) guide("Chào chưởng môn! Bấm <b>Hành tẩu</b> ở thanh phụ phía dưới để bắt đầu hành hiệp, truy tìm Ma Giáo.", document.querySelector('#sub a[href="gameplay.html"]'));

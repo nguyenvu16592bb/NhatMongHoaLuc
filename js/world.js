@@ -6,7 +6,8 @@ import { VLVfx, SECT as VSECT } from "./vfx/vl-vfx.js";
 VSECT.magiao ||= { ...VSECT.thiennhan, id: "magiao", name: "Ma Giáo" };
 VSECT.tieudao ||= { ...VSECT.vodang, id: "tieudao", name: "Tiêu Dao", colors: { core: "#f2fffa", main: "#7ff0d0", edge: "#1fa886" }, motif: "taiji", buff: "taiji" };
 import { SECT, SECT_BUFF, SECT_DEBUFF, skillInfo, MOBS, fmtDmg, heMul, HE_KHAC, HE_LIST } from "./data.js";
-import { quality, FpsGovernor, readSettings, PRESETS } from "./perf.js";
+import { quality, FpsGovernor, readSettings, PRESETS, setRuntimeQuality } from "./perf.js";
+import { CityModules } from "./city-modules.js";
 const { Vector3, Vector2, Color } = G;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -124,6 +125,14 @@ export class Actor {
     }
     this.play("idle");
   }
+  /** v2.2.3 lazy: gỡ model khỏi entity (giải phóng skinned mesh), giữ vỏ actor/HUD để gắn lại khi gần */
+  detachModel() {
+    if (!this.model) return;
+    try { this.model.destroy(); } catch {}
+    this.model = null; this.animator = null; this.renderers = []; this.mats = null;
+    this.anim = null; this.animStarted = false;
+    if (this.ui) this.ui.style.display = "none";
+  }
   clip(k) { const a = this.mdef?.anims[k]; return Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a; }
   play(key, { speed = 1, fade = 0.15, force = false, name = null } = {}) {
     if (!this.animator) return 0; const nm = name || this.clip(key); if (!nm) return 0;
@@ -142,8 +151,8 @@ export class Actor {
   hitFlash() { if (!this.mats) return; this._flash = 0.18; }
   update(dt) {
     if (this._flash > 0) { this._flash -= dt; const k = Math.max(0, this._flash) / 0.18; for (const m of this.mats) if (m.emissiveColor) m.emissiveColor.set(0.9 * k, 0.25 * k, 0.15 * k, 1); }
-    for (const [k, b] of Object.entries(this.buffs)) if ((b.t -= dt) <= 0) { b.fx?.stop?.(); delete this.buffs[k]; }
-    for (const [k, b] of Object.entries(this.debuffs)) {
+    for (const k in this.buffs) { const b = this.buffs[k]; if ((b.t -= dt) <= 0) { b.fx?.stop?.(); delete this.buffs[k]; } }
+    for (const k in this.debuffs) { const b = this.debuffs[k];
       if (b.dot && !this.dead) { b.acc = (b.acc || 0) + dt; if (b.acc >= 1) { b.acc -= 1; this.w.damage(b.src, this, 0, { fixed: b.dot, noFx: true, color: "#9cf06a" }); } }
       if ((b.t -= dt) <= 0) { b.fx?.stop?.(); delete this.debuffs[k]; }
     }
@@ -182,8 +191,9 @@ export class World {
     this.cv.style.background = o.alpha ? "transparent" : "linear-gradient(#8fb6cc,#c8d8c8)";
     // v2.2 (user chốt): mất context thì KHÔNG hiện chữ/bảng khôi phục — giữ nền sáng
     // và tự tải lại im lặng, người chơi chỉ thấy map hiện lại luôn. Tối đa 2 lần,
-    // lần vào lại giảm người mô phỏng (mvl_ctxlost_t) cho nhẹ GPU.
+    // lần vào lại giữ nguyên vị trí (mvl_city_pos_v1), không reset về điểm xuất phát.
     this.cv.addEventListener("webglcontextlost", (e) => { e.preventDefault();
+      try { this.onContextLost?.(); } catch {} // v2.2.3: lưu vị trí ngay khi mất context, reload giữ nguyên chỗ
       try { const n = +(sessionStorage.getItem("mvl_ctxlost") || 0);
         if (n < 2) { sessionStorage.setItem("mvl_ctxlost", String(n + 1)); sessionStorage.setItem("mvl_ctxlost_t", String(Date.now()));
           this.cv.style.background = "linear-gradient(#8fb6cc,#c8d8c8)";
@@ -192,6 +202,7 @@ export class World {
     this.cv.addEventListener("webglcontextrestored", () => { try { location.reload(); } catch {} });
     this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: o.alpha === true, premultipliedAlpha: false, powerPreference: "default" } });
     this.dpr = Math.min(this.qCap, this.q.dpr, devicePixelRatio || 1); this.engine.canvas.resizeByClientSize(this.dpr);
+    try { this.engine.targetFrameRate = this.q.fpsCap || 60; } catch {} // v2.2.3 Thấp khóa 30 FPS tránh nóng máy yếu
     // v2.1.1 chống map lúc hiện lúc mất: thanh địa chỉ điện thoại ẩn/hiện + layout dựng dần làm canvas
     // đổi kích thước liên tục; mỗi lần đổi buffer là một khung hình trống/dựng lại. Gộp mọi lần đổi
     // trong 300ms, chỉ đổi khi kích thước đã ổn định và lệch thật > 2px.
@@ -231,11 +242,25 @@ export class World {
   /** áp preset chất lượng ngay trong trận (tự chỉnh theo FPS): dpr + bóng + hạt */
   applyQuality(q) { const sv = readSettings().view; // tầm nhìn người chơi tự chọn thì governor không đổi
     if (PRESETS[sv]) { q = { ...q, view: PRESETS[sv].view, viewMode: sv }; }
-    this.q = q; const d = Math.min(this.qCap || 1.5, q.dpr, devicePixelRatio || 1);
+    this.q = setRuntimeQuality(q); const d = Math.min(this.qCap || 1.5, q.dpr, devicePixelRatio || 1);
     if (Math.abs(d - this.dpr) > 0.01) { this.dpr = d; this.engine.canvas.resizeByClientSize(d); }
+    try { this.engine.targetFrameRate = q.fpsCap || 60; } catch {}
     if (this.o.shadow !== false) this.setShadow(q.shadow);
     this.scene.shadowDistance = q.shadowDist; if (this.vfx) this.vfx.particleScale = q.particles;
-    this.viewDist = q.view || this.viewDist || 40; this.cam.farClipPlane = this.viewDist + 45; this._cullAcc = 9; }
+    this.viewDist = q.view || this.viewDist || 40; this.cam.farClipPlane = this.viewDist + 45;
+    // v2.2.3 áp cả module radius/LOD/bóng + normal map + aniso + actor lazy khi đổi mức
+    this.modules?.setQuality(q, this.viewDist);
+    this._applyMapMaterials(q);
+    for (const a of this.actors) for (const r of a.renderers || []) r.castShadows = !!q.shadow;
+    this._lazyAcc = 9; this._cullAcc = 9; }
+  /** Thấp: gỡ normal map (bớt tính fragment + texture GPU ở bản GLB low đã bỏ hẳn), hạ aniso */
+  _applyMapMaterials(q) {
+    if (!this.mapMats) return;
+    for (const m of this.mapMats) {
+      if (m._normalTex !== undefined) m.normalTexture = q.normalMap ? m._normalTex : null;
+      if (m.baseTexture) try { m.baseTexture.anisoLevel = q.aniso || 2; } catch {}
+    }
+  }
 
   /* ---------------- tải tài nguyên */
   async loadModels(keys, onProg) {
@@ -243,67 +268,154 @@ export class World {
       const ctl = this.res[k]; for (const a of ctl.animations || []) { /* chỉnh wrapMode sau khi có animator */ } onProg?.(++n / keys.length); }));
   }
   async loadVillage(onProg) {
-    const [glb, nav] = await Promise.all([this.engine.resourceManager.load({ url: "assets/map/LangVoLam3D.glb", type: G.AssetType.GLTF }), fetch("assets/map/navgrid.json").then((r) => r.json())]);
+    // v2.2.3 chế độ Thấp tải bản GLB nhẹ (bỏ normal map, texture 256/ground 1024: 9,7MB -> 6,6MB,
+    // texture GPU ước ~54MB -> ~8MB); Vừa/Cao giữ bản gốc. Geometry/UV/màu giữ nguyên.
+    const mapUrl = this.q.tier === "low" ? "assets/map/LangVoLam3D_low.glb" : "assets/map/LangVoLam3D.glb";
+    this.mapUrl = mapUrl;
+    let glb; const navP = fetch("assets/map/navgrid.json").then((r) => r.json());
+    try { glb = await this.engine.resourceManager.load({ url: mapUrl, type: G.AssetType.GLTF }); }
+    catch (e) { if (mapUrl === "assets/map/LangVoLam3D.glb") throw e; this.mapUrl = "assets/map/LangVoLam3D.glb"; glb = await this.engine.resourceManager.load({ url: this.mapUrl, type: G.AssetType.GLTF }); }
+    const nav = await navP;
     this.nav = new NavGrid(nav); const v = glb.instantiateSceneRoot(); this.root.addChild(v); this.mapRoot = v;
     // v2.1.2 mặt đất dự phòng luôn hiện dưới bản đồ: dù địa hình GLB bị ẩn/lỗi tải, màn hình không đen
     { const ge = this.root.createChild("MatDatDuPhong"); const gr = ge.addComponent(G.MeshRenderer);
       gr.mesh = G.PrimitiveMesh.createPlane(this.engine, 400, 400); ge.transform.setPosition(0, -0.08, 0);
       const gm = new G.PBRMaterial(this.engine); gm.baseColor.set(0.42, 0.52, 0.34, 1); gm.roughness = 1; gr.setMaterial(gm); gr.receiveShadows = true; }
-    for (const r of v.getComponentsIncludeChildren(G.MeshRenderer, [])) { r.castShadows = this.q.shadow && !/DiaHinh|MatNuoc|Nuoc|La|Cay|Tree|Leaf|Co|Hoa/.test(r.entity.name); r.receiveShadows = true;
-      for (const m of r.getMaterials()) { if (m.name === "water") { this.waterMat = m; m.isTransparent = true; m.renderState.depthState.writeEnabled = false; } } }
-    // v2.1.1 tầm nhìn thu hẹp: ghi tâm + bán kính từng renderer bản đồ để ẩn hẳn vật ngoài bán kính
-    // quanh nhân vật (nhà/cây/cầu/props). Địa hình + mặt nước luôn hiện (mặt đất trống, không sương).
-    this.cullItems = v.getComponentsIncludeChildren(G.MeshRenderer, []).map((r) => {
+    const renderers = v.getComponentsIncludeChildren(G.MeshRenderer, []);
+    // vật liệu dùng chung của GLB (19 material): ghi normal gốc để Thấp gỡ/Vừa gắn lại, không clone
+    this.mapMats = [];
+    const seenMat = new Set();
+    for (const r of renderers) for (const m of r.getMaterials()) {
+      if (seenMat.has(m)) continue; seenMat.add(m); this.mapMats.push(m);
+      m._normalTex = m.normalTexture || null;
+      if (m.name === "water") { this.waterMat = m; m.isTransparent = true; m.renderState.depthState.writeEnabled = false; }
+    }
+    this._applyMapMaterials(this.q);
+    // v2.2.3 module theo vùng: tâm + AABB + cờ đổ bóng + lớp lá phụ (LOD) từng renderer
+    const byEntity = new Map();
+    for (const r of renderers) { const a = byEntity.get(r.entity) || []; a.push(r); byEntity.set(r.entity, a); }
+    this.cullItems = renderers.map((r) => {
       const b = r.bounds, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
       const rad = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
-      return { r, cx, cz, rad, always: /DiaHinh|MatNuoc|Nuoc/.test(r.entity.name), on: true };
+      const matName = r.getMaterials()[0]?.name || "";
+      const siblings = byEntity.get(r.entity) || [];
+      const leafSecondary = matName.startsWith("leaves_dark") &&
+        siblings.some((x) => (x.getMaterials()[0]?.name || "").startsWith("leaves") && !(x.getMaterials()[0]?.name || "").startsWith("leaves_dark"));
+      return { r, cx, cz, rad, minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z,
+        always: /DiaHinh|MatNuoc|Nuoc/.test(r.entity.name), on: true, leafSecondary,
+        cast: !/DiaHinh|MatNuoc|Nuoc|La|Cay|Tree|Leaf|Co|Hoa/.test(r.entity.name) };
     });
-    this.cullStats = { total: this.cullItems.length, visible: this.cullItems.length, viewDist: this.viewDist };
+    for (const it of this.cullItems) { it.r.receiveShadows = true; it.r.castShadows = !!(this.q.shadow && it.cast); it.r._cullItem = it; }
+    this.modules = new CityModules(this.cullItems, this.q.modCell || 12);
+    this.modules.setQuality(this.q, this.viewDist);
+    this.moduleStats = this.modules.stats;
+    this.cullStats = { total: this.cullItems.length, visible: this.modules.stats.renderersEnabled, viewDist: this.viewDist };
+    if (typeof window !== "undefined") window.__cityModules = this.modules;
     this._cullAcc = 9;
-    // cây: mỗi ô cây có vật liệu riêng để làm mờ khi che nhân vật
+    // cây mờ khi che nhân vật: chỉ Vừa/Cao (clone material từng cây); Thấp dùng chung material gốc, không clone
     this.treeTiles = [];
-    for (const e of v.getComponentsIncludeChildren(G.MeshRenderer, []).map((r) => r.entity)) {
+    for (const e of renderers.map((r) => r.entity)) {
       if (!/^Cay_/.test(e.name) || this.treeTiles.some((t) => t.e === e)) continue;
       const rs = e.getComponents(G.MeshRenderer, []), mats = [];
-      for (const r of rs) for (let i = 0; i < r.getMaterials().length; i++) { const m = r.getMaterials()[i].clone(); r.setMaterial(i, m); mats.push(m); }
-      this.treeTiles.push({ e, rs, mats, a: 1, want: 1 });
+      // Vừa/Cao clone material để mờ dần; Thấp giữ material chung, cây che camera thì ẩn tạm (không clone)
+      if (this.q.tier !== "low") for (const r of rs) for (let i = 0; i < r.getMaterials().length; i++) { const m = r.getMaterials()[i].clone(); r.setMaterial(i, m); mats.push(m); }
+      this.treeTiles.push({ e, rs, mats, a: 1, want: 1, hidden: false });
     }
     onProg?.(1);
   }
   _treeFade(dt) {
     if (!this.treeTiles?.length || !this.player) return;
+    if (this.q.tier === "low") { // Thấp: ẩn tạm cây nằm giữa camera và nhân vật, hết che hiện lại
+      this._tfAcc = (this._tfAcc || 0) + dt;
+      if (this._tfAcc < 0.2) return;
+      this._tfAcc = 0;
+      const p = this.player, c = this.camE.transform.worldPosition;
+      const A = [p.x, p.y + 0.9, p.z], B = [c.x, c.y, c.z];
+      for (const t of this.treeTiles) {
+        let hit = false;
+        for (const r of t.rs) { const it = r._cullItem; if (it && !it.on && !t.hidden) continue;
+          if (segBox(A, B, r.bounds.min, r.bounds.max)) { hit = true; break; } }
+        if (hit !== t.hidden) { t.hidden = hit;
+          for (const r of t.rs) { const it = r._cullItem; if (it) { it.treeHidden = hit; this.modules?._refresh(it); } } }
+      }
+      return;
+    }
     this._tfAcc = (this._tfAcc || 0) + dt;
     if (this._tfAcc > 0.15) { this._tfAcc = 0; const p = this.player, c = this.camE.transform.worldPosition;
       const A = [p.x, p.y + 0.9, p.z], B = [c.x, c.y, c.z];
-      for (const t of this.treeTiles) { let hit = false; for (const r of t.rs) { const b = r.bounds; if (segBox(A, B, b.min, b.max) && nearTree(this.nav, p, c)) { hit = true; break; } } t.want = hit ? 0.28 : 1; } }
+      for (const t of this.treeTiles) { if (!t.rs.some((r) => r.enabled)) { t.want = 1; continue; } let hit = false; for (const r of t.rs) { const b = r.bounds; if (segBox(A, B, b.min, b.max) && nearTree(this.nav, p, c)) { hit = true; break; } } t.want = hit ? 0.28 : 1; } }
     for (const t of this.treeTiles) { if (Math.abs(t.a - t.want) < 0.01) continue; t.a += Math.sign(t.want - t.a) * Math.min(Math.abs(t.want - t.a), dt * 3);
       for (const m of t.mats) { const tr = t.a < 0.99; if (m.isTransparent !== tr) { m.isTransparent = tr; m.renderState.depthState.writeEnabled = !tr; } m.baseColor.a = t.a; } }
   }
-  /** v2.1.1: ẩn hẳn nhà/cây/props + NPC/quái ngoài bán kính tầm nhìn quanh nhân vật (không sương).
-      Vùng đệm 3m: hiện khi vào trong bán kính, ẩn khi ra xa hơn bán kính+3 → biên không nhấp nháy. */
+  /** v2.2.3: module theo vùng bật/tắt qua hàng đợi mỗi khung + actor lazy spawn theo khoảng cách.
+      Vật ngoài tầm ẩn hẳn (không sương), mặt đất luôn hiện. */
   _cullTick(dt) {
-    this._cullAcc = (this._cullAcc || 0) + dt;
-    if (this._cullAcc < 0.2 || !this.player) return;
-    this._cullAcc = 0;
-    const p = this.player, vd = Math.max(24, this.viewDist || 40); // v2.1.2 sàn tầm nhìn 24m: nhà quanh nhân vật luôn hiện
-    if (this.cullItems) { let vis = 0;
-      for (const it of this.cullItems) {
-        if (it.always) { vis++; continue; }
-        const d = Math.hypot(it.cx - p.x, it.cz - p.z) - it.rad;
-        const on = it.on ? d <= vd + 3 : d <= vd;
-        if (on !== it.on) { it.on = on; it.r.enabled = on; }
-        if (on) vis++;
-      }
-      this.cullStats = { total: this.cullItems.length, visible: vis, viewDist: vd };
+    if (!this.player) return;
+    const p = this.player;
+    if (this.modules) {
+      this.modules.tick(dt, p.x, p.z, this._rawDt || dt);
+      this.moduleStats = this.modules.stats;
+      this.cullStats = { total: this.cullItems.length, visible: this.modules.stats.renderersEnabled, viewDist: this.viewDist };
     }
+    this._lazyAcc = (this._lazyAcc || 0) + dt;
+    if (this._lazyAcc >= 0.2) { this._lazyAcc = 0; this._actorScan(); }
+    this._attachQueueTick();
+  }
+  /** quét actor lazy: gần + ưu tiên cao gắn model (hàng đợi), xa/quá trần gỡ model + ẩn HUD/animator */
+  _actorScan() {
+    const p = this.player; if (!p) return;
+    const show = this.q.actorShow || 30, cap = this.q.actorCap || 24, vd = Math.max(24, this.viewDist || 40);
+    const lazy = [];
+    let shells = 0, attached = 0, animatorOn = 0;
     for (const a of this.actors) {
-      if (a === p || a.gone || a.team === "p") continue;
-      const d = Math.hypot(a.x - p.x, a.z - p.z);
-      const on = a._culled ? d <= vd : d <= vd + 3;
-      if (on === !a._culled) continue;
-      a._culled = !on; a.e.isActive = on;
-      if (!on && a.ui) a.ui.style.display = "none";
+      if (a === p || a.gone) continue;
+      if (!a.lazyModel) { // quái/NPC thường (thế giới mở): ẩn ngoài tầm như cũ
+        if (a.team === "p") continue;
+        const d = Math.hypot(a.x - p.x, a.z - p.z);
+        const on = a._culled ? d <= vd : d <= vd + 3;
+        if (on !== !a._culled) { a._culled = !on; a.e.isActive = on; if (!on && a.ui) a.ui.style.display = "none"; }
+        continue;
+      }
+      shells++;
+      a._dist = Math.hypot(a.x - p.x, a.z - p.z);
+      lazy.push(a);
     }
+    lazy.sort((x, y) => (x.lazyPrio - y.lazyPrio) || (x._dist - y._dist));
+    this._attachQueue = [];
+    let rank = 0;
+    for (const a of lazy) {
+      const want = a._dist <= show && rank < cap;
+      if (a._dist <= show) rank++;
+      if (want && !a.model) this._attachQueue.push(a);
+      else if (!want && a.model && (a._dist > show + 6 || rank >= cap)) { // quá trần thì gỡ ngay, không vượt cap
+        a.detachModel(); a._culled = true; a.e.isActive = false;
+      }
+      if (a.model) { attached++; a._culled = false; a.e.isActive = true; if (a.animator?.enabled) animatorOn++; }
+      else if (!want) { a._culled = true; a.e.isActive = false; if (a.ui) a.ui.style.display = "none"; }
+    }
+    this.actorStats = { shells, attached, queued: this._attachQueue.length, cap, showDist: show, animatorOn };
+    if (typeof window !== "undefined") window.__actorStats = this.actorStats;
+  }
+  _attachQueueTick() {
+    if (!this._attachQueue?.length) return;
+    // ngân sách gắn model theo thời gian khung thật: Thấp ~1/khung 30FPS, khung dài bù tối đa x4
+    this._attachBudget = Math.min(8, (this._attachBudget || 0) +
+      (this.q.actorPerFrame || 1) * Math.min(4, Math.max(0.5, (this._rawDt || 0.033) * 30)));
+    let n = Math.floor(this._attachBudget); this._attachBudget -= n;
+    while (n-- > 0 && this._attachQueue.length) {
+      const a = this._attachQueue.shift();
+      if (a.gone || a.model || !a.lazyModel) continue;
+      this._instantiate(a, a.lazyModel);
+      a._culled = false; a.e.isActive = true;
+      if (this.actorStats) { this.actorStats.attached++; this.actorStats.queued = this._attachQueue.length; }
+    }
+  }
+  _instantiate(a, model) {
+    const def = MODELS[model], res = this.res[model];
+    if (!res) return;
+    const inst = res.instantiateSceneRoot(); a.attachModel(inst, def);
+    if (a.hid) try { applyLook(a, a.hid); } catch (e) { console.warn(e); }
+    if (!res._wrap) { res._wrap = true; for (const c of res.animations || []) { const st = a.animator?.findAnimatorState(c.name); if (st) st.wrapMode = /Idle|Walk|Run/i.test(c.name) ? G.WrapMode.Loop : G.WrapMode.Once; } }
   }
   buildArena(o = {}) {
     const R = o.radius || 16, E = this.engine; this.nav = new CircleNav(R); this.arenaRoot?.destroy(); const AR = (this.arenaRoot = this.root.createChild("Arena"));
@@ -336,9 +448,14 @@ export class World {
 
   /* ---------------- tạo actor */
   spawn(model, o) {
-    const a = new Actor(this, o); const def = MODELS[model]; const res = this.res[model];
-    if (res) { const inst = res.instantiateSceneRoot(); a.attachModel(inst, def); if (o.hid) try { applyLook(a, o.hid); } catch (e) { console.warn(e); }
-      if (!res._wrap) { res._wrap = true; for (const c of res.animations || []) { const st = a.animator?.findAnimatorState(c.name); if (st) st.wrapMode = /Idle|Walk|Run/i.test(c.name) ? G.WrapMode.Loop : G.WrapMode.Once; } } }
+    const a = new Actor(this, o);
+    if (o.lazy) { // v2.2.3 vỏ nhẹ: chưa dựng model, gần mới gắn (NPC/người thật online)
+      a.lazyModel = model; a.lazyPrio = o.lazyPrio ?? 2; a._culled = true; a.e.isActive = false;
+      this.actors.push(a); this._makeUI(a); if (a.ui) a.ui.style.display = "none";
+      this._lazyAcc = 9;
+      return a;
+    }
+    this._instantiate(a, model);
     this.actors.push(a); this._makeUI(a); return a;
   }
   spawnMob(id, x, z, extra = {}) {
@@ -550,12 +667,17 @@ export class World {
       if (a.team === "m") this.mobAI(a, dt);
       if (a.ai) a.ai(dt);
     }
-    // tách người chồng lên nhau
-    const L = this.actors.filter((a) => !a.dead && !a.gone);
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; let dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) + Math.abs(dz) < 1e-4) dx = 0.01; const d = Math.hypot(dx, dz), m = (a.h + b.h) * 0.22;
+    // tách người chồng lên nhau (dùng lại mảng, bỏ cặp NPC-NPC và cặp xa: không cấp phát mỗi khung)
+    const L = this._sepList || (this._sepList = []); L.length = 0;
+    for (const a of this.actors) if (!a.dead && !a.gone && !a._culled) L.push(a);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j];
+      if (a.team === "n" && b.team === "n") continue;
+      let dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
+      if (Math.abs(dx) + Math.abs(dz) < 1e-4) dx = 0.01; const d = Math.hypot(dx, dz), m = (a.h + b.h) * 0.22;
       if (d < m) { const k = (m - d) * 0.5, ux = dx / d * k, uz = dz / d * k; if (a.team !== "n" && this.nav.ok(a.x - ux, a.z - uz)) a.setPos(a.x - ux, a.z - uz); if (b.team !== "n" && this.nav.ok(b.x + ux, b.z + uz)) b.setPos(b.x + ux, b.z + uz); } }
     if (this.player) this._playerTick(dt);
-    if (this.waterMat) { const v = this._waterV ||= new G.Vector4(1, 1, 0, 0); v.z = this.t * 0.03; v.w = this.t * 0.017; this.waterMat.tilingOffset = v; }
+    this._waterAcc = (this._waterAcc || 0) + dt;
+    if (this.waterMat && this._waterAcc >= 0.12) { this._waterAcc = 0; const v = this._waterV ||= new G.Vector4(1, 1, 0, 0); v.z = this.t * 0.03; v.w = this.t * 0.017; this.waterMat.tilingOffset = v; }
     this._camTick(dt);
     this._cullTick(dt);
     this._treeAcc = (this._treeAcc || 0) + dt * 1000; if (this._treeAcc >= this.q.treeMs) { this._treeFade(this._treeAcc / 1000); this._treeAcc = 0; }
@@ -564,7 +686,10 @@ export class World {
   }
 
   /* ---------------- người chơi */
-  setPlayer(a) { this.player = a; a.team = "p"; const v = this.view; v.tx = a.x; v.tz = a.z; v.ty = a.y; }
+  setPlayer(a) { this.player = a; a.team = "p"; const v = this.view; v.tx = a.x; v.tz = a.z; v.ty = a.y;
+    if (this.modules) { this.modules.forceSync(a.x, a.z); this.moduleStats = this.modules.stats;
+      this.cullStats = { total: this.cullItems.length, visible: this.modules.stats.renderersEnabled, viewDist: this.viewDist }; }
+    this._lazyAcc = 9; }
   setTarget(t) {
     if (this.target === t) return; this._tfx?.stop?.(0.1); this._tfx = null; this.target = t;
     if (t && this.player) { try { this._tfx = this.vfx.play(t.team === "n" ? "vodang" : "thiennhan", "target", { target: t.e, radius: t.boss ? 2.2 : 1.2, height: t.h + 0.5 }); } catch {} }
@@ -610,8 +735,9 @@ export class World {
     const t = v.pitch * Math.PI / 180, y = v.yaw * Math.PI / 180; let sx = 0, sz = 0;
     if (this.shake > 0) { this.shake -= dt; sx = rand(-1, 1) * this.shake; sz = rand(-1, 1) * this.shake; }
     this.camE.transform.setPosition(v.tx + Math.sin(y) * Math.cos(t) * v.dist + sx, v.ty + 1 + Math.sin(t) * v.dist, v.tz + Math.cos(y) * Math.cos(t) * v.dist + sz);
-    this.camE.transform.lookAt(new Vector3(v.tx, v.ty + 1, v.tz));
-    if (this.sunFollow !== false && this.player) { this.sunE.transform.setPosition(v.tx + 30, 55, v.tz + 22); this.sunE.transform.lookAt(new Vector3(v.tx, 0, v.tz)); }
+    const tmp = this._camTmp || (this._camTmp = new Vector3());
+    tmp.set(v.tx, v.ty + 1, v.tz); this.camE.transform.lookAt(tmp);
+    if (this.sunFollow !== false && this.player && this.q.shadow) { this.sunE.transform.setPosition(v.tx + 30, 55, v.tz + 22); tmp.set(v.tx, 0, v.tz); this.sunE.transform.lookAt(tmp); }
   }
 
   /* ---------------- HUD nổi (tên, máu, số sát thương) */
@@ -620,10 +746,13 @@ export class World {
     d.innerHTML = a.team === "n" ? `<div class="nm">${a.name}</div><div class="tt">${a.title || ""}</div><div class="qm"></div>` : `<div class="nm">${a.team === "m" ? `<small>Cấp ${a.lv}</small> ` : ""}${a.name}</div><div class="hb"><i></i></div>`;
     this.ov.appendChild(d); a.ui = d; a.uiBar = d.querySelector(".hb i");
   }
-  project(x, y, z) { const o = new Vector3(); this.cam.worldToScreenPoint(new Vector3(x, y, z), o); const r = this.cv.width / this.cv.clientWidth; return { x: o.x / r, y: o.y / r, z: o.z }; }
+  project(x, y, z) { const o = this._pvOut || (this._pvOut = new Vector3()), inp = this._pvIn || (this._pvIn = new Vector3());
+    inp.set(x, y, z); this.cam.worldToScreenPoint(inp, o); const r = this.cv.width / this.cv.clientWidth;
+    const out = this._pvRes || (this._pvRes = { x: 0, y: 0, z: 0 }); out.x = o.x / r; out.y = o.y / r; out.z = o.z; return out; }
   _uiTick() {
     const W = this.cv.clientWidth, H = this.cv.clientHeight;
     for (const a of this.actors) { if (!a.ui) continue;
+      if (a.lazyModel && !a.model) { if (a.ui.style.display !== "none") a.ui.style.display = "none"; continue; }
       const far = this.player ? a.dist(this.player) > this.q.far : false; const s = far ? null : this.project(a.x, a.y + a.h + 0.35, a.z);
       if (!s || s.x < -60 || s.y < -40 || s.x > W + 60 || s.y > H + 40 || (a.dead && a.team !== "p")) { if (a.ui.style.display !== "none") a.ui.style.display = "none"; continue; }
       a.ui.style.display = ""; a.ui.style.transform = `translate(${s.x | 0}px,${s.y | 0}px) translate(-50%,-100%)`;

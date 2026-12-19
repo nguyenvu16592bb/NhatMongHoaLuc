@@ -58,6 +58,17 @@ export function mountShell(o = {}) {
   Audio.bgm(o.music === undefined ? _track : o.music, S.char?.lv); Audio.page();
   const tick = () => { const sp = $("#ticker span"); sp.textContent = fakeNews() + "          " + fakeNews(); sp.style.animation = "none"; void sp.offsetWidth; sp.style.animation = ""; };
   tick(); $("#ticker span").addEventListener("animationiteration", tick); setInterval(refreshTop, 4000);
+  // v2.3: nút 📖 Cốt truyện riêng của hoạt động ngay trong trang hoạt động (nạp lười tránh vòng import)
+  import("./act-story.js").then(({ ACTS, openActStory, actStoryState }) => {
+    const pg = location.pathname.split("/").pop() + location.hash;
+    const act = ACTS.find((a) => a.href === pg || a.href.split("#")[0] === location.pathname.split("/").pop());
+    if (!act || location.pathname.endsWith("hoat-dong.html")) return;
+    const b = document.createElement("button"); const done = actStoryState(S).done[act.id] !== undefined;
+    b.textContent = "📖 Cốt truyện" + (done ? " ✓" : "");
+    b.style.cssText = "position:absolute;right:8px;top:64px;z-index:60;border:1px solid #ffd66a;border-radius:14px;padding:6px 12px;font-size:12px;font-weight:700;background:#3a2414e6;color:#ffe9b0;cursor:pointer;box-shadow:0 2px 6px #000a";
+    b.onclick = async () => { await openActStory(act.id); b.textContent = "📖 Cốt truyện ✓"; };
+    ($("#app") || document.body).appendChild(b);
+  }).catch(() => {});
   return scr;
 }
 let _onlineT = Date.now();

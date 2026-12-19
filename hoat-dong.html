@@ -2,40 +2,69 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
 <title>Nhất Mộng Hoa Lục · Hoạt động</title><link rel="stylesheet" href="css/mvl.css">
 <style>#hd{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#3a6a7a,#0a1a22);overflow-y:auto;padding:8px}
-.act{display:flex;gap:10px;align-items:center;margin-bottom:10px;padding:10px;border-radius:8px;border:2px solid #c8a05a;background:linear-gradient(90deg,#3a2414,#6a3a1a 60%,#8a5a2a);box-shadow:0 3px 8px #000a;cursor:pointer;text-decoration:none;color:#fff}
-.act .ic{width:64px;height:64px;flex:none;border-radius:8px;background:radial-gradient(#ffb03a,#8a2a0a);display:flex;align-items:center;justify-content:center;font-size:36px;border:2px solid #ffd66a}
-.act h3{margin:0;font:700 italic 18px "Noto Serif",serif;color:#ffe9b0}.act p{margin:2px 0 0;font-size:11.5px;color:#f0d8b0}.act .st{margin-left:auto;font-size:11px;color:#7ff0c4;text-align:right;white-space:nowrap}</style></head><body>
+.act{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;padding:10px;border-radius:8px;border:2px solid #c8a05a;background:linear-gradient(90deg,#3a2414,#6a3a1a 60%,#8a5a2a);box-shadow:0 3px 8px #000a;color:#fff}
+.act .ic{width:56px;height:56px;flex:none;border-radius:8px;background:radial-gradient(#ffb03a,#8a2a0a);display:flex;align-items:center;justify-content:center;font-size:32px;border:2px solid #ffd66a}
+.act h3{margin:0;font:700 italic 17px "Noto Serif",serif;color:#ffe9b0}.act p{margin:2px 0 0;font-size:11.5px;line-height:1.45;color:#f0d8b0}
+.act .trait{color:#ffd66a}.act .rw{color:#7ff0c4}.act .story{color:#e8c8ff;font-style:italic}
+.act .st{margin-left:auto;font-size:11px;color:#7ff0c4;text-align:right;white-space:nowrap;flex:none}
+.act .btns{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.act button{border:1px solid #ffd66a;border-radius:14px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;background:#5a3410;color:#ffe9b0}
+.act button.go{background:linear-gradient(#ffb03a,#c86a10);color:#3a1c00}
+#hdHead{color:#ffe9b0;background:#2a1a0acc;border:2px solid #c8a05a;border-radius:8px;padding:10px;margin-bottom:10px;line-height:1.5;font-size:12.5px}
+#hdHead b{color:#ffd66a}</style></head><body>
 <script type="module">
 import { mountShell, $, toast, paper, rewardPopup } from "./js/shell.js";
 import { load, save, grant } from "./js/state.js";
 import { ensureWar } from "./js/war.js";
 import { v21, hsReqLv, TL_RUNS_DAY } from "./js/v21.js";
+import { ACTS, actStoryState, openActStory } from "./js/act-story.js";
 const scr = mountShell({ nav: "hdong" }); const S = load(); const W = ensureWar(S); const day = new Date().toISOString().slice(0, 10);
 S.kiemmo ||= { n: 0, last: "" };
-const V21 = v21(S);
+const V21 = v21(S); const ST = actStoryState(S);
+const status = {
+  online: "32 người thật/phòng",
+  hoason: `tầng ${V21.hoason.best}/30${S.char.lv < hsReqLv(Math.min(30, V21.hoason.best + 1)) ? `<br>cấp ${hsReqLv(Math.min(30, V21.hoason.best + 1))}` : ""}`,
+  tanlang: `${V21.tanlang.day === day ? Math.max(0, TL_RUNS_DAY + V21.tanlang.buys - V21.tanlang.runs) : TL_RUNS_DAY} lượt hôm nay`,
+  thuonghoi: `cấp thương hội ${V21.thuonghoi.lv}/10<br>${V21.thuonghoi.total} đơn đã giao`,
+  kinhmach: `${Object.values(V21.meridian.pts).filter(Boolean).length}/48 huyệt<br>Chân Kinh Lv ${V21.meridian.chankinh}`,
+  phongvan: `vô địch ${V21.pv.cups} lần${S.char.lv < 25 ? "<br>cấp 25" : ""}`,
+  viemde: S.char.lv < 30 ? "cấp 30" : "3 lượt/ngày",
+  mecung: `tầng ${V21.mc.best}${S.char.lv < 20 ? "<br>cấp 20" : ""}`,
+  phonglangdo: `${V21.pld.best}/5 đợt${S.char.lv < 25 ? "<br>cấp 25" : ""}`,
+  cuuchau: `giữ ${Object.keys(V21.cc.owned).length}/9 châu${S.char.lv < 30 ? "<br>cấp 30" : ""}`,
+  bangchien: S.guild ? W.bang.dayFights + " trận hôm nay" : "Cần bang",
+  congthanh: `${Object.keys(W.cong.owned).length} thành đang giữ${W.cong.session ? " · đang công dở" : ""}`,
+  tongkim: `${W.tong.weekMerit} chiến công tuần`,
+  loidai: `${S.arena?.today || 0}/10 hôm nay`,
+  phoban: `${S.dungeon?.today || 0}/3 lượt`,
+  thap: "leo tầng",
+  vantieu: `${S.vantieu?.day === day ? S.vantieu.n : 0}/3 hôm nay`,
+  dietma: S.dietma === day ? "Đã xong" : "Chưa đánh",
+  kiemmo: S.kiemmo.last === day ? "Hôm nay đã bái" : "Có thể bái",
+  kyduyen: "mỗi ngày",
+  baisu: "thăm cao thủ",
+  sukien: "theo ngày lễ",
+};
+const doneN = Object.keys(ST.done).length;
 scr.innerHTML = `<div id="hd">
-  <a class="act" href="online.html"><div class="ic">🌐</div><div><h3>Online Người Thật</h3><p>Vào thẳng bằng nhân vật hiện có, không đăng nhập/mật khẩu. Thành chính 32 người thật/phòng, chat/PK/chợ/bang/arena qua máy chủ; chưa nối được máy chủ thì offline mô phỏng.</p></div><div class="st">v2.2</div></a>
-  <a class="act" href="hoa-son.html"><div class="ic">🗡️</div><div><h3>Hoa Sơn Luận Kiếm</h3><p>Leo 30 tầng đỉnh Hoa Sơn, boss Ngũ Tuyệt tầng 10/20/30, Kiếm Ý nâng kỹ năng luận kiếm, trang bị Thông Thiên.</p></div><div class="st">tầng ${V21.hoason.best}/30${S.char.lv < hsReqLv(Math.min(30, V21.hoason.best + 1)) ? `<br>cấp ${hsReqLv(Math.min(30, V21.hoason.best + 1))}` : ""}</div></a>
-  <a class="act" href="tan-lang.html"><div class="ic">🏺</div><div><h3>Tần Thủy Hoàng Lăng</h3><p>6 khu × 3 độ khó, bẫy cơ quan chọn đường, boss Tần Thủy Hoàng, rơi Thông Thiên/Cố Sơn SR/SR+/SSS.</p></div><div class="st">${V21.tanlang.day === day ? Math.max(0, TL_RUNS_DAY + V21.tanlang.buys - V21.tanlang.runs) : TL_RUNS_DAY} lượt hôm nay</div></a>
-  <a class="act" href="thuong-hoi.html"><div class="ic">🧧</div><div><h3>Nhiệm Vụ Thương Hội</h3><p>Giao thương giữa các thành, giá biến động theo ngày, nâng xe hàng/kho/thương đội, rơi trang bị Cố Sơn.</p></div><div class="st">cấp thương hội ${V21.thuonghoi.lv}/10<br>${V21.thuonghoi.total} đơn đã giao</div></a>
-<a class="act" href="kinh-mach.html"><div class="ic">🧘</div><div><h3>Kinh Mạch · Chân Kinh</h3><p>Nhâm/Đốc + Bát Mạch Kỳ Kinh 48 huyệt, Chân Kinh 1→200, buff thật chưởng môn + đệ tử.</p></div><div class="st">${Object.values(V21.meridian.pts).filter(Boolean).length}/48 huyệt<br>Chân Kinh Lv ${V21.meridian.chankinh}</div></a>
-<a class="act" href="phong-van.html"><div class="ic">🌪️</div><div><h3>Phong Vân Luận Kiếm</h3><p>Bracket loại trực tiếp 8/16 kiếm khách, mã đội hình PvP, mùa tuần, thưởng Kiếm Ý/rương SR.</p></div><div class="st">vô địch ${V21.pv.cups} lần${S.char.lv < 25 ? "<br>cấp 25" : ""}</div></a>
-<a class="act" href="viem-de.html"><div class="ic">🔥</div><div><h3>Viêm Đế</h3><p>Boss lửa theo giờ, mốc sát thương thưởng lớn, kháng hỏa Băng Tâm/Cố Sơn quan trọng.</p></div><div class="st">${S.char.lv < 30 ? "cấp 30" : "3 lượt/ngày"}</div></a>
-<a class="act" href="me-cung.html"><div class="ic">🌫️</div><div><h3>Mê Cung Thiên Trì</h3><p>Mê cung sương mù ô lưới, chìa khóa/cửa ra, kho báu/bẫy/quái/boss, tầng sâu dần.</p></div><div class="st">tầng ${V21.mc.best}${S.char.lv < 20 ? "<br>cấp 20" : ""}</div></a>
-<a class="act" href="phong-lang-do.html"><div class="ic">⛵</div><div><h3>Phong Lăng Độ</h3><p>Thủy chiến bảo vệ thuyền qua 5 đợt địch, boss Thủy Tặc Vương, 3 độ khó.</p></div><div class="st">${V21.pld.best}/5 đợt${S.char.lv < 25 ? "<br>cấp 25" : ""}</div></a>
-<a class="act" href="cuu-chau.html"><div class="ic">🏯</div><div><h3>Loạn Chiến Cửu Châu</h3><p>Chiếm 9 châu, thuế châu mỗi ngày, chiến công, mùa tuần.</p></div><div class="st">giữ ${Object.keys(V21.cc.owned).length}/9 châu${S.char.lv < 30 ? "<br>cấp 30" : ""}</div></a>
-  <a class="act" href="bang-hoi.html#bangchien"><div class="ic">⚔️</div><div><h3>Bang Chiến</h3><p>Mùa tuần: ghép bang địch theo lực chiến, thành viên mô phỏng + trận của bạn đánh thật.</p></div><div class="st">${S.guild ? W.bang.dayFights + " trận hôm nay" : "Cần bang"}</div></a>
-  <a class="act" href="cong-thanh.html"><div class="ic">🏰</div><div><h3>Công Thành Chiến</h3><p>5 thành cấp 30–200: phá cổng, chiếm tháp/kho, hạ soái kỳ, nhận thuế mỗi ngày.</p></div><div class="st">${Object.keys(W.cong.owned).length} thành đang giữ${W.cong.session ? " · đang công dở" : ""}</div></a>
-  <a class="act" href="tong-kim.html"><div class="ic">🚩</div><div><h3>Đại Chiến Tống Kim</h3><p>Chính vs Tà, 5 cứ điểm, Nguyên Soái giữa trận, quân hàm tới Nguyên Soái.</p></div><div class="st">${W.tong.weekMerit} chiến công tuần</div></a>
-  <a class="act" href="loi-dai.html"><div class="ic">⚔️</div><div><h3>Luận Kiếm</h3><p>Đấu đội hình với cao thủ thiên hạ, tranh điểm xếp hạng.</p></div><div class="st">${S.arena?.today || 0}/10 hôm nay</div></a>
-  <a class="act" href="pho-ban.html"><div class="ic">🏔️</div><div><h3>Hắc Mộc Nhai</h3><p>Boss thế giới Hắc Phong Lão Quái — thưởng theo sát thương.</p></div><div class="st">${S.dungeon?.today || 0}/3 lượt</div></a>
-  <div class="act" id="dietma"><div class="ic">👹</div><div><h3>Diệt Ma</h3><p>Đánh nhanh 3 trận ma đầu ở các ải đã qua (tự động), nhận bạc và Linh Đan.</p></div><div class="st">${S.dietma === day ? "Đã xong" : "Chưa đánh"}</div></div>
-  <div class="act" id="camdia"><div class="ic">🗡️</div><div><h3>Cấm Địa · Kiếm Mộ</h3><p>Ba ngày bái tế kiếm mộ, có duyên nhận được bảo vật. Đã tham bái ${S.kiemmo.n}/3 ngày.</p></div><div class="st">${S.kiemmo.last === day ? "Hôm nay đã bái" : "Có thể bái"}</div></div>
-  <a class="act" href="van-tieu.html"><div class="ic">🛒</div><div><h3>Vận Tiêu</h3><p>Hộ tống xe tiêu qua 3 tuyến, gặp cướp đánh giữ hàng. Thưởng bạc lớn.</p></div><div class="st">${S.vantieu?.day === day ? S.vantieu.n : 0}/3 hôm nay</div></a>
-  <a class="act" href="thanh-tuu.html"><div class="ic">🏅</div><div><h3>Thành Tựu</h3><p>14 thành tựu giang hồ, đạt mốc nhận thưởng thật.</p></div><div class="st">${Object.keys(S.achv || {}).length}/14</div></a>
-  <a class="act" href="nhiem-vu.html"><div class="ic">📜</div><div><h3>Nhiệm vụ</h3><p>Nhiệm vụ hằng ngày: tuần tra, truy nã, luận võ…</p></div></a>
-  <a class="act" href="xep-hang.html"><div class="ic">🏆</div><div><h3>Bảng Xếp Hạng</h3><p>Top lực chiến, cấp độ, luận kiếm.</p></div></a></div>`;
-$("#dietma").onclick = async () => { if (S.dietma === day) return toast("Hôm nay đã diệt ma"); S.dietma = day; const g = grant({ gold: 8000 + S.char.lv * 500, items: [["linhdan", 5]] }); save(); await rewardPopup(g.lines, "Diệt Ma", "3/3 trận thắng"); location.reload(); };
-$("#camdia").onclick = async () => { if (S.kiemmo.last === day) return paper(`<div class="center">Ba ngày bái tế kiếm mộ, có duyên nhận được bảo vật.<br>Đã tham bái <b>${S.kiemmo.n}/3</b> ngày. Mai quay lại nhé.</div>`);
+<div id="hdHead">📖 <b>Giang Hồ Ký Sự v2.3</b> — mỗi hoạt động có <b>cốt truyện riêng</b> (NPC kể mở đầu → lựa chọn → kết), <b>đặc điểm chơi riêng</b> (giải đố, chọn tuyến rủi ro, điều kiện đội hình/phái/ngũ hành, đấu giá ngược, bảo vệ NPC, sinh tồn theo đợt…) và <b>thưởng đặc trưng riêng</b>. Bấm <b>📖 Cốt truyện</b> để chơi chương truyện hôm nay (thưởng thật, 1 lần/ngày/hoạt động), bấm <b>Vào chơi</b> để vào hoạt động. Hôm nay đã xong <b>${doneN}/${ACTS.length}</b> chương · tổng đã trải qua <b>${ST.total || 0}</b> chương.</div>
+${ACTS.map((a) => `<div class="act" data-id="${a.id}"><div class="ic">${a.icon}</div><div style="flex:1;min-width:0">
+<h3>${a.name} <span style="font-size:11px;color:#c8a05a">cấp ${a.req}+</span></h3>
+<p class="story">“${a.open.slice(0, 110)}…” — ${a.npc}</p>
+<p class="trait">⭐ Đặc điểm: ${a.trait}</p>
+<p class="rw">🎁 Thưởng riêng: ${a.rewardTxt}</p>
+<div class="btns"><button class="storyBtn" data-id="${a.id}">📖 Cốt truyện${ST.done[a.id] !== undefined ? " ✓ hôm nay" : ""}</button>
+<button class="go" data-href="${a.href}">Vào chơi ▶</button>
+${a.id === "dietma" ? `<button id="dietmaBtn">👹 Đánh nhanh 3 trận</button>` : ""}
+${a.id === "kiemmo" ? `<button id="camdiaBtn">🗡️ Bái tế hôm nay (${S.kiemmo.n}/3)</button>` : ""}
+</div></div><div class="st">${status[a.id] || ""}</div></div>`).join("")}
+<a class="act" href="thanh-tuu.html" style="text-decoration:none"><div class="ic">🏅</div><div><h3>Thành Tựu</h3><p>Đạt mốc giang hồ nhận thưởng thật.</p></div><div class="st">${Object.keys(S.achv || {}).length}/14</div></a>
+<a class="act" href="nhiem-vu.html" style="text-decoration:none"><div class="ic">📜</div><div><h3>Nhiệm vụ</h3><p>Nhiệm vụ chính tuyến + hằng ngày: tuần tra, truy nã, luận võ…</p></div></a>
+<a class="act" href="xep-hang.html" style="text-decoration:none"><div class="ic">🏆</div><div><h3>Bảng Xếp Hạng</h3><p>Top lực chiến, cấp độ, luận kiếm.</p></div></a>
+</div>`;
+document.querySelectorAll(".storyBtn").forEach((b) => b.onclick = async () => { await openActStory(b.dataset.id); location.reload(); });
+document.querySelectorAll(".go").forEach((b) => b.onclick = () => location.href = b.dataset.href);
+const dm = $("#dietmaBtn"); if (dm) dm.onclick = async () => { if (S.dietma === day) return toast("Hôm nay đã diệt ma"); S.dietma = day; const g = grant({ gold: 8000 + S.char.lv * 500, items: [["linhdan", 5]] }); save(); await rewardPopup(g.lines, "Diệt Ma", "3/3 trận thắng"); location.reload(); };
+const cd = $("#camdiaBtn"); if (cd) cd.onclick = async () => { if (S.kiemmo.last === day) return paper(`<div class="center">Ba ngày bái tế kiếm mộ, có duyên nhận được bảo vật.<br>Đã tham bái <b>${S.kiemmo.n}/3</b> ngày. Mai quay lại nhé.</div>`);
   S.kiemmo.last = day; S.kiemmo.n++; let g; if (S.kiemmo.n >= 3) { S.kiemmo.n = 0; g = grant({ ingot: 100, items: [["ruongbaovat", 1], ["kanglong", 2]] }); } else g = grant({ gold: 5000 }); save(); await rewardPopup(g.lines, "Kiếm Mộ", S.kiemmo.n ? `Đã tham bái ${S.kiemmo.n}/3 ngày` : "Đủ 3 ngày — bảo vật xuất thế!"); location.reload(); };
 </script></body></html>

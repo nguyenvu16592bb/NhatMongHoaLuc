@@ -2,12 +2,13 @@
 // Vào thẳng bằng nhân vật hiện có + mã thiết bị ẩn danh tự sinh lưu local
 // (máy chủ chỉ lưu bản băm). Tự nối nền khi vào thành chính: máy chủ cùng origin
 // hoặc địa chỉ đã lưu trong Cài đặt/trang online.html. Mở từ GitHub Pages/file thì
-// mặc định nối máy chủ Railway đã triển khai. Không nối được thì chơi offline
-// như cũ, người quanh thành là mô phỏng.
+// mặc định nối máy chủ Railway đã triển khai. Không nối được thì offline chỉ mình + NPC
+// (v2.2.3 bỏ hẳn người mô phỏng local).
 // Save offline (localStorage) không bị ghi đè: bạc/KNB/túi online là ví riêng phía server.
 import { load, power, heroStats } from "./state.js";
 import { SECT, TITLES, ITEMS } from "./data.js";
 import { paper, toast, fmt } from "./shell.js";
+import { quality } from "./perf.js";
 
 const K_DEVICE = "nmhl_device_id", K_SERVER = "nmhl_server_url", K_OFF = "nmhl_online_off";
 export function deviceId() {
@@ -78,8 +79,8 @@ export class OnlineClient {
   statusText() {
     if (this.state === "online") return `🟢 Online · ${this.online} người thật · Phòng ${this.room}`;
     if (this.state === "connecting") return "🟡 Đang nối máy chủ online…";
-    if (this.state === "reconnecting") return "🟠 Mất kết nối · đang nối lại… (tạm thời người mô phỏng)";
-    return "⚪ Offline · người mô phỏng";
+    if (this.state === "reconnecting") return "🟠 Mất kết nối · đang nối lại… (tạm thời chỉ mình + NPC)";
+    return "⚪ Offline · chỉ mình + NPC";
   }
   async connect() {
     if (onlineOff() || this.state === "online" || this.state === "connecting") return false;
@@ -148,16 +149,15 @@ export class OnlineClient {
 }
 
 /* =====================================================================
-   Gắn vào thành chính: người thật thay người mô phỏng khi online,
-   chat thật, panel người online/PK/chợ/bang/arena/xếp hạng.
-   ctx: {w, P, S, scr, others (người mô phỏng), models, pushMsg, setChatMode}
+   Gắn vào thành chính: người thật online (tối đa 32/phòng), chat thật,
+   panel người online/PK/chợ/bang/arena/xếp hạng. Không người mô phỏng.
+   ctx: {w, P, S, scr, models, pushMsg, setChatMode}
    ===================================================================== */
 export function mountCityOnline(ctx) {
-  const { w, P, S, scr, others, models, pushMsg, setChatMode } = ctx;
+  const { w, P, S, scr, models, pushMsg, setChatMode } = ctx;
   const client = new OnlineClient();
   client.pos = { x: P.x, z: P.z, yaw: P.yaw };
   const actors = new Map(); // id -> {a, tx, tz, tyaw, moving, info}
-  const botHome = others.map((a) => ({ a, x: a.x, z: a.z }));
   let party = [], market = null, guild = null, arenaWaiting = false;
 
   // v2.2.1 user chốt: bỏ hiện pill "Online · N người thật · Phòng X" trên thành chính,
@@ -165,19 +165,14 @@ export function mountCityOnline(ctx) {
   const drawPill = () => { setChatMode?.(client.isOnline); };
   drawPill();
 
-  function hideBots(hide) {
-    for (const { a, x, z } of botHome) {
-      if (hide) { a.path = null; a.setPos(600, 600); if (a.ui) a.ui.style.display = "none"; }
-      else a.setPos(x, z);
-    }
-  }
   function spawnReal(info) {
     if (actors.has(info.id) || info.room !== client.room) return;
     const p = w.nav.nearest(info.x ?? P.x + 2, info.z ?? P.z) || { x: info.x ?? P.x, z: info.z ?? P.z };
     const tints = [[1.15, 0.85, 0.9], [0.85, 0.95, 1.15], [1.1, 1, 0.75], [0.9, 0.8, 1.15]];
     const idx = actors.size;
+    // v2.2.3 lazy: người thật xa chỉ là vỏ nhẹ, gần mới gắn model (trần theo mức chất lượng)
     const a = w.spawn(models[idx % models.length], { team: "n", name: info.name, h: 1.75,
-      x: p.x, z: p.z, maxHp: 1, speed: 4.2, tint: tints[idx % tints.length] });
+      x: p.x, z: p.z, maxHp: 1, speed: 4.2, tint: tints[idx % tints.length], lazy: true, lazyPrio: 1, flash: false });
     a.onlineId = info.id; a.ui.className = "hud3d";
     a.ui.innerHTML = `${info.title ? `<div class="ttl" style="color:#ffd23a;font-size:10.5px">「${esc(info.title)}」</div>` : ""}
       <div class="nm" style="font-size:11px;color:#7ff0c4">${esc(info.name)} <small>Cấp ${info.lv} · ${esc(sectName(info.sect))}${info.guild ? " · " + esc(info.guild) : ""}</small></div>
@@ -192,11 +187,10 @@ export function mountCityOnline(ctx) {
 
   client.on("state", () => {
     drawPill();
-    if (client.isOnline) { hideBots(true); }
-    else if (client.state === "offline" || client.state === "reconnecting") { clearReal(); hideBots(false); }
+    if (client.state === "offline" || client.state === "reconnecting") clearReal();
   });
   client.on("welcome", (m) => {
-    hideBots(true); clearReal();
+    clearReal();
     for (const p of m.players) spawnReal(p);
     drawPill();
   });
@@ -257,22 +251,25 @@ export function mountCityOnline(ctx) {
   client.on("market", (m) => { market = m; if (panelKind === "market") { closeModal(); openMarket(true); } });
   client.on("guild", (m) => { guild = m; if (panelKind === "guild") { closeModal(); openGuild(true); } });
   client.on("rank_pk", (m) => openRank(m.rows));
-  client.on("disconnected", () => toast("🟠 Mất kết nối máy chủ online — đang tự nối lại, tạm hiện người mô phỏng"));
+  client.on("disconnected", () => toast("🟠 Mất kết nối máy chủ online — đang tự nối lại"));
 
   /* gửi vị trí + nội suy người thật mượt, chỉ hiện trong tầm nhìn (world culling ẩn xa, không sương) */
   let sendAcc = 9, lastSent = { x: P.x, z: P.z };
   w.on("tick", (dt) => {
+    const showD = (quality().actorShow || 30) + 6;
     for (const r of actors.values()) {
       const dx = r.tx - r.a.x, dz = r.tz - r.a.z, d = Math.hypot(dx, dz);
+      const far = Math.hypot(r.a.x - P.x, r.a.z - P.z) > showD;
+      if (far) { if (d > 0.05) r.a.setPos(r.tx, r.tz); continue; } // xa: không nội suy/animation
       if (d > 0.05) {
         const step = Math.min(d, Math.max(4.4 * dt, d * dt * 8));
         r.a.setPos(r.a.x + dx / d * step, r.a.z + dz / d * step);
-        r.a.face(Math.atan2(dx, dz)); r.a.play(d > 2.5 ? "run" : "walk");
-      } else { r.a.face(r.tyaw); r.a.play("idle"); }
+        r.a.face(Math.atan2(dx, dz)); if (r.a.model) r.a.play(d > 2.5 ? "run" : "walk");
+      } else { r.a.face(r.tyaw); if (r.a.model) r.a.play("idle"); }
     }
     if (!client.isOnline) return;
     sendAcc += dt;
-    if (sendAcc >= 0.15) {
+    if (sendAcc >= (quality().tier === "low" ? 0.25 : 0.15)) {
       sendAcc = 0;
       const moving = Math.hypot(P.x - lastSent.x, P.z - lastSent.z) > 0.05;
       if (moving || client.pos?.x !== P.x) {
@@ -292,7 +289,7 @@ export function mountCityOnline(ctx) {
     if (!client.isOnline) {
       const r = await paper(`<div class="small"><b>${client.statusText()}</b><br><br>
         Online người thật: vào thẳng bằng nhân vật <b>${esc(S.char.name)}</b>, không đăng ký/đăng nhập/mật khẩu.
-        Khi nối được máy chủ, thành chính hiện người thật thay người mô phỏng, chat/PK/chợ/bang/arena là thật.<br>
+        Khi nối được máy chủ, thành chính hiện người thật (không người mô phỏng), chat/PK/chợ/bang/arena là thật.<br>
         ${onlineOff() ? "Online đang <b>tắt</b> trong Cài đặt." : serverHttpBase() ? `Máy chủ: ${esc(serverHttpBase())} — chưa nối được (máy chủ đang ngủ/khởi động lại, thử lại sau ít phút).` : "Chưa nối được máy chủ mặc định."}</div>`,
         [["Đóng", "red", 0], ["🔄 Thử nối lại", "", "retry"], ["⚙️ Cài đặt máy chủ", "blue", "settings"]], "🌐 Online người thật");
       if (r === "retry") { setOnlineOff(false); client.connect(); }

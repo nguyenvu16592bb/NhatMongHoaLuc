@@ -228,7 +228,7 @@ export function mountCity211(ctx) {
 
   /* ---------- NPC mới ---------- */
   const extraNpcs = CITY_EXTRA_NPCS.map((n) => { const p = w.nav.nearest(n.x, n.z) || n;
-    const a = w.spawn(n.model, { team: "n", name: n.name, title: n.title, h: 1.85, x: p.x, z: p.z, maxHp: 1 });
+    const a = w.spawn(n.model, { team: "n", name: n.name, title: n.title, h: 1.85, x: p.x, z: p.z, maxHp: 1, lazy: true, lazyPrio: 1, flash: false });
     a.cityNpc = n; a.faceTo(P); return a; });
   async function openCityNpc(a) {
     const n = a.cityNpc; bump("talk");
@@ -250,7 +250,7 @@ export function mountCity211(ctx) {
   drawDot();
   btn.onclick = async () => {
     const rows = CITY_PLACES.map((pl) => `<div class="itemrow" data-pl="${pl.id}" style="cursor:pointer"><div class="grow"><b>${pl.icon} ${pl.name}</b><br><span class="small">${pl.desc} · cách ${Math.round(Math.hypot(P.x - pl.x, P.z - pl.z))}m</span></div></div>`).join("");
-    const p = paper(`<div class="small">${ev.icon} <b>${ev.name}</b> — ${ev.desc}<br>Chạm khu vực để tự chạy tới. Người chơi quanh thành là mô phỏng local.</div><div style="max-height:50vh;overflow:auto">${rows}</div>`,
+    const p = paper(`<div class="small">${ev.icon} <b>${ev.name}</b> — ${ev.desc}<br>Chạm khu vực để tự chạy tới. Người trong thành là NPC + người chơi thật online.</div><div style="max-height:50vh;overflow:auto">${rows}</div>`,
       [["Đóng", "red", 0], ["📜 Nhiệm vụ", "", "quests"], ["🎉 Sự kiện", "blue", "event"]], "🏙️ Thành chính mở rộng");
     setTimeout(() => document.querySelectorAll("[data-pl]").forEach((r) => (r.onclick = () => {
       document.querySelector(".mvmodal .btn")?.click(); goPlace(CITY_PLACES.find((x) => x.id === r.dataset.pl)); })), 60);
@@ -262,13 +262,14 @@ export function mountCity211(ctx) {
   function updateZone() {
     let near = CITY_PLACES[0], nd = 1e9;
     for (const pl of CITY_PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < nd) { nd = d; near = pl; } }
-    zone.textContent = `${near.icon} ${near.name} · (${Math.round(P.x)}, ${Math.round(P.z)})`;
+    const txt = `${near.icon} ${near.name} · (${Math.round(P.x)}, ${Math.round(P.z)})`;
+    if (zone._txt !== txt) { zone._txt = txt; zone.textContent = txt; } // tránh layout lại DOM khi không đổi
   }
   updateZone();
 
   /* ---------- cập nhật biển hiệu/mũi tên/nhãn khu theo tầm nhìn ---------- */
   let acc = 9;
-  w.on("tick", (dt) => { acc += dt; if (acc < 0.15) return; acc = 0;
+  w.on("tick", (dt) => { acc += dt; if (acc < (w.q.tier === "low" ? 0.3 : 0.15)) return; acc = 0;
     const vd = w.viewDist || 40, W = w.cv.clientWidth, H = w.cv.clientHeight;
     for (const { pl, d } of signs) {
       const dist = Math.hypot(P.x - pl.x, P.z - pl.z);

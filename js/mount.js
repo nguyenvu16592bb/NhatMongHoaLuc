@@ -63,9 +63,9 @@ function glbHorse(w, actor, def) {
 }
 /** cho actor cưỡi ngựa: đặt người lên yên (chân lẫn vào thân ngựa), đổi run/walk → idle; trả về hàm gọi mỗi tick */
 export function mountActor(w, actor, def) {
-  const H = (def.glb && glbHorse(w, actor, def)) || buildHorse(w.engine, actor.e, def), m = actor.model; actor.horse = H; actor.h += 0.75;
+  const H = (def.glb && glbHorse(w, actor, def)) || buildHorse(w.engine, actor.e, def); actor.horse = H; actor.h += 0.75;
   const orig = actor.play.bind(actor); actor.play = (k, o) => orig(k === "run" || k === "walk" ? "idle" : k, o);
   let px = actor.x, pz = actor.z, mv = 0;
   return (dt) => { const d = Math.hypot(actor.x - px, actor.z - pz); px = actor.x; pz = actor.z; mv = d > 0.002 ? 0.25 : mv - dt;
-    const bob = H.update(dt, mv > 0); m.transform.setPosition(0, (def.glb ? 0.78 : 0.6) + bob, 0); };
+    const bob = H.update(dt, mv > 0); actor.model?.transform.setPosition(0, (def.glb ? 0.78 : 0.6) + bob, 0); };
 }

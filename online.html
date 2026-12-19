@@ -14,9 +14,9 @@ scr.innerHTML = `<div id="on">
   <div class="opt"><span class="grow">🌐 <b>Online người thật</b><br>
     <small>Vào thẳng bằng nhân vật hiện có — <b>không đăng ký, không đăng nhập, không mật khẩu</b>.
     Máy tự sinh mã thiết bị ẩn danh, máy chủ chỉ lưu bản băm. Khi nối được máy chủ, thành chính hiện
-    người thật (phòng tối đa 32 người) thay người mô phỏng; chat/PK/chợ/bang/arena là thật qua máy chủ.</small></span></div>
+    người thật (phòng tối đa 32 người); không có người mô phỏng; chat/PK/chợ/bang/arena là thật qua máy chủ.</small></span></div>
   <div class="opt"><span class="grow">Nhân vật: <b>${C.name}</b> · Cấp ${C.lv} · ${sectName(C.sect)} · lực chiến ${fmt(sum.power)}<br>
-    <small id="status">⚪ Offline · người mô phỏng</small></span>
+    <small id="status">⚪ Offline · chỉ mình + NPC</small></span>
     <button class="btn sm" id="toggle"></button></div>
   <div class="opt"><span class="grow">Địa chỉ máy chủ<br>
     <small>Để trống = cùng địa chỉ đang mở game (khi chạy qua máy chủ). Mở bằng GitHub Pages/file thì nhập địa chỉ máy chủ, VD https://ten-may-chu.example.com</small></span></div>
@@ -39,8 +39,8 @@ const draw = () => {
   $("#detail").innerHTML = me
     ? `<small>🟢 Đã nối máy chủ ${serverHttpBase()} · Phòng ${client.room} · ${client.online} người thật đang online<br>
        Ví online: ⚪ ${fmt(me.gold)} bạc · 🔶 ${fmt(me.knb)} KNB · điểm PK ${me.pkPoints}${me.guild ? ` · bang ${me.guild}` : ""}</small>`
-    : `<small>${onlineOff() ? "Online đang tắt — thành chính hiện người mô phỏng."
-        : serverHttpBase() ? `Chưa nối được máy chủ ${serverHttpBase()} (máy chủ đang ngủ/khởi động lại, thử lại sau ít phút) — vẫn chơi offline với người mô phỏng.`
+    : `<small>${onlineOff() ? "Online đang tắt — thành chính chỉ mình + NPC."
+        : serverHttpBase() ? `Chưa nối được máy chủ ${serverHttpBase()} (máy chủ đang ngủ/khởi động lại, thử lại sau ít phút) — vẫn chơi offline chỉ mình + NPC.`
         : "Chưa có địa chỉ máy chủ — nhập ở trên, hoặc mở game qua máy chủ."}</small>`;
 };
 client.on("state", draw);

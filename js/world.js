@@ -179,7 +179,7 @@ export class World {
     this.q = quality(); this.qCap = o.dpr || 1.5;
     // v2.1.2 chống đen màn hình (điện thoại thật Mali-G57): canvas nền trời, không alpha đen;
     // mất WebGL context (GPU hết bộ nhớ khi đông người/model) thì tự tải lại 1 lần ở mức nhẹ hơn.
-    this.cv.style.background = "linear-gradient(#8fb6cc,#c8d8c8)";
+    this.cv.style.background = o.alpha ? "transparent" : "linear-gradient(#8fb6cc,#c8d8c8)";
     // v2.2 (user chốt): mất context thì KHÔNG hiện chữ/bảng khôi phục — giữ nền sáng
     // và tự tải lại im lặng, người chơi chỉ thấy map hiện lại luôn. Tối đa 2 lần,
     // lần vào lại giảm người mô phỏng (mvl_ctxlost_t) cho nhẹ GPU.
@@ -190,7 +190,7 @@ export class World {
           if (this.cv.parentElement) this.cv.parentElement.style.background = "linear-gradient(#8fb6cc,#c8d8c8)";
           setTimeout(() => location.reload(), 150); } } catch {} });
     this.cv.addEventListener("webglcontextrestored", () => { try { location.reload(); } catch {} });
-    this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: false, premultipliedAlpha: false, powerPreference: "default" } });
+    this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: o.alpha === true, premultipliedAlpha: false, powerPreference: "default" } });
     this.dpr = Math.min(this.qCap, this.q.dpr, devicePixelRatio || 1); this.engine.canvas.resizeByClientSize(this.dpr);
     // v2.1.1 chống map lúc hiện lúc mất: thanh địa chỉ điện thoại ẩn/hiện + layout dựng dần làm canvas
     // đổi kích thước liên tục; mỗi lần đổi buffer là một khung hình trống/dựng lại. Gộp mọi lần đổi
@@ -205,7 +205,7 @@ export class World {
     // xong → buffer lệch khung, hình ép dọc. ResizeObserver vẫn theo dõi nhưng qua hàng đợi gộp ở trên.
     if (window.ResizeObserver) new ResizeObserver(queueResize).observe(this.cv);
     const sc = (this.scene = this.engine.sceneManager.activeScene); this.root = sc.createRootEntity("Root");
-    sc.background.mode = G.BackgroundMode.SolidColor; sc.background.solidColor.set(...(o.sky || [0.55, 0.66, 0.74]), 1);
+    sc.background.mode = G.BackgroundMode.SolidColor; sc.background.solidColor.set(...(o.sky || [0.62, 0.76, 0.86]), o.alpha ? 0 : 1); // alpha: trong suốt thấy hiệu ứng nền CSS như cũ; còn lại nền trời sáng không đen
     sc.ambientLight.diffuseSolidColor.set(0.62, 0.64, 0.7, 1); sc.ambientLight.diffuseIntensity = 0.7;
     sc.castShadows = o.shadow !== false && this.q.shadow; sc.shadowResolution = G.ShadowResolution[this.q.shadowRes] ?? G.ShadowResolution.Medium; sc.shadowDistance = this.q.shadowDist; sc.shadowCascades = G.ShadowCascadesMode.NoCascades;
     // v2.1.1: KHÔNG phủ sương (user chốt) — vật ngoài tầm nhìn ẩn hẳn, mặt đất giữ nguyên, không lớp sương che
@@ -219,6 +219,7 @@ export class World {
     this.view = { dist: o.camDist || 21, pitch: 55, yaw: o.camYaw || 0, tx: 0, tz: 0, ty: 0 };
     this.actorRoot = this.root.createChild("Actors"); this.fxRoot = this.root.createChild("FX");
     this.vfx = new VLVfx(this.engine, { camera: this.cam, root: this.fxRoot, damageNumbers: false }); this.vfx.particleScale = this.q.particles;
+    setTimeout(() => { try { sessionStorage.removeItem("mvl_ctxlost"); } catch {} }, 10000); // v2.2.1 chạy ổn 10s thì xóa đếm mất context, lần sau vẫn tự hiện lại map
     this.maxDt = +(new URLSearchParams(location.search).get("dt") || 0.05); this.actors = []; this.res = {}; this.t = 0; this.paused = false; this.events = {}; this.timers = [];
     const self = this; class Tick extends G.Script { onUpdate(dt) { self._rawDt = dt; self._tick(Math.min(dt, self.maxDt)); } }
     this.root.addComponent(Tick);

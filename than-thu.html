@@ -29,7 +29,7 @@ const fruitTotal = () => FRUITS.reduce((a, [id]) => a + count(id), 0);
 const plan = (my, n) => petFeedPlan(FRUITS.map(([id, exp]) => [id, exp, count(id)]), n, petExpToMax(my.lv, my.exp));
 const IC = { bachhac: "🕊️", hoaho: "🦊", huyenquy: "🐢", loiung: "🦅", kylan: "🦄", thanhlong: "🐉", chutuoc: "🔥", bachho: "🐯", thachquy: "🪨", kimphuong: "🦚", banglong: "🐲", thienmabach: "🐴", haclong: "🌑" }, SKD = { heal: "hồi 10% sinh lực cả đội", fire: "phun 3 cầu lửa (110% công)", shield: "cả đội +40% thủ trong 6 giây", bolt: "sét đánh kẻ công cao nhất 160% + choáng 2 giây", nova: "chấn động toàn bộ kẻ địch 110%" };
 scr.innerHTML = `<div id="mp"><div id="hd"><div class="t">Thần Thú</div></div><div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div id="nm"></div></div><div id="list"></div><div id="box" class="paper"></div></div>`;
-const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0); w.scene.fogMode = 0;
+const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0.62, 0.76, 0.86, 1); w.scene.fogMode = 0;
 const { Vector3 } = await import("@galacean/engine"); w.sunFollow = false; w._treeFade = () => {}; w.sunE.transform.setPosition(3, 6, 8); w.sunE.transform.lookAt(new Vector3(0, 0.5, 0)); w.scene.ambientLight.diffuseIntensity = 1.1;
 w.camFocus = { x: 0, z: 0, y: 0.25 }; Object.assign(w.view, { dist: 4.8, pitch: 12, yaw: 0 }); w.cam.fieldOfView = 34; await w.loadModels(["ngua"]);
 const holder = w.scene.getRootEntity().createChild("PV"); let P = null, rot = 0; w.on("tick", (dt) => { rot += dt * 25; holder.transform.setRotation(0, rot, 0); P?.update(dt, false); }); w.run();

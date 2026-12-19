@@ -160,13 +160,10 @@ export function mountCityOnline(ctx) {
   const botHome = others.map((a) => ({ a, x: a.x, z: a.z }));
   let party = [], market = null, guild = null, arenaWaiting = false;
 
-  const pill = document.createElement("button");
-  pill.className = "btn sm"; pill.id = "onlinePill";
-  pill.style.cssText = "position:absolute;left:8px;top:150px;z-index:25;font-size:11.5px;padding:3px 8px";
-  scr.appendChild(pill);
-  const drawPill = () => { pill.textContent = client.statusText(); setChatMode?.(client.isOnline); };
+  // v2.2.1 user chốt: bỏ hiện pill "Online · N người thật · Phòng X" trên thành chính,
+  // online vẫn chạy nền; trạng thái chi tiết chỉ ở trang Online/Cài đặt.
+  const drawPill = () => { setChatMode?.(client.isOnline); };
   drawPill();
-  pill.onclick = () => openMenu();
 
   function hideBots(hide) {
     for (const { a, x, z } of botHome) {
@@ -201,7 +198,6 @@ export function mountCityOnline(ctx) {
   client.on("welcome", (m) => {
     hideBots(true); clearReal();
     for (const p of m.players) spawnReal(p);
-    toast(`🟢 Online người thật · Phòng ${m.room} · ${m.online} người đang online`);
     drawPill();
   });
   client.on("player_join", (m) => { spawnReal(m.player); drawPill(); });

@@ -23,7 +23,7 @@ import { World } from "./js/world.js";
 const scr = mountShell({ nav: "mphai", sub: "thu-cuoi.html" });
 const S = load(), C = S.char; S.mounts ||= []; if (!S.mounts.includes("hoangphieu") && C.lv >= 1 && !S._freeMount) { S.mounts.push("hoangphieu"); S._freeMount = 1; save(); }
 scr.innerHTML = `<div id="mp"><div id="hd"><div class="t">Thú Cưỡi</div></div><div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div id="info"></div></div><div id="list"></div><div id="box" class="paper"></div></div>`;
-const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0); w.scene.fogMode = 0;
+const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0.62, 0.76, 0.86, 1); w.scene.fogMode = 0;
 const { Vector3 } = await import("@galacean/engine"); w.sunFollow = false; w._treeFade = () => {}; w.sunE.transform.setPosition(4, 7, 8); w.sunE.transform.lookAt(new Vector3(0, 1, 0)); w.scene.ambientLight.diffuseIntensity = 1.1;
 w.camFocus = { x: 0, z: 0, y: 1.05 }; Object.assign(w.view, { dist: 8, pitch: 12, yaw: 0 }); w.cam.fieldOfView = 34;
 const lead = S.team.find(Boolean) || SECT_LEADER[C.sect].hero, LH = HERO[lead]; await w.loadModels([LH.model, "ngua"]);

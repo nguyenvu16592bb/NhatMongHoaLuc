@@ -177,7 +177,17 @@ export class World {
   async init(o) {
     this.o = o; this.cv = document.getElementById(o.canvas || "c"); this.ov = document.getElementById(o.overlay || "ov");
     this.q = quality(); this.qCap = o.dpr || 1.5;
-    this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: !!o.alpha, premultipliedAlpha: false, powerPreference: "high-performance" } });
+    // v2.1.2 chống đen màn hình (điện thoại thật Mali-G57): canvas nền trời, không alpha đen;
+    // mất WebGL context (GPU hết bộ nhớ khi đông người/model) thì tự tải lại 1 lần ở mức nhẹ hơn.
+    this.cv.style.background = "linear-gradient(#8fb6cc,#c8d8c8)";
+    this.cv.addEventListener("webglcontextlost", (e) => { e.preventDefault();
+      try { const n = +(sessionStorage.getItem("mvl_ctxlost") || 0);
+        if (n < 2) { sessionStorage.setItem("mvl_ctxlost", String(n + 1)); sessionStorage.setItem("mvl_ctxlost_t", String(Date.now()));
+          const d = document.createElement("div"); d.textContent = "Đang khôi phục hình ảnh…";
+          d.style.cssText = "position:absolute;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#8fb6cc;color:#123;font:700 16px sans-serif";
+          this.cv.parentElement?.appendChild(d); setTimeout(() => location.reload(), 600); } } catch {} });
+    this.cv.addEventListener("webglcontextrestored", () => { try { location.reload(); } catch {} });
+    this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: false, premultipliedAlpha: false, powerPreference: "default" } });
     this.dpr = Math.min(this.qCap, this.q.dpr, devicePixelRatio || 1); this.engine.canvas.resizeByClientSize(this.dpr);
     // v2.1.1 chống map lúc hiện lúc mất: thanh địa chỉ điện thoại ẩn/hiện + layout dựng dần làm canvas
     // đổi kích thước liên tục; mỗi lần đổi buffer là một khung hình trống/dựng lại. Gộp mọi lần đổi
@@ -231,6 +241,10 @@ export class World {
   async loadVillage(onProg) {
     const [glb, nav] = await Promise.all([this.engine.resourceManager.load({ url: "assets/map/LangVoLam3D.glb", type: G.AssetType.GLTF }), fetch("assets/map/navgrid.json").then((r) => r.json())]);
     this.nav = new NavGrid(nav); const v = glb.instantiateSceneRoot(); this.root.addChild(v); this.mapRoot = v;
+    // v2.1.2 mặt đất dự phòng luôn hiện dưới bản đồ: dù địa hình GLB bị ẩn/lỗi tải, màn hình không đen
+    { const ge = this.root.createChild("MatDatDuPhong"); const gr = ge.addComponent(G.MeshRenderer);
+      gr.mesh = G.PrimitiveMesh.createPlane(this.engine, 400, 400); ge.transform.setPosition(0, -0.08, 0);
+      const gm = new G.PBRMaterial(this.engine); gm.baseColor.set(0.42, 0.52, 0.34, 1); gm.roughness = 1; gr.setMaterial(gm); gr.receiveShadows = true; }
     for (const r of v.getComponentsIncludeChildren(G.MeshRenderer, [])) { r.castShadows = this.q.shadow && !/DiaHinh|MatNuoc|Nuoc|La|Cay|Tree|Leaf|Co|Hoa/.test(r.entity.name); r.receiveShadows = true;
       for (const m of r.getMaterials()) { if (m.name === "water") { this.waterMat = m; m.isTransparent = true; m.renderState.depthState.writeEnabled = false; } } }
     // v2.1.1 tầm nhìn thu hẹp: ghi tâm + bán kính từng renderer bản đồ để ẩn hẳn vật ngoài bán kính
@@ -267,7 +281,7 @@ export class World {
     this._cullAcc = (this._cullAcc || 0) + dt;
     if (this._cullAcc < 0.2 || !this.player) return;
     this._cullAcc = 0;
-    const p = this.player, vd = this.viewDist || 40;
+    const p = this.player, vd = Math.max(24, this.viewDist || 40); // v2.1.2 sàn tầm nhìn 24m: nhà quanh nhân vật luôn hiện
     if (this.cullItems) { let vis = 0;
       for (const it of this.cullItems) {
         if (it.always) { vis++; continue; }

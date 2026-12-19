@@ -1,3 +1,5 @@
+> **Bản 2.1.2 (sửa đen màn hình thành chính):** điện thoại thật báo thành chính nền đen chỉ thấy tên/nút — nguyên nhân canvas WebGL mất context/GPU hết bộ nhớ khi đông người, không có cơ chế khôi phục và nền canvas đen. Sửa: nền canvas/khung trời sáng không đen, mặt đất dự phòng luôn hiện dưới bản đồ, sàn tầm nhìn 24m nhà quanh nhân vật luôn hiện, mất WebGL context tự hiện "Đang khôi phục hình ảnh…" và tải lại tối đa 2 lần, lần vào lại giảm người mô phỏng còn 8 cho nhẹ GPU, tắt alpha/high-performance. Tầm nhìn thu hẹp không sương giữ nguyên. Kiểm headless 390×844 nhiều vị trí sáng rõ, quét 48/48 trang. **Giới hạn: chưa kiểm điện thoại thật sau sửa.**
+>
 # Nhất Mộng Hoa Lục — prototype (Galacean, nhiều trang .html)
 
 > **Bản 2.1.1 (thành chính sửa map nhấp nháy + thu hẹp tầm nhìn không sương + mở rộng tính năng thành chính + 32 người chơi mô phỏng + bỏ mini map):**

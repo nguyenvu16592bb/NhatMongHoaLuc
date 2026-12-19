@@ -2,7 +2,8 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="data:,">
 <title>Nhất Mộng Hoa Lục · Thành chính</title><link rel="stylesheet" href="css/mvl.css">
 <style>
-#screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#screen{background:linear-gradient(#8fb6cc,#c8d8c8)}
+#screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:linear-gradient(#8fb6cc,#c8d8c8)}
 #ov{position:absolute!important;inset:0;pointer-events:none;overflow:hidden}
 .hud3d .nm{font:700 11px "Noto Serif",serif!important;color:#fff!important;text-shadow:0 1px 2px #000,0 0 2px #000!important}
 .hud3d.npc .nm{color:#ff9ad0!important;font-size:12.5px!important}.hud3d.npc .tt{display:none}.hud3d.me .nm{color:#ffe14a!important}.hud3d.me .hb,.hud3d .hb{display:none!important}
@@ -60,7 +61,9 @@ const models = cityModels.filter((m) => m !== "ngua"), tints = [[1.2, 0.7, 0.9],
 const EXTRA_BOTS = ["Thanh Phong Kiếm", "Mộ Dung Phục", "Vương Ngữ Yên", "A Châu", "A Tử", "Đinh Xuân Thu", "Tô Tinh Hà", "Huyền Nạn", "Du Thản Chi", "Chung Linh", "Mộc Uyển Thanh", "Nguyễn Tinh Trúc"]
   .map((name, i) => ({ name, sect: Object.keys(SECT)[i % 14], lv: 35 + i * 7 }));
 const ALL_BOTS = [...BOTS, ...EXTRA_BOTS];
-const cityPlayersN = [0, 8, 16, 32].includes(S.settings.cityPlayers) ? S.settings.cityPlayers : (quality().tier === "low" ? 16 : 32);
+let cityPlayersN = [0, 8, 16, 32].includes(S.settings.cityPlayers) ? S.settings.cityPlayers : (quality().tier === "low" ? 16 : 32);
+// v2.1.2: vừa mất WebGL context (đen màn) thì lần vào lại giảm còn 8 người mô phỏng cho nhẹ GPU
+try { if (Date.now() - +(sessionStorage.getItem("mvl_ctxlost_t") || 0) < 120000) cityPlayersN = Math.min(cityPlayersN, 8); } catch {}
 const BOT_SAY = ["Đi Hoa Sơn không?", "Ai bán Huyền Tinh?", "Bang mình tuyển người!", "Vừa trùng sinh đệ tử xong!", "Chợ phiên rẻ thật", "Đấu trường ai thách đấu?"];
 const others = ALL_BOTS.slice(0, cityPlayersN).map((b, i) => {
   const gx = -20 + (i % 8) * 4 + (Math.random() * 2 - 1), gz = -7 + Math.floor(i / 8) * 4 + (Math.random() * 2 - 1);

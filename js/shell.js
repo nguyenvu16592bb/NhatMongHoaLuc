@@ -85,7 +85,7 @@ export function itemIco(id, n) { const d = ITEMS[id]; return `<div class="ico">$
 /** popup "Phần thưởng nhận được" (lines: mảng html) */
 export function rewardPopup(lines, title = "Phần thưởng nhận được", sub = "Chưởng môn đã nhận được") {
   Audio.coin();
-  return paper(`<div class="center small dim" style="margin-top:-4px">${sub}</div><div class="paper" style="margin:8px 4px;padding:4px 8px;box-shadow:inset 0 0 10px #a07a3a;min-height:120px;background:#e8cc94">${lines.map((l) => `<div class="itemrow">${l}</div>`).join("")}</div>`, [["Đóng", "red"]], title);
+  return paper(`<div class="center reward-sub">${sub}</div><div class="paper reward-lines">${lines.map((l) => `<div class="itemrow">${l}</div>`).join("")}</div>`, [["Đóng", "red"]], title);
 }
 /** hộp chọn số lượng như Chợ trong video: (−−)(−)[n](+)(++) */
 export function qtyDialog(name, unit, max = 99) {
@@ -98,11 +98,20 @@ export function qtyDialog(name, unit, max = 99) {
 }
 /** hướng dẫn: cô gái + lời + mũi tên chỉ vào el (hoặc null) */
 export function guide(text, el, girl = "lientinh") {
-  clearGuide(); const app = $("#app"); const g = document.createElement("div"); g.id = "guide";
-  g.innerHTML = `<div class="girl" style="background-image:url(${por(girl)});border-radius:8px"></div><div class="say">${text}</div>`; app.appendChild(g);
-  if (el) { const a = document.createElement("div"); a.className = "garrow"; app.appendChild(a); const place = () => { if (!a.isConnected) { clearInterval(iv); return; } const r = el.getBoundingClientRect(), R = app.getBoundingClientRect(); a.style.left = (r.left - R.left + r.width / 2 - 17) + "px"; a.style.top = (r.top - R.top - 44) + "px"; }; const iv = setInterval(place, 300); place(); }
+  clearGuide(); const app = $("#app"); if (!app) return; const g = document.createElement("div"); g.id = "guide";
+  g.innerHTML = `<div class="girl" style="background-image:url(${por(girl)});border-radius:8px"></div><div class="say">${text}<button class="gskip" type="button">Bỏ qua hướng dẫn</button></div>`; app.appendChild(g);
+  g.querySelector(".gskip").onclick = () => { const S = load(); S.guide = 99; save(); clearGuide(); toast("Đã bỏ qua hướng dẫn tân thủ"); };
+  if (el) { el.classList.add("gtarget");
+    try { el.scrollIntoView({ block: "nearest", inline: "center" }); } catch {}
+    const a = document.createElement("div"); a.className = "garrow"; app.appendChild(a);
+    const place = () => { if (!a.isConnected || !el.isConnected) { clearInterval(iv); a.remove(); return; }
+      const r = el.getBoundingClientRect(), R = app.getBoundingClientRect();
+      if (!r.width || !r.height) { a.style.display = "none"; return; } a.style.display = "";
+      a.style.left = Math.max(2, Math.min(R.width - 36, r.left - R.left + r.width / 2 - 17)) + "px";
+      a.style.top = Math.max(2, Math.min(R.height - 46, r.top - R.top - 44)) + "px"; };
+    const iv = setInterval(place, 300); place(); }
 }
-export function clearGuide() { document.querySelectorAll("#guide,.garrow").forEach((e) => e.remove()); }
+export function clearGuide() { document.querySelectorAll("#guide,.garrow").forEach((e) => e.remove()); document.querySelectorAll(".gtarget").forEach((e) => e.classList.remove("gtarget")); }
 export const qColor = (q) => ["#5ab0ff", "#c06bff", "#ffa23a", "#ff4d4d", "#19d3da", "#ff4dd8", "#ffd700"][q] || "#ccc";
 export const itemName = (it) => (it.kind === "equip" ? `<span style="color:${QUALITY[it.q].color}">${it.name}${it.plus ? " +" + it.plus : ""}</span>` : ITEMS[it.id].name);
 

@@ -61,6 +61,8 @@ export function load() {
     ...Object.values(S.heroes || {}).flatMap((h) => Object.values(h.eq || {}))]) ensureEquip(it);
   if (S.heroes) for (const h of Object.values(S.heroes)) { h.bks = Array.from({ length: 4 }, (_, i) => h.bks?.[i] || null); h.ultPath ||= {}; }
   ensureV21(S); // v2.1: 6 ô danh hiệu + Hoa Sơn/Tần Lăng/Thương Hội, save cũ tự bổ sung
+  // v2.2.2 hướng dẫn tân thủ: save cũ/đã chơi xa không bị bắt học lại (guide thiếu = 0 ở save rất cũ)
+  if (S.char && (S.char.lv >= 10 || Object.keys(S.heroes || {}).length >= 6)) S.guide = Math.max(S.guide || 0, 99);
   return S;
 }
 export function save() { if (S) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.warn("Không lưu được", e); } }

@@ -138,7 +138,8 @@ window.ONLINE = mountCityOnline({ w, P, S, scr, others, models, pushMsg,
   setChatMode: (on) => { const el = $("#chatMode"); if (el) el.textContent = on ? "người thật" : "mô phỏng"; } });
 w.run(); window.W = w; window.P = P;
 // hướng dẫn tân thủ (giống video)
-if (S.guide < 1) guide("Bấm vào <b>Hành tẩu</b> ở thanh phụ để bước chân vào hành hiệp, truy tìm Ma Giáo.", document.querySelector('#sub a[href="gameplay.html"]'));
-else if (Object.keys(S.heroes).length < 2) guide("Ấn vào <b>Phục Hổ Lâu</b> hoặc <b>Chợ</b> để chiêu mộ đệ tử mới ngay!", document.querySelector('#nav a[data-k="cho"]'));
+if (S.guide < 1) guide("Chào chưởng môn! Bấm <b>Hành tẩu</b> ở thanh phụ phía dưới để bắt đầu hành hiệp, truy tìm Ma Giáo.", document.querySelector('#sub a[href="gameplay.html"]'));
+else if (S.guide === 3) guide("Đánh tốt lắm! Bấm <b>Chợ</b> rồi chọn <b>Chiêu mộ</b> để thu nhận thêm đệ tử.", document.querySelector('#nav a[data-k="cho"]'));
+else if (S.guide === 4) guide("Đã có đệ tử mới! Bấm <b>M.Phái</b> để vào <b>Đội hình</b>, xếp vị trí và trang bị cho đệ tử.", document.querySelector('#nav a[data-k="mphai"]'));
 window.G = { w, P, S }; window.READY = true;
 </script></body></html>

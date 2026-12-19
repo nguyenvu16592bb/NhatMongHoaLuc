@@ -51,10 +51,10 @@ html,body{margin:0;height:100%;background:#0b0806;color:#fff;font:13px/1.35 "Seg
 .stars{color:#ffc21a;text-shadow:0 1px 0 #6a3a00;letter-spacing:-1px}.stars i{color:#b8a080;font-style:normal}
 .goldtx{color:#ffd66a;text-shadow:0 1px 2px #000}
 /* hộp thoại hướng dẫn: cô gái + khung chữ trắng + mũi tên cam nhấp nháy */
-#guide{position:absolute;z-index:60;left:6px;bottom:96px;display:flex;align-items:flex-end;pointer-events:none}
+#guide{position:absolute;z-index:80;left:6px;bottom:96px;display:flex;align-items:flex-end;pointer-events:none}
 #guide .girl{width:86px;height:110px;background:center bottom/contain no-repeat;filter:drop-shadow(0 2px 4px #000)}
 #guide .say{background:#fffef8;color:#2a1a0a;border-radius:6px;border:1px solid #c8a070;padding:8px 10px;width:150px;min-height:62px;font-size:11.5px;box-shadow:0 2px 8px #0008;margin-left:4px;margin-bottom:12px}
-.garrow{position:absolute;z-index:61;width:34px;height:42px;pointer-events:none;animation:bob .7s ease-in-out infinite alternate}
+.garrow{position:absolute;z-index:81;width:34px;height:42px;pointer-events:none;animation:bob .7s ease-in-out infinite alternate}
 .garrow::before{content:"";position:absolute;left:9px;top:0;width:16px;height:22px;background:linear-gradient(#ffe07a,#ff9a1a);border:2px solid #fff3c0}
 .garrow::after{content:"";position:absolute;left:0;top:20px;border-left:17px solid transparent;border-right:17px solid transparent;border-top:20px solid #ff8a0a}
 @keyframes bob{to{transform:translateY(8px)}}
@@ -93,8 +93,11 @@ html,body{margin:0;height:100%;background:#0b0806;color:#fff;font:13px/1.35 "Seg
 .lo-bar{width:100%;height:10px;background:#333;border-radius:5px;overflow:hidden}
 .lo-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb03a,#ffe07a);transition:width .25s}
 .lo-meta{width:100%;display:flex;justify-content:space-between;font:400 12px sans-serif;color:#cbbd96}
-#guide{bottom:158px!important}
-#guide .say{width:172px!important}
+#guide{bottom:158px!important;max-width:calc(100% - 12px)}
+#guide .say{width:172px!important;box-sizing:border-box}
+#guide .gskip{display:block;margin-top:7px;pointer-events:auto;cursor:pointer;border:1px solid #c8a070;background:#fff3d0;color:#7a4a10;border-radius:10px;padding:3px 10px;font:700 11px sans-serif}
+.gtarget{outline:3px solid #ffd66a!important;outline-offset:2px;box-shadow:0 0 0 3px #ff8a0a88,0 0 14px #ffd66a!important}
+@media (max-width:370px){#guide .girl{width:64px;height:84px}#guide .say{width:150px!important}}
 /* v2.0 phẩm SR/SR+/SSS: khung + hào quang nhẹ CSS; mức Thấp (html.lowq) tắt động */
 .q5{box-shadow:0 0 8px #19d3da88!important}.q6{box-shadow:0 0 10px #ff4dd8aa!important}
 .q7{box-shadow:0 0 12px #ffd700,0 0 22px #ff8a00aa!important;animation:sssAura 1.6s ease-in-out infinite alternate}
@@ -107,3 +110,10 @@ html.lowq .q7{animation:none}
 .por.q4{box-shadow:0 0 8px #19d3da}.por.q5{box-shadow:0 0 10px #ff4dd8}
 .por.q6{box-shadow:0 0 12px #ffd700;animation:sssAura 1.6s ease-in-out infinite alternate}
 html.lowq .por.q6{animation:none}
+
+/* v2.2.2 hộp nhận thư/nhận thưởng: chữ quà đậm rõ tương phản cao trên nền kem (ảnh user chữ mờ nhạt) */
+.reward-sub{margin-top:-4px;color:#5a3405;font:700 12.5px sans-serif}
+.reward-lines{margin:8px 4px;padding:4px 8px;box-shadow:inset 0 0 10px #a07a3a;min-height:120px;background:#f3dcab;color:#2a1500}
+.reward-lines .itemrow{color:#2a1500;font:700 14px/1.45 sans-serif;border-bottom:1px solid #b98d4d;padding:7px 6px}
+.reward-lines .itemrow *{color:#2a1500!important;text-shadow:none!important}
+.paper .dim{color:#6a4515}

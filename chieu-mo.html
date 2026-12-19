@@ -81,6 +81,7 @@ async function rollPool(times) {
   dq("recruit", times); save(); refreshTop(); clearGuide();
   await revealMany(r.results);
   drawPool(); draw();
+  if (S.guide === 3) { S.guide = 4; save(); guide("Thu nhận xong! Bấm <b>M.Phái</b> để vào <b>Đội hình</b>, xếp đệ tử mới ra trận và trang bị.", document.querySelector('#nav a[data-k="mphai"]')); }
 }
 async function rollHK(times) {
   const r = doRecruitHK(times);
@@ -88,6 +89,7 @@ async function rollHK(times) {
   dq("recruit", times); save(); refreshTop(); clearGuide();
   await revealMany(r.results);
   drawPool(); draw();
+  if (S.guide === 3) { S.guide = 4; save(); guide("Thu nhận xong! Bấm <b>M.Phái</b> để vào <b>Đội hình</b>, xếp đệ tử mới ra trận và trang bị.", document.querySelector('#nav a[data-k="mphai"]')); }
 }
 async function revealMany(results) {
   const low = quality().tier === "low";
@@ -111,7 +113,7 @@ function draw(skipPool) {
     <div class="fr">${k.freeTxt()}${k.free() ? "" : `<br>🔶 ${k.cost}`}</div><button class="btn sm" data-i="${i}">Thu Nhận</button></div>`).join("");
   $("#cards").querySelectorAll("button").forEach((b) => (b.onclick = () => recruit(+b.dataset.i)));
 }
-setInterval(() => draw(true), 1000); draw();
+setInterval(() => { if (!document.querySelector('#guide')) draw(true); }, 1000); draw(); // v2.2.2: không vẽ lại thẻ khi đang hướng dẫn (mũi tên chỉ vào nút cũ đã bị thay)
 let W = null, actor = null;
 async function recruit(i) {
   const k = KINDS[i];
@@ -132,8 +134,8 @@ async function reveal(h, res) {
   await W.loadModels([h.model]); actor?.destroy(); W.actors = []; actor = W.spawn(h.model, { team: "n", hid: h.id, name: "", h: 2.1, x: 0, z: 0, maxHp: 1, tint: h.tint }); actor.ui.remove(); actor.ui = null; actor.face(0.3, true);
   try { W.vfx.play(h.sect === "magiao" ? "thiennhan" : h.sect === "tieudao" ? "vodang" : h.sect, "buff", { caster: actor.e }); } catch {}
   await new Promise((r) => ($("#rok").onclick = r)); $("#reveal").style.display = "none"; draw();
-  if (Object.keys(S.heroes).length >= 2 && S.guide < 5) { S.guide = 5; save(); guide("Ấn vào <b>Đội hình</b> rồi chọn vị trí ra trận cho đệ tử mới.", document.querySelector('#nav a[data-k="mphai"]')); }
+  if (S.guide === 3) { S.guide = 4; save(); guide("Thu nhận xong! Bấm <b>M.Phái</b> để vào <b>Đội hình</b>, xếp đệ tử mới ra trận và trang bị.", document.querySelector('#nav a[data-k="mphai"]')); }
 }
-if (Object.keys(S.heroes).length < 2) setTimeout(() => guide("Chiêu mộ đệ tử mới ngay — lần thu nhận đầu tiên miễn phí!", document.querySelector('#cards button')), 300);
+if (S.guide === 3) setTimeout(() => guide("Bấm <b>Thu Nhận</b> ở thẻ đầu tiên — đang miễn phí. Thu nhận xong sẽ sang bước xếp đội hình.", document.querySelector('#cards button')), 300);
 window.G = { S }; window.READY = true;
 </script></body></html>

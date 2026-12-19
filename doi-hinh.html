@@ -162,6 +162,11 @@ function listHeroes() {
   $("#app").appendChild(m);
 }
 draw(); requestAnimationFrame(fitStage); show3d(sel);
-if (S.bag.some((b) => b.kind === "equip") && !Object.values(S.heroes).some((h) => h.eq && Object.keys(h.eq).length)) guide("Trang bị vũ khí cho đệ tử ngay — bấm ô vũ khí bên phải.", document.querySelector('#colR [data-eq="vukhi"]'));
+if (S.guide === 4) { const hasEq = S.bag.some((b) => b.kind === "equip") && !Object.values(S.heroes).some((h) => h.eq && Object.keys(h.eq).length);
+  guide(hasEq ? "Bước cuối: bấm ô <b>vũ khí</b> bên phải để trang bị cho đệ tử. Xong là hoàn thành hướng dẫn tân thủ!" : "Bước cuối: bấm ô trống <b>?</b> ở hàng đội hình để xếp đệ tử mới ra trận. Xong là hoàn thành hướng dẫn tân thủ!",
+    hasEq ? document.querySelector('#colR [data-eq="vukhi"]') : (document.querySelector('#teamRow [data-slot]') || document.querySelector('#teamRow .por')));
+  const doneGuide = () => { if (S.guide === 4) { S.guide = 99; save(); clearGuide(); toast("🎉 Hoàn thành hướng dẫn tân thủ! Chúc chưởng môn hành hiệp vui vẻ."); } };
+  document.querySelector('#colR [data-eq="vukhi"]')?.addEventListener("click", doneGuide, { once: true });
+  document.querySelector('#teamRow')?.addEventListener("click", doneGuide, { once: true }); }
 window.READY = true;
 </script></body></html>

@@ -90,7 +90,7 @@ function openLoc(li) {
   $("#chest").onclick = async () => { if (got) return toast("Đã nhận thưởng"); if (wins < L.need) return toast(`Cần thắng ${L.need} lần tại ${L.name}`);
     (T.claimed ||= {})[L.id] = true; const g = grant({ gold: 3000 * (li + 1) * (1 + (L.reqLv || 0) / 10), ingot: 20 + li * 2, items: [["ruongbac", 1], ["linhdan", 5]] }); save(); await rewardPopup(g.lines, "Phần thưởng giang hồ", "Chúc mừng chưởng môn đã tích cực lịch duyệt giang hồ nhận được:"); openLoc(li); };
   const b3 = $("#b3"); if (b3) b3.onclick = async () => { (T.claimed ||= {})[L.id + "_3"] = true; const g = grant({ items: [["gaquay", 3]], ingot: 30 }); save(); await rewardPopup(g.lines); openLoc(li); };
-  if (S.guide < 3) { const cur = $("#slist .srow.cur .bdanh"); if (cur) guide("Chặng đường phía trước vẫn còn dài, bấm <b>Đánh</b> để xuất chiến!", cur); }
+  if (S.guide < 3) { const cur = $("#slist .srow.cur .bdanh") || $("#slist .bdanh"); if (cur) guide("Bấm <b>Đánh</b> ở ải đang mở để xuất chiến. Thắng 3 trận đầu sẽ mở bước chiêu mộ đệ tử.", cur); }
 }
 
 /* ---------- trận đánh (3D) */
@@ -139,7 +139,7 @@ async function fight(li, si) {
   const heroes = (res.fielded?.length ? res.fielded : S.team.filter(Boolean)).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: res.win ? exp * 3 : 0 }));
   const r = await M.HM.resultScreen({ win: res.win, stars, silver, exp, heroes, extra: (res.subs ? `🔄 Dự bị ra thay ${res.subs} lần (còn ${res.reserveLeft}); sao tính theo người chính chết (${res.deaths}). ` : "") + (res.combo ? `Liên kích cao nhất <b>x${res.combo.best}</b> · chuỗi liên chiêu ${res.combo.chains} · phản ứng ${res.combo.reactions} · kỷ lục x${res.combo.record || res.combo.best}. ` : "") + (res.win ? (S.guide <= 3 && li === 0 ? "Quả nhiên càng đông đệ tử, chiến lực càng mạnh. " : "") : "Đội của bạn đã bại trận — hãy nâng cấp đệ tử, trang bị vũ khí, tham ngộ bí kíp. ") + extra.join(" · ") });
   B.clear(); $("#bwrap").style.display = "none"; drawMap();
-  if (r === "again") fight(li, si); else { openLoc(T.li); if (res.win && S.guide <= 3 && Object.keys(S.heroes).length < 2) guide("Vào khu giao dịch để tìm kiếm đệ tử — chiêu mộ đệ tử mới ngay!", document.querySelector('#nav a[data-k="cho"]')); }
+  if (r === "again") fight(li, si); else { openLoc(T.li); if (res.win && S.guide === 3) guide("Đã thắng 3 trận đầu! Bấm <b>Chợ</b> rồi chọn <b>Chiêu mộ</b> để thu nhận thêm đệ tử.", document.querySelector('#nav a[data-k="cho"]')); else if (res.win && S.guide < 3) guide(`Thắng ${S.guide}/3 trận đầu — bấm địa danh rồi bấm <b>Đánh</b> để đánh tiếp.`, document.querySelector(".plaque.cur")); }
 }
 
 /* ---------- Kỳ ngộ + auto hành tẩu */
@@ -203,7 +203,7 @@ $("#autoHT").onclick = async function autoRun(skipAsk) {
   if (r === 1) autoRun(true);
 };
 drawMap();
-if (S.guide < 3) setTimeout(() => guide(`Bấm vào <b>${LOCATIONS[T.li].name}</b> để bước chân vào hành hiệp, truy tìm Ma Giáo.`, document.querySelector(".plaque.cur")), 400);
+if (S.guide < 1) { S.guide = 1; save(); } if (S.guide < 3) setTimeout(() => guide(`Bấm vào địa danh <b>${LOCATIONS[T.li].name}</b> đang sáng trên bản đồ, rồi bấm <b>Đánh</b>.`, document.querySelector(".plaque.cur")), 400); else if (S.guide === 3) setTimeout(() => guide("Đã thắng 3 trận đầu! Bấm <b>Chợ</b> rồi chọn <b>Chiêu mộ</b> để thu nhận thêm đệ tử.", document.querySelector('#nav a[data-k="cho"]')), 400);
 if (location.hash === "#open") openLoc(T.li);
 window.G = { S, fight, openLoc, get B() { return B; } }; window.READY = true;
 </script></body></html>

@@ -257,9 +257,11 @@ export const WAR_CSS = `
 .war .card{background:linear-gradient(#fff6e0,#f0dcb0);border:2px solid #c8a05a;border-radius:8px;padding:8px;margin-bottom:8px;color:#4a2a00;font-size:12.5px}
 .war .card h3{margin:0 0 4px;font:700 italic 15px "Noto Serif",serif;color:#8a2a0a}
 .war .row2{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.war .row2 .btn{flex:1 1 28%;min-width:0;padding:0 6px;white-space:nowrap;font-size:11.5px}
+.war .row2 #fight{flex:1.7 1 44%}
 .war .grow{flex:1;min-width:0}
 .war .tabs2{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
-.war .tabs2 button{flex:1;min-width:22%;padding:7px 2px;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(#e8d0a0,#c8a05a);color:#4a2a00;font:700 12px "Noto Serif",serif;cursor:pointer}
+.war .tabs2 button{flex:1 1 22%;min-width:0;padding:7px 2px;line-height:1.25;border:2px solid #c8a05a;border-radius:6px;background:linear-gradient(#e8d0a0,#c8a05a);color:#4a2a00;font:700 12px "Noto Serif",serif;cursor:pointer}
 .war .tabs2 button.on{background:linear-gradient(#ff9a3a,#c8400e);color:#fff}
 .war .bar{height:10px;background:#5a3a1a;border-radius:5px;overflow:hidden;border:1px solid #c8a05a}
 .war .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9a3a,#ffe07a)}

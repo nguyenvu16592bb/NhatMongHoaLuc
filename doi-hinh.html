@@ -5,34 +5,42 @@
 #mp{position:absolute;inset:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 38%,#d8fbff 0,#7ad8e8 30%,#2a9ab8 62%,#0e5a7a)}
 #mp::before{content:"";position:absolute;left:50%;top:34%;width:420px;height:420px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#ffffff22 0 6deg,#ffffff00 6deg 18deg);border-radius:50%;animation:spin 40s linear infinite;pointer-events:none}
 @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
-#teamRow{display:flex;gap:5px;padding:6px 6px 0;align-items:center;position:relative;z-index:2}
-#teamRow .por{width:46px;height:46px;cursor:pointer}#teamRow .por.sel{border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}
-#teamRow .q{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font:900 28px serif;color:#fff;text-shadow:0 2px 0 #8a5a0a}
-#teamRow .lk{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font-size:24px}
-#mid{flex:1;min-height:210px;position:relative;overflow:hidden}
-#v3{position:absolute;left:20%;right:20%;top:0;bottom:0;width:60%;height:100%}
+/* v2.3.1 bố cục co giãn theo bề ngang màn hình (320–412px): ô đội/dự bị/skill/trang bị tự thu nhỏ vừa khít,
+   không tràn ngang/cắt nửa ô như ảnh user; nhân vật thu nhỏ tia sáng xoay như cũ cân giữa */
+#teamRow{display:flex;gap:4px;padding:6px 4px 0;align-items:center;position:relative;z-index:2}
+#teamRow .arr{flex:none;color:#ffd66a;font-size:14px}
+#teamRow .por{flex:1 1 0;width:auto;min-width:0;height:auto;aspect-ratio:1;max-height:54px;cursor:pointer}#teamRow .por.sel{border-color:#ff5a3a;box-shadow:0 0 8px #ff5a3a}
+#teamRow .q{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font:900 clamp(20px,7vw,28px) serif;color:#fff;text-shadow:0 2px 0 #8a5a0a}
+#teamRow .lk{background:linear-gradient(#ffe07a,#d8a02a);display:flex;align-items:center;justify-content:center;font-size:clamp(17px,6vw,24px)}
+#mid{flex:1;min-height:190px;position:relative;overflow:hidden}
+#v3{position:absolute;left:19%;right:19%;top:0;bottom:0;width:62%;height:100%}
 #ov2{position:absolute;inset:0;pointer-events:none;display:none}
-.col{position:absolute;top:4px;display:flex;flex-direction:column;gap:5px;z-index:2}.col.l{left:6px}.col.r{right:6px}
-.slotb{width:42px;height:42px;border-radius:8px;border:2px solid #ffe9a0;background:linear-gradient(#ffd66a,#d89a1a);display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;position:relative;box-shadow:0 2px 4px #0006}
+.col{position:absolute;top:4px;display:flex;flex-direction:column;gap:4px;z-index:2}.col.l{left:4px}.col.r{right:4px}
+.slotb{width:clamp(34px,11.5vw,44px);height:clamp(34px,11.5vw,44px);border-radius:8px;border:2px solid #ffe9a0;background:linear-gradient(#ffd66a,#d89a1a);display:flex;align-items:center;justify-content:center;font-size:clamp(18px,6vw,24px);cursor:pointer;position:relative;box-shadow:0 2px 4px #0006}
 .slotb.has{background:radial-gradient(#5a3a7a,#2a1a3a)}.slotb .p{position:absolute;right:2px;bottom:0;font:700 10px sans-serif;color:#fff;text-shadow:0 1px 1px #000}
 .slotb.sk{background:radial-gradient(#ff9a3a,#a81a0a)}
-#hname{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;text-align:center;z-index:3;background:#0a2a3acc;border:1px solid #c8a05a;border-radius:10px;padding:2px 14px 4px;max-width:94%}
-#hname .n{font:700 italic 17px "Noto Serif",serif;color:#5a1a3a;text-shadow:0 0 4px #fff,0 1px 0 #fff}
-#hname .xp{width:150px;height:9px;margin:2px auto 0;background:#1a2a3a;border:1px solid #c8a05a;border-radius:5px;overflow:hidden}#hname .xp i{display:block;height:100%;background:linear-gradient(#ffb03a,#e86a0a)}
-#stats{margin:0 6px 2px;position:relative;z-index:2;padding:4px 8px;flex:none}
-#stats .sum{display:flex;align-items:center;gap:6px;font:700 11.5px sans-serif;color:#3a1a00}
-#stats .sum .grow{flex:1;text-align:center;line-height:1.35}
+#hname{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;text-align:center;z-index:3;background:#0a2a3acc;border:1px solid #c8a05a;border-radius:10px;padding:2px 8px 4px;width:max-content;max-width:calc(100% - 88px);overflow:hidden}
+#hname .n span{font-size:11px!important}
+#hname .n{font:700 italic clamp(13px,4.2vw,16px) "Noto Serif",serif;color:#5a1a3a;text-shadow:0 0 4px #fff,0 1px 0 #fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hname .xp{width:min(150px,72%);height:9px;margin:2px auto 0;background:#1a2a3a;border:1px solid #c8a05a;border-radius:5px;overflow:hidden}#hname .xp i{display:block;height:100%;background:linear-gradient(#ffb03a,#e86a0a)}
+#stats{margin:0 4px 2px;position:relative;z-index:2;padding:4px 6px;flex:none}
+#stats .sum{display:flex;align-items:center;gap:6px;font:700 11px sans-serif;color:#3a1a00}
+#stats .sum .grow{flex:1;min-width:0;text-align:center;line-height:1.4}
+#stats .nb{white-space:nowrap}
 #stats .det{max-height:min(30vh,230px);overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:3px;border-top:1px dashed #a07a3a;padding-top:3px}
 #stats .setline{display:flex;justify-content:space-between;gap:6px;font:700 11px sans-serif;color:#3a1a00;padding:1px 2px;text-align:left}
 #stats .setline .r{flex:none;color:#7a4a00}
-#statsToggle{flex:none;align-self:flex-start;margin-top:1px}
+#statsToggle{flex:none;align-self:center}
 #stats table{width:100%;border-collapse:collapse;font:700 11.5px sans-serif;color:#3a1a00}#stats td{padding:1px 4px}#stats th{font:700 italic 12px "Noto Serif",serif;color:#5a2a00;text-align:left}
-#acts{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:4px 0 6px;position:relative;z-index:2;flex:none}
-#reserveRow{display:flex;gap:5px;padding:4px 6px 0;align-items:center;position:relative;z-index:2}
-#reserveRow .por{width:38px;height:38px;cursor:pointer;position:relative}#reserveRow .por.sel{border-color:#3affc8;box-shadow:0 0 8px #3affc8}
-#reserveRow .q{background:linear-gradient(#7ad8c8,#1a8a7a);display:flex;align-items:center;justify-content:center;font:900 22px serif;color:#fff;text-shadow:0 2px 0 #0a4a3a}
+#acts{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;padding:4px 4px 6px;position:relative;z-index:2;flex:none}
+#acts .btn{flex:1 1 28%;min-width:0;padding:0 2px;font-size:clamp(9.5px,2.9vw,11.5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#acts #aAutoEq{flex:1.9 1 42%}#acts #aLv{flex:1.2 1 32%}#acts #aList,#acts a.btn{flex:.75 1 20%}
+#reserveRow{display:flex;gap:4px;padding:4px 4px 0;align-items:center;position:relative;z-index:2}
+#reserveRow .por{flex:1 1 0;width:auto;min-width:0;height:auto;aspect-ratio:1;max-height:44px;cursor:pointer;position:relative}#reserveRow .por.sel{border-color:#3affc8;box-shadow:0 0 8px #3affc8}
+#reserveRow .q{background:linear-gradient(#7ad8c8,#1a8a7a);display:flex;align-items:center;justify-content:center;font:900 clamp(17px,6vw,22px) serif;color:#fff;text-shadow:0 2px 0 #0a4a3a}
 #reserveRow .rm{position:absolute;right:-4px;top:-6px;width:17px;height:17px;border-radius:50%;border:1px solid #fff;background:#c8200e;color:#fff;font:900 11px/15px sans-serif;text-align:center;z-index:3}
-#reserveRow .lbl{color:#d8fff4;font:800 11px "Noto Serif",serif;text-shadow:0 1px 2px #000;max-width:64px}
+#reserveRow .lbl{flex:0 1 54px;min-width:0;color:#d8fff4;font:800 10.5px "Noto Serif",serif;text-shadow:0 1px 2px #000;line-height:1.25}
+@media (max-width:370px){#hname .n{font-size:12.5px}#hname .stars{font-size:11px!important}}
 </style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
@@ -60,7 +68,7 @@ async function show3d(id) { const h = HERO[id]; if (!w.res[h.model]) await w.loa
 function fitStage() { const mid = $("#mid"), hn = $("#hname"); if (!mid || !hn) return;
   const H = mid.clientHeight, W = mid.clientWidth; if (!H || !W) return;
   const zoneTop = 6, zoneBottom = H - hn.offsetHeight - 10, zoneH = Math.max(120, zoneBottom - zoneTop);
-  const frac = Math.min(zoneH * 0.72 / H, (W - 104) / (0.85 * H)); // nhân vật thu nhỏ như cũ, trừ hai cột ô skill/trang bị
+  const frac = Math.min(zoneH * 0.72 / H, (W - 96) / (0.85 * H)); // nhân vật thu nhỏ như cũ, trừ hai cột ô skill/trang bị
   const d = Math.max(4.8, Math.min(9.5, 2.1 / (2 * Math.tan(16 * Math.PI / 180) * frac)));
   w.view.dist = d; const k = 0.73 * H / (2 * d * Math.tan(16 * Math.PI / 180));
   const targetFrac = (zoneTop + zoneBottom) / 2 / H;
@@ -71,7 +79,7 @@ w.run();
 const slotsOpen = teamSlots();
 function draw() {
   const T = S.team;
-  $("#teamRow").innerHTML = `<span style="color:#ffd66a;font-size:18px">◀</span>` + T.map((id, i) => i >= slotsOpen ? `<div class="por lk" title="Mở ở cấp ${(i - 1) * 4}">🔒</div>` : id ? `<div class="por ${id === sel ? "sel" : ""}" data-id="${id}" style="background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].lv}</span></div>` : `<div class="por q" data-slot="${i}">?</div>`).join("") + `<span style="color:#ffd66a;font-size:18px">▶</span>`;
+  $("#teamRow").innerHTML = `<span class="arr">◀</span>` + T.map((id, i) => i >= slotsOpen ? `<div class="por lk" title="Mở ở cấp ${(i - 1) * 4}">🔒</div>` : id ? `<div class="por ${id === sel ? "sel" : ""}" data-id="${id}" style="background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].lv}</span></div>` : `<div class="por q" data-slot="${i}">?</div>`).join("") + `<span class="arr">▶</span>`;
   $("#teamRow").querySelectorAll(".por[data-id]").forEach((e) => (e.onclick = () => { sel = e.dataset.id; draw(); requestAnimationFrame(fitStage); show3d(sel); }));
   $("#teamRow").querySelectorAll(".por[data-slot]").forEach((e) => (e.onclick = () => pickHero(+e.dataset.slot)));
   // v1.7 hàng dự bị 6 ô: thứ tự thay ô1→6 khi người trên sân chết
@@ -95,7 +103,7 @@ function draw() {
   $("#hname").innerHTML = `${_leadTs.length ? `<div style="font-size:9.5px;line-height:1.25;max-height:24px;overflow:hidden">${_leadTs.map((t) => `<span style="color:${t.color};font-weight:800;text-shadow:0 1px 2px #000;white-space:nowrap">「${t.name}」</span>`).join(" ")}</div>` : ""}<div class="n">${h.name}${_myT ? ` <span style="color:${_myT.color};font-size:12px">「${_myT.name}」</span>` : ""} <span style="color:${qColor(u.q)};font-size:14px">${HQ[u.q].name}</span> <span style="font-size:12px;color:${HERO_LINES[u.line].color}">${HERO_LINES[u.line].icon} ${HERO_LINES[u.line].name}</span> <span style="font-size:12px;color:#ffd23a">✦ ${u.varName}</span> <span class="stars" style="font-size:13px">${"★".repeat(my.star)}</span></div><div class="xp"><i style="width:${Math.min(100, my.exp / expNeed(my.lv) * 100)}%"></i></div><div class="small" style="color:#fff;text-shadow:0 1px 2px #000">Lv ${my.lv} · ${fmt(my.exp)}/${fmt(expNeed(my.lv))}${u.rb ? ` · <b style="color:#ffd66a">♻️ Trùng sinh ${u.rb}/10 · hệ số ×${u.rbMul}</b>` : ""}</div>`;
   const apt = [Math.round(u.atk / 2), Math.round(u.hp / 10), Math.round(u.def), u.spd];
   const eqScoreSum = HERO_SLOTS.reduce((a, [k]) => a + (my.eq?.[k] ? equipScore(my.eq[k]) : 0), 0);
-  $("#stats").innerHTML = `<div class="sum"><div class="grow">🔥 LC đội <b>${fmt(teamPower())}</b> · dự bị ${reserveIds(S).length}/6 (${fmt(reservePower(S))}) · 🌋 AOE ${my.aoeLv ? "Lv" + my.aoeLv : "🔒 chưa học"} · ✨ Buff Lv${my.buffLv || 1}<br>⚔️ Trang bị ${HERO_SLOTS.filter(([k]) => my.eq?.[k]).length}/4 · ${fmt(eqScoreSum)}đ · ❤️ ${fmt(u.hp)} ⚔️ ${fmt(u.atk)} 🧱 ${fmt(u.def)}${u.eqBonus.lines.length ? ` · 🧩 ${u.eqBonus.lines.length} bộ` : ""}</div><button class="btn sm blue" id="statsToggle">${statsOpen ? "Thu gọn ▴" : "Xem chi tiết ▾"}</button></div><div class="det" style="display:${statsOpen ? "block" : "none"}">${u.eqBonus.lines.length ? `<div class="small" style="color:#5a2a00;font-weight:800">🧩 Bộ kích hoạt (cuộn xem hết):</div>` + u.eqBonus.lines.map((l) => `<div class="setline" title="${l.note || ""}"><span>${l.name}</span><span class="r">${l.n} món${l.got?.length ? " ✔" + l.got.join("/") : ""}${l.next ? " · mốc kế " + l.next : ""}${l.half ? " · sai phái −50%" : ""}</span></div>`).join("") : ""}${u.teamTxt?.length ? `<div class="small center" style="color:#5a2a00">🤝 ${u.teamTxt.join(" · ")}</div>` : ""}${bonusTxt(u.eqBonus) ? `<div class="small center" style="color:#5a2a00">✦ Thuộc tính trang bị: ${bonusTxt(u.eqBonus)}</div>` : ""}<table><tr><th colspan="2">Tư Chất</th><th colspan="2">Thực Lực</th><th colspan="2"></th></tr>
+  $("#stats").innerHTML = `<div class="sum"><div class="grow"><span class="nb">🔥 LC đội <b>${fmt(teamPower())}</b></span> · <span class="nb">dự bị ${reserveIds(S).length}/6 (${fmt(reservePower(S))})</span><br><span class="nb">🌋 AOE ${my.aoeLv ? "Lv" + my.aoeLv : "🔒 chưa học"}</span> · <span class="nb">✨ Buff Lv${my.buffLv || 1}</span> · <span class="nb">⚔️ Trang bị ${HERO_SLOTS.filter(([k]) => my.eq?.[k]).length}/4 · ${fmt(eqScoreSum)}đ</span><br><span class="nb">❤️ ${fmt(u.hp)}</span> <span class="nb">⚔️ ${fmt(u.atk)}</span> <span class="nb">🧱 ${fmt(u.def)}</span>${u.eqBonus.lines.length ? ` · <span class="nb">🧩 ${u.eqBonus.lines.length} bộ</span>` : ""}</div><button class="btn sm blue" id="statsToggle">${statsOpen ? "Thu gọn ▴" : "Xem chi tiết ▾"}</button></div><div class="det" style="display:${statsOpen ? "block" : "none"}">${u.eqBonus.lines.length ? `<div class="small" style="color:#5a2a00;font-weight:800">🧩 Bộ kích hoạt (cuộn xem hết):</div>` + u.eqBonus.lines.map((l) => `<div class="setline" title="${l.note || ""}"><span>${l.name}</span><span class="r">${l.n} món${l.got?.length ? " ✔" + l.got.join("/") : ""}${l.next ? " · mốc kế " + l.next : ""}${l.half ? " · sai phái −50%" : ""}</span></div>`).join("") : ""}${u.teamTxt?.length ? `<div class="small center" style="color:#5a2a00">🤝 ${u.teamTxt.join(" · ")}</div>` : ""}${bonusTxt(u.eqBonus) ? `<div class="small center" style="color:#5a2a00">✦ Thuộc tính trang bị: ${bonusTxt(u.eqBonus)}</div>` : ""}<table><tr><th colspan="2">Tư Chất</th><th colspan="2">Thực Lực</th><th colspan="2"></th></tr>
     <tr><td>💪</td><td>${apt[0]}</td><td>❤️</td><td>${fmt(u.hp)}</td><td>🎯</td><td>${(u.crit * 100).toFixed(1)}%</td></tr>
     <tr><td>🛡️</td><td>${apt[1]}</td><td>⚔️</td><td>${fmt(u.atk)}</td><td>💨</td><td>${(u.spd / 100).toFixed(2)}</td></tr>
     <tr><td>🌀</td><td>${apt[2]}</td><td>🧱</td><td>${fmt(u.def)}</td><td>⭐</td><td>${my.star}</td></tr>

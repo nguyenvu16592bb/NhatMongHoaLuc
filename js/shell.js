@@ -42,11 +42,12 @@ export function mountShell(o = {}) {
   // Hành tẩu nằm ở tab phụ đầu tiên của nhóm H.Thành.
   $("#nav").innerHTML = NAV.map(([k, ic, lb, h]) => `<a href="${h}" class="${k === nav ? "on" : ""}" data-k="${k}"><span class="ic">${ic}</span><span class="lb">${lb}</span>${(k === "skien" && rewardsClaimableCount(S)) || (k === "cho" && recruitReady(S)) || (k === "hdong" && v21Ready(S).any) ? '<span class="dot"></span>' : ""}</a>`).join("");
   const subs = o.subs || SUBS[nav];
-  if (subs) { const cur = location.pathname.split("/").pop() + location.hash; $("#sub").innerHTML = `<span class="arr">◀</span>` + subs.map(([lb, ic, h]) => `<a href="${h}" class="${(o.sub || cur) === h || (!o.sub && h === location.pathname.split("/").pop()) ? "on" : ""}" style="position:relative">${ic} ${lb}${(h === "chieu-mo.html" && recruitReady(S)) || (h === "hoa-son.html" && v21Ready(S).hoason) || (h === "tan-lang.html" && v21Ready(S).tanlang) || (h === "thuong-hoi.html" && v21Ready(S).thuonghoi) || (h === "cuu-chau.html" && v21Ready(S).cuuchau) || (h === "phong-lang-do.html" && v21Ready(S).phonglang) || (h === "me-cung.html" && v21Ready(S).mecung) || (h === "viem-de.html" && v21Ready(S).viemde) || (h === "phong-van.html" && v21Ready(S).phongvan) ? '<span class="dot" style="position:absolute;top:1px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff2a2a;border:1px solid #fff"></span>' : ""}</a>`).join("") + `<span class="arr">▶</span>`; }
+  if (subs) { const cur = location.pathname.split("/").pop() + location.hash; $("#sub").innerHTML = `<button class="arr" data-dir="-1" aria-label="Tab trước">◀</button><div id="subScroll">` + subs.map(([lb, ic, h]) => `<a href="${h}" class="${(o.sub || cur) === h || (!o.sub && h === location.pathname.split("/").pop()) ? "on" : ""}" style="position:relative">${ic} ${lb}${(h === "chieu-mo.html" && recruitReady(S)) || (h === "hoa-son.html" && v21Ready(S).hoason) || (h === "tan-lang.html" && v21Ready(S).tanlang) || (h === "thuong-hoi.html" && v21Ready(S).thuonghoi) || (h === "cuu-chau.html" && v21Ready(S).cuuchau) || (h === "phong-lang-do.html" && v21Ready(S).phonglang) || (h === "me-cung.html" && v21Ready(S).mecung) || (h === "viem-de.html" && v21Ready(S).viemde) || (h === "phong-van.html" && v21Ready(S).phongvan) ? '<span class="dot" style="position:absolute;top:1px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff2a2a;border:1px solid #fff"></span>' : ""}</a>`).join("") + `</div><button class="arr" data-dir="1" aria-label="Tab tiếp">▶</button>`;
+    $("#sub").querySelectorAll(".arr").forEach((b) => (b.onclick = () => $("#subScroll").scrollBy({ left: +b.dataset.dir * $("#subScroll").clientWidth * 0.85, behavior: "smooth" }))); }
   const _subOn = document.querySelector("#sub a.on");
   // v2.1.1: thanh phụ ngang góc dưới LUÔN hiện khi có tab (trước ẩn hẳn nếu trang hiện tại không trùng tab nào —
   // thành chính/cài đặt/thư mất cả thanh có nút Cài đặt). Không có tab đang mở thì hiện từ đầu thanh.
-  if (_subOn) { const _sub = $("#sub"); _sub.scrollLeft = Math.max(0, _subOn.offsetLeft - (_sub.clientWidth - _subOn.offsetWidth) / 2); }
+  if (_subOn) { const _sub = $("#subScroll"); if (_sub) _sub.scrollLeft = Math.max(0, _subOn.offsetLeft - (_sub.clientWidth - _subOn.offsetWidth) / 2); }
   else if (!subs) { $("#sub").style.display = "none"; if (!o.hideNav) scr.style.bottom = "54px"; }
   const _sq = $("#sndQuick"), _drawSq = () => { _sq.textContent = S.settings?.sound === false ? "🔇" : "🔊"; };
   _drawSq(); _sq.onclick = (e) => { e.stopPropagation(); S.settings ||= {}; S.settings.sound = S.settings.sound === false; save(); Audio.applySettings(); if (S.settings.sound) Audio.unlock(); _drawSq(); };
@@ -65,7 +66,7 @@ export function mountShell(o = {}) {
     if (!act || location.pathname.endsWith("hoat-dong.html")) return;
     const b = document.createElement("button"); const done = actStoryState(S).done[act.id] !== undefined;
     b.textContent = "📖 Cốt truyện" + (done ? " ✓" : "");
-    b.style.cssText = "position:absolute;right:8px;top:64px;z-index:60;border:1px solid #ffd66a;border-radius:14px;padding:6px 12px;font-size:12px;font-weight:700;background:#3a2414e6;color:#ffe9b0;cursor:pointer;box-shadow:0 2px 6px #000a";
+    b.style.cssText = "position:absolute;right:8px;bottom:92px;z-index:60;border:1px solid #ffd66a;border-radius:14px;padding:6px 12px;font-size:12px;font-weight:700;background:#3a2414e6;color:#ffe9b0;cursor:pointer;box-shadow:0 2px 6px #000a";
     b.onclick = async () => { await openActStory(act.id); b.textContent = "📖 Cốt truyện ✓"; };
     ($("#app") || document.body).appendChild(b);
   }).catch(() => {});

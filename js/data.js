@@ -1961,3 +1961,15 @@ ACHIEVEMENTS.push(
   {id:"a_v21b_pld",name:"Giữ Phong Lăng Độ",desc:"Qua đủ 5 đợt Phong Lăng Độ",test:s=>[_pldBest(s),5],reward:{ingot:400,items:[["gaquay",5]]}},
   {id:"a_v21b_cc3",name:"Chiếm 3 châu",desc:"Chiếm 3 châu ở Loạn Chiến Cửu Châu",test:s=>[_ccCap(s),3],reward:{ingot:500,items:[["thantinh",2]]}},
   {id:"a_v21b_rb1",name:"Trùng sinh đầu tiên",desc:"Trùng sinh 1 đệ tử cấp 200",test:s=>[_rbTotal(s),1],reward:{ingot:800,items:[["thantinh",5],["tinhhoa",3]]}});
+
+/* ===== v2.1.1 Thành chính mở rộng: danh hiệu + thành tựu đếm từ save.city.stats ===== */
+const _cityStat = (k) => (s) => s.city?.stats?.[k] || 0;
+TITLES.push(
+  _tt("v211_city_talk", "Hòa Đồng Láng Giềng", "xahoi", 2, "Hỏi thăm NPC thành chính 30 lần", _cityStat("talk"), 30),
+  _tt("v211_city_place", "Thông Thuộc Thành Chính", "xahoi", 3, "Ghé khu vực thành chính 60 lần", _cityStat("place"), 60),
+  _tt("v211_city_event", "Hội Hè Không Vắng Mặt", "xahoi", 4, "Tham gia sự kiện thành chính 20 lần", _cityStat("event"), 20),
+  _tt("v211_city_quest", "Trụ Cột Thành Chính", "xahoi", 5, "Hoàn thành nhiệm vụ thành chính 50 lần", _cityStat("quest"), 50));
+ACHIEVEMENTS.push(
+  { id: "a_v211_city1", name: "Dạo thành chính", desc: "Ghé khu vực thành chính 10 lần", test: (s) => [_cityStat("place")(s), 10], reward: { gold: 50000, items: [["gaquay", 3]] } },
+  { id: "a_v211_city2", name: "Thân thiện xóm giềng", desc: "Hỏi thăm NPC thành chính 20 lần", test: (s) => [_cityStat("talk")(s), 20], reward: { ingot: 100, items: [["linhdan", 10]] } },
+  { id: "a_v211_city3", name: "Người của thành chính", desc: "Hoàn thành nhiệm vụ thành chính 25 lần", test: (s) => [_cityStat("quest")(s), 25], reward: { ingot: 300, items: [["thantinh", 2]] } });

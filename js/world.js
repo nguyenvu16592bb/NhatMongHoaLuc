@@ -6,7 +6,7 @@ import { VLVfx, SECT as VSECT } from "./vfx/vl-vfx.js";
 VSECT.magiao ||= { ...VSECT.thiennhan, id: "magiao", name: "Ma Giáo" };
 VSECT.tieudao ||= { ...VSECT.vodang, id: "tieudao", name: "Tiêu Dao", colors: { core: "#f2fffa", main: "#7ff0d0", edge: "#1fa886" }, motif: "taiji", buff: "taiji" };
 import { SECT, SECT_BUFF, SECT_DEBUFF, skillInfo, MOBS, fmtDmg, heMul, HE_KHAC, HE_LIST } from "./data.js";
-import { quality, FpsGovernor } from "./perf.js";
+import { quality, FpsGovernor, readSettings, PRESETS } from "./perf.js";
 const { Vector3, Vector2, Color } = G;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -179,22 +179,30 @@ export class World {
     this.q = quality(); this.qCap = o.dpr || 1.5;
     this.engine = await G.WebGLEngine.create({ canvas: this.cv, graphicDeviceOptions: { antialias: this.q.aa, alpha: !!o.alpha, premultipliedAlpha: false, powerPreference: "high-performance" } });
     this.dpr = Math.min(this.qCap, this.q.dpr, devicePixelRatio || 1); this.engine.canvas.resizeByClientSize(this.dpr);
-    addEventListener("resize", () => this.engine.canvas.resizeByClientSize(this.dpr));
-    // v1.8.1 sửa hình nhân vật bị lệch/bẹp: canvas trong khung flex (Đội hình, Thần thú...) lúc tạo
-    // được đo khi bảng/nút phía dưới chưa dựng xong → buffer cao hơn khung hiển thị, hình bị ép dọc.
-    // Theo dõi kích thước thật của canvas, lệch là đo lại ngay (đổi buffer không đổi CSS nên không vòng lặp).
-    if (window.ResizeObserver) new ResizeObserver(() => { const cw = this.cv.clientWidth, ch = this.cv.clientHeight;
-      if (cw && ch && (Math.abs(cw * this.dpr - this.cv.width) > 1 || Math.abs(ch * this.dpr - this.cv.height) > 1))
-        this.engine.canvas.resizeByClientSize(this.dpr); }).observe(this.cv);
+    // v2.1.1 chống map lúc hiện lúc mất: thanh địa chỉ điện thoại ẩn/hiện + layout dựng dần làm canvas
+    // đổi kích thước liên tục; mỗi lần đổi buffer là một khung hình trống/dựng lại. Gộp mọi lần đổi
+    // trong 300ms, chỉ đổi khi kích thước đã ổn định và lệch thật > 2px.
+    this._resizeT = null;
+    const queueResize = () => { clearTimeout(this._resizeT); this._resizeT = setTimeout(() => {
+      const cw = this.cv.clientWidth, ch = this.cv.clientHeight;
+      if (cw && ch && (Math.abs(cw * this.dpr - this.cv.width) > 2 || Math.abs(ch * this.dpr - this.cv.height) > 2))
+        this.engine.canvas.resizeByClientSize(this.dpr); }, 300); };
+    addEventListener("resize", queueResize);
+    // v1.8.1 sửa hình nhân vật bị lệch/bẹp: canvas trong khung flex được đo khi bảng dưới chưa dựng
+    // xong → buffer lệch khung, hình ép dọc. ResizeObserver vẫn theo dõi nhưng qua hàng đợi gộp ở trên.
+    if (window.ResizeObserver) new ResizeObserver(queueResize).observe(this.cv);
     const sc = (this.scene = this.engine.sceneManager.activeScene); this.root = sc.createRootEntity("Root");
     sc.background.mode = G.BackgroundMode.SolidColor; sc.background.solidColor.set(...(o.sky || [0.55, 0.66, 0.74]), 1);
     sc.ambientLight.diffuseSolidColor.set(0.62, 0.64, 0.7, 1); sc.ambientLight.diffuseIntensity = 0.7;
     sc.castShadows = o.shadow !== false && this.q.shadow; sc.shadowResolution = G.ShadowResolution[this.q.shadowRes] ?? G.ShadowResolution.Medium; sc.shadowDistance = this.q.shadowDist; sc.shadowCascades = G.ShadowCascadesMode.NoCascades;
-    sc.fogMode = G.FogMode.Linear; sc.fogColor.set(...(o.sky || [0.55, 0.66, 0.74]), 1); sc.fogStart = 45; sc.fogEnd = 120;
+    // v2.1.1: KHÔNG phủ sương (user chốt) — vật ngoài tầm nhìn ẩn hẳn, mặt đất giữ nguyên, không lớp sương che
+    sc.fogMode = G.FogMode.None ?? 0;
+    this.viewDist = this.q.view || 40; // bán kính hiện vật thể quanh nhân vật theo mức chất lượng/tầm nhìn riêng
     const sunE = (this.sunE = this.root.createChild("Sun")); const sun = (this.sun = sunE.addComponent(G.DirectLight)); sun.color.set(1, 0.94, 0.82, 1); sun.intensity = 1.3;
     sun.shadowType = o.shadow !== false && this.q.shadow ? G.ShadowType.SoftLow : G.ShadowType.Off; sun.shadowStrength = 0.7; sun.shadowBias = 1; sun.shadowNormalBias = 1.5;
     sunE.transform.setPosition(40, 60, 30); sunE.transform.lookAt(new Vector3(0, 0, 0));
-    const ce = (this.camE = this.root.createChild("Cam")); this.cam = ce.addComponent(G.Camera); this.cam.fieldOfView = 40; this.cam.nearClipPlane = 0.5; this.cam.farClipPlane = this.q.tier === "low" ? 150 : 260;
+    const ce = (this.camE = this.root.createChild("Cam")); this.cam = ce.addComponent(G.Camera); this.cam.fieldOfView = 40; this.cam.nearClipPlane = 0.5;
+    this.cam.farClipPlane = this.viewDist + 45; // mặt đất xa vẫn tới chân trời, nhà/cây/NPC xa đã ẩn theo bán kính
     this.view = { dist: o.camDist || 21, pitch: 55, yaw: o.camYaw || 0, tx: 0, tz: 0, ty: 0 };
     this.actorRoot = this.root.createChild("Actors"); this.fxRoot = this.root.createChild("FX");
     this.vfx = new VLVfx(this.engine, { camera: this.cam, root: this.fxRoot, damageNumbers: false }); this.vfx.particleScale = this.q.particles;
@@ -207,10 +215,13 @@ export class World {
   after(t, fn) { this.timers.push({ t: this.t + t, fn }); }
   setShadow(on) { this.sun.shadowType = on ? G.ShadowType.SoftLow : G.ShadowType.Off; this.scene.castShadows = on; }
   /** áp preset chất lượng ngay trong trận (tự chỉnh theo FPS): dpr + bóng + hạt */
-  applyQuality(q) { this.q = q; const d = Math.min(this.qCap || 1.5, q.dpr, devicePixelRatio || 1);
+  applyQuality(q) { const sv = readSettings().view; // tầm nhìn người chơi tự chọn thì governor không đổi
+    if (PRESETS[sv]) { q = { ...q, view: PRESETS[sv].view, viewMode: sv }; }
+    this.q = q; const d = Math.min(this.qCap || 1.5, q.dpr, devicePixelRatio || 1);
     if (Math.abs(d - this.dpr) > 0.01) { this.dpr = d; this.engine.canvas.resizeByClientSize(d); }
     if (this.o.shadow !== false) this.setShadow(q.shadow);
-    this.scene.shadowDistance = q.shadowDist; if (this.vfx) this.vfx.particleScale = q.particles; }
+    this.scene.shadowDistance = q.shadowDist; if (this.vfx) this.vfx.particleScale = q.particles;
+    this.viewDist = q.view || this.viewDist || 40; this.cam.farClipPlane = this.viewDist + 45; this._cullAcc = 9; }
 
   /* ---------------- tải tài nguyên */
   async loadModels(keys, onProg) {
@@ -222,6 +233,15 @@ export class World {
     this.nav = new NavGrid(nav); const v = glb.instantiateSceneRoot(); this.root.addChild(v); this.mapRoot = v;
     for (const r of v.getComponentsIncludeChildren(G.MeshRenderer, [])) { r.castShadows = this.q.shadow && !/DiaHinh|MatNuoc|Nuoc|La|Cay|Tree|Leaf|Co|Hoa/.test(r.entity.name); r.receiveShadows = true;
       for (const m of r.getMaterials()) { if (m.name === "water") { this.waterMat = m; m.isTransparent = true; m.renderState.depthState.writeEnabled = false; } } }
+    // v2.1.1 tầm nhìn thu hẹp: ghi tâm + bán kính từng renderer bản đồ để ẩn hẳn vật ngoài bán kính
+    // quanh nhân vật (nhà/cây/cầu/props). Địa hình + mặt nước luôn hiện (mặt đất trống, không sương).
+    this.cullItems = v.getComponentsIncludeChildren(G.MeshRenderer, []).map((r) => {
+      const b = r.bounds, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+      const rad = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
+      return { r, cx, cz, rad, always: /DiaHinh|MatNuoc|Nuoc/.test(r.entity.name), on: true };
+    });
+    this.cullStats = { total: this.cullItems.length, visible: this.cullItems.length, viewDist: this.viewDist };
+    this._cullAcc = 9;
     // cây: mỗi ô cây có vật liệu riêng để làm mờ khi che nhân vật
     this.treeTiles = [];
     for (const e of v.getComponentsIncludeChildren(G.MeshRenderer, []).map((r) => r.entity)) {
@@ -240,6 +260,32 @@ export class World {
       for (const t of this.treeTiles) { let hit = false; for (const r of t.rs) { const b = r.bounds; if (segBox(A, B, b.min, b.max) && nearTree(this.nav, p, c)) { hit = true; break; } } t.want = hit ? 0.28 : 1; } }
     for (const t of this.treeTiles) { if (Math.abs(t.a - t.want) < 0.01) continue; t.a += Math.sign(t.want - t.a) * Math.min(Math.abs(t.want - t.a), dt * 3);
       for (const m of t.mats) { const tr = t.a < 0.99; if (m.isTransparent !== tr) { m.isTransparent = tr; m.renderState.depthState.writeEnabled = !tr; } m.baseColor.a = t.a; } }
+  }
+  /** v2.1.1: ẩn hẳn nhà/cây/props + NPC/quái ngoài bán kính tầm nhìn quanh nhân vật (không sương).
+      Vùng đệm 3m: hiện khi vào trong bán kính, ẩn khi ra xa hơn bán kính+3 → biên không nhấp nháy. */
+  _cullTick(dt) {
+    this._cullAcc = (this._cullAcc || 0) + dt;
+    if (this._cullAcc < 0.2 || !this.player) return;
+    this._cullAcc = 0;
+    const p = this.player, vd = this.viewDist || 40;
+    if (this.cullItems) { let vis = 0;
+      for (const it of this.cullItems) {
+        if (it.always) { vis++; continue; }
+        const d = Math.hypot(it.cx - p.x, it.cz - p.z) - it.rad;
+        const on = it.on ? d <= vd + 3 : d <= vd;
+        if (on !== it.on) { it.on = on; it.r.enabled = on; }
+        if (on) vis++;
+      }
+      this.cullStats = { total: this.cullItems.length, visible: vis, viewDist: vd };
+    }
+    for (const a of this.actors) {
+      if (a === p || a.gone || a.team === "p") continue;
+      const d = Math.hypot(a.x - p.x, a.z - p.z);
+      const on = a._culled ? d <= vd : d <= vd + 3;
+      if (on === !a._culled) continue;
+      a._culled = !on; a.e.isActive = on;
+      if (!on && a.ui) a.ui.style.display = "none";
+    }
   }
   buildArena(o = {}) {
     const R = o.radius || 16, E = this.engine; this.nav = new CircleNav(R); this.arenaRoot?.destroy(); const AR = (this.arenaRoot = this.root.createChild("Arena"));
@@ -493,6 +539,7 @@ export class World {
     if (this.player) this._playerTick(dt);
     if (this.waterMat) { const v = this._waterV ||= new G.Vector4(1, 1, 0, 0); v.z = this.t * 0.03; v.w = this.t * 0.017; this.waterMat.tilingOffset = v; }
     this._camTick(dt);
+    this._cullTick(dt);
     this._treeAcc = (this._treeAcc || 0) + dt * 1000; if (this._treeAcc >= this.q.treeMs) { this._treeFade(this._treeAcc / 1000); this._treeAcc = 0; }
     this._uiAcc = (this._uiAcc || 0) + dt * 1000; if (this._uiAcc >= this.q.hudMs) { this._uiTick(); this._uiAcc = 0; }
     this.emit("tick", dt);
@@ -593,7 +640,7 @@ export class World {
   }
   _tap(cx, cy) {
     const r = this.cv.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
-    let best = null, bd = 46; for (const a of this.actors) { if (a.dead || a === this.player) continue; for (const hh of [0.5, 0.9]) { const s = this.project(a.x, a.y + a.h * hh, a.z); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = a; } } }
+    let best = null, bd = 46; for (const a of this.actors) { if (a.dead || a === this.player || a._culled) continue; for (const hh of [0.5, 0.9]) { const s = this.project(a.x, a.y + a.h * hh, a.z); const d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = a; } } }
     if (best) { this.setTarget(best); this.emit("tapActor", best); return; }
     const p = this.pickGround(x, y); if (p) this.emit("tapGround", p);
   }

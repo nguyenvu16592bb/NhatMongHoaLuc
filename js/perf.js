@@ -3,9 +3,10 @@
 // Cài đặt lưu trong save.settings.quality: "auto" | "low" | "med" | "high".
 const KEY = "mvl_save_v1";
 export const PRESETS = {
-  low:  { id: "low",  name: "Thấp", dpr: 1,    shadow: false, shadowRes: "Low",    shadowDist: 26, aa: false, particles: 0.4,  npc: 3, cityNpc: 12,  hudMs: 100, treeMs: 300, far: 26, chatMs: 9000, animFar: 18 },
-  med:  { id: "med",  name: "Vừa",  dpr: 1.25, shadow: true,  shadowRes: "Low",    shadowDist: 36, aa: true,  particles: 0.7,  npc: 6, cityNpc: 24, hudMs: 50,  treeMs: 150, far: 34, chatMs: 6000, animFar: 26 },
-  high: { id: "high", name: "Cao",  dpr: 1.5,  shadow: true,  shadowRes: "Medium", shadowDist: 45, aa: true,  particles: 1,    npc: 10, cityNpc: 36, hudMs: 33,  treeMs: 60,  far: 42, chatMs: 4500, animFar: 40 },
+  // view = bán kính hiện vật thể quanh nhân vật (mét): ngoài bán kính ẩn hẳn, KHÔNG phủ sương (v2.1.1)
+  low:  { id: "low",  name: "Thấp", dpr: 1,    shadow: false, shadowRes: "Low",    shadowDist: 26, aa: false, particles: 0.4,  npc: 3, cityNpc: 12,  hudMs: 100, treeMs: 300, far: 26, chatMs: 9000, animFar: 18, view: 30 },
+  med:  { id: "med",  name: "Vừa",  dpr: 1.25, shadow: true,  shadowRes: "Low",    shadowDist: 36, aa: true,  particles: 0.7,  npc: 6, cityNpc: 24, hudMs: 50,  treeMs: 150, far: 34, chatMs: 6000, animFar: 26, view: 40 },
+  high: { id: "high", name: "Cao",  dpr: 1.5,  shadow: true,  shadowRes: "Medium", shadowDist: 45, aa: true,  particles: 1,    npc: 10, cityNpc: 36, hudMs: 33,  treeMs: 60,  far: 42, chatMs: 4500, animFar: 40, view: 54 },
 };
 const ORDER = ["low", "med", "high"];
 export function readSettings() {
@@ -38,6 +39,8 @@ export function quality() {
   const tier = PRESETS[want] ? want : detectTier();
   _q = { ...PRESETS[tier], mode: want, tier, auto: want === "auto" };
   if (s.shadow === false) _q.shadow = false; // tôn trọng công tắc "Bóng đổ" người chơi đã tắt từ bản cũ
+  // v2.1.1 tầm nhìn riêng (Cài đặt): người chơi chọn Thấp/Vừa/Cao thì giữ bán kính đó, không theo governor
+  if (PRESETS[s.view]) { _q.view = PRESETS[s.view].view; _q.viewMode = s.view; } else _q.viewMode = tier;
   return _q;
 }
 export function setQualityMode(mode) {
@@ -63,8 +66,9 @@ export class FpsGovernor {
     this.fps = this.n / this.acc; this.acc = 0; this.n = 0;
     if (this.cool > 0) return;
     const i = ORDER.indexOf(this.tier);
-    if (this.fps < 27 && i > 0) { this.tier = ORDER[i - 1]; this.cool = 6; this.apply({ ...PRESETS[this.tier], mode: "auto", tier: this.tier, auto: true }); }
-    else if (this.fps > 56 && i < ORDER.length - 1 && this.tier !== detectTier()) { this.tier = ORDER[i + 1]; this.cool = 10; this.apply({ ...PRESETS[this.tier], mode: "auto", tier: this.tier, auto: true }); }
+    // v2.1.1: ngưỡng xa nhau + chờ lâu hơn — đổi mức liên tục làm canvas/bóng dựng lại, map nhấp nháy lúc hiện lúc mất
+    if (this.fps < 24 && i > 0) { this.tier = ORDER[i - 1]; this.cool = 12; this.apply({ ...PRESETS[this.tier], mode: "auto", tier: this.tier, auto: true }); }
+    else if (this.fps > 57 && i < ORDER.length - 1 && this.tier !== detectTier()) { this.tier = ORDER[i + 1]; this.cool = 20; this.apply({ ...PRESETS[this.tier], mode: "auto", tier: this.tier, auto: true }); }
   }
 }
 /** cache tài nguyên dùng chung giữa các trang trong cùng phiên duyệt (model GLB qua Cache Storage nếu có) */

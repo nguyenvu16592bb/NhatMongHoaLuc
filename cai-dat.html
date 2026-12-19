@@ -19,6 +19,8 @@ scr.innerHTML = `<div id="cd"><div class="opt"><span class="grow">Nhập gift co
   <div class="opt"><span class="grow">⚔️ Chế độ âm thanh kỹ năng<br><small>Đầy đủ: 3 lớp vận–tung–trúng · Nhẹ: bớt lớp cho máy yếu · Tắt: tắt mọi hiệu ứng</small></span><button class="btn sm" id="seMode"></button></div>
   <div class="opt"><span class="grow">Âm lượng SE kỹ năng</span><input type="range" id="skillVol" min="0" max="100" style="flex:1"></div>
   <div class="opt"><span class="grow">Chất lượng đồ họa<br><small id="qInfo"></small></span><button class="btn sm" id="ql"></button></div>
+  <div class="opt"><span class="grow">👁️ Tầm nhìn thành chính<br><small>Thu hẹp để đỡ lag, vật xa ẩn hẳn, không phủ sương</small></span><button class="btn sm" id="viewB"></button></div>
+  <div class="opt"><span class="grow">👥 Người chơi thành chính (mô phỏng local)<br><small>Hiện tối đa 32 người, xa tầm nhìn tự ẩn</small></span><button class="btn sm" id="cityPB"></button></div>
   <div class="opt"><span class="grow">Bóng đổ (tắt cho máy yếu)</span><button class="btn sm" id="sh">${S.settings.shadow === false ? "Tắt" : "Bật"}</button></div>
   <div class="opt"><span class="grow">Đo FPS màn hình này<br><small id="fpsInfo">Bấm Đo để kiểm tra độ mượt</small></span><button class="btn sm" id="fpsB">Đo</button></div>
   <div class="opt"><span class="grow">Tốc độ trận mặc định</span><button class="btn sm" id="sp">X${S.settings.speed || 1}</button></div>
@@ -38,6 +40,15 @@ $("#ql").onclick = async () => { const cur = S.settings.quality || "auto";
   const r = await paper(`<div class="small">Máy yếu bị giật: chọn <b>Thấp</b>. <b>Tự động</b> tự đo FPS và tụt mức khi lag.<br><br>Hiện tại: <b>${QN[cur]}</b></div>`,
     [["Tự động", "", "auto"], ["Thấp", "", "low"], ["Vừa", "", "med"], ["Cao", "", "high"]], "Chất lượng đồ họa");
   if (r) { S.settings.quality = r; save(); setQualityMode(r); drawQ(); toast("Đã đổi chất lượng: " + QN[r] + " (áp dụng khi vào màn 3D)"); } };
+const drawView = () => { $("#viewB").textContent = { low: "Thấp · 30m", med: "Vừa · 40m", high: "Cao · 54m" }[S.settings.view] || "Theo chất lượng";
+  $("#cityPB").textContent = [0, 8, 16, 32].includes(S.settings.cityPlayers) ? S.settings.cityPlayers + " người" : "Mặc định"; };
+drawView();
+$("#viewB").onclick = async () => { const r = await paper(`<div class="small">Tầm nhìn càng hẹp càng đỡ lag. Vật ngoài tầm ẩn hẳn, mặt đất giữ nguyên, <b>không phủ sương</b>.</div>`,
+    [["Theo chất lượng", "", "auto"], ["Thấp · 30m", "", "low"], ["Vừa · 40m", "", "med"], ["Cao · 54m", "", "high"]], "👁️ Tầm nhìn thành chính");
+  if (r) { if (r === "auto") delete S.settings.view; else S.settings.view = r; save(); drawView(); toast("Đã đổi tầm nhìn (áp dụng khi vào thành chính)"); } };
+$("#cityPB").onclick = async () => { const r = await paper(`<div class="small">Người chơi quanh thành là <b>mô phỏng local</b>, không online thật. Máy yếu chọn 8 hoặc 16 cho đỡ lag.</div>`,
+    [["0 người", "", "0"], ["8 người", "", "8"], ["16 người", "", "16"], ["32 người", "", "32"]], "👥 Người chơi thành chính");
+  if (r !== undefined && r !== 0) { S.settings.cityPlayers = +r; save(); drawView(); toast("Đã đổi số người thành chính: " + r); } };
 $("#fpsB").onclick = () => { let n = 0; const t0 = performance.now(); $("#fpsInfo").textContent = "Đang đo 3 giây…";
   const step = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(step);
     else $("#fpsInfo").textContent = `Khoảng ${Math.round(n / ((performance.now() - t0) / 1000))} FPS trên màn Cài đặt (màn 3D sẽ thấp hơn)`; };

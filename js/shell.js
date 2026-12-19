@@ -19,7 +19,7 @@ export const SUBS = {
   skien: [["Thể lực", "⚡", "su-kien.html#theluc"], ["Thăm bái", "🙏", "su-kien.html#thambai"], ["Thăng cấp", "⬆️", "su-kien.html#thangcap"], ["Nhận thưởng", "🎁", "su-kien.html#nhanthuong"], ["Thần tài", "💰", "su-kien.html#thantai"], ["Minh Chủ", "👑", "mong-minh-chu.html"]],
   cho: [["Chiêu mộ", "🎴", "chieu-mo.html"], ["Vật phẩm", "🧧", "cua-hang.html"], ["Nạp tiền", "💎", "mong-minh-chu.html#goi"]],
   bhoi: [["Bang hội", "🏯", "bang-hoi.html"], ["Bang Chiến", "⚔️", "bang-hoi.html#bangchien"], ["Công Thành", "🏰", "cong-thanh.html"], ["Tống Kim", "🚩", "tong-kim.html"], ["Top M.Phái", "🏆", "top-mon-phai.html"], ["Danh hiệu", "🎖️", "danh-hieu.html"]],
-  hthanh: [["Hành tẩu", "🗺️", "gameplay.html"], ["Chat", "💬", "chat.html"], ["Thư", "✉️", "thu.html"], ["Danh hiệu", "🎖️", "danh-hieu.html"], ["Cài đặt", "⚙️", "cai-dat.html"]]
+  hthanh: [["Thành chính", "🏯", "thanh-chinh.html"], ["Hành tẩu", "🗺️", "gameplay.html"], ["Chat", "💬", "chat.html"], ["Thư", "✉️", "thu.html"], ["Danh hiệu", "🎖️", "danh-hieu.html"], ["Cài đặt", "⚙️", "cai-dat.html"]]
 };
 /** dựng khung. o: {nav:'mphai', sub:'doi-hinh.html', full:false, hideNav:false} → trả về phần tử #screen */
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -38,12 +38,16 @@ export function mountShell(o = {}) {
   if (o.hideTop) { $("#ticker").style.display = $("#topbar").style.display = "none"; scr.style.top = "0"; }
   if (o.hideNav) { $("#nav").style.display = $("#sub").style.display = "none"; scr.style.bottom = "0"; }
   const nav = o.nav || "";
-  $("#nav").innerHTML = NAV.map(([k, ic, lb, h]) => `<a href="${k === "hthanh" && o.inCity ? "gameplay.html" : h}" class="${k === nav ? "on" : ""}" data-k="${k}"><span class="ic">${k === "hthanh" && o.inCity ? "🗺️" : ic}</span><span class="lb">${k === "hthanh" && o.inCity ? "H.Tẩu" : lb}</span>${(k === "skien" && rewardsClaimableCount(S)) || (k === "cho" && recruitReady(S)) || (k === "hdong" && v21Ready(S).any) ? '<span class="dot"></span>' : ""}</a>`).join("");
+  // v2.1.1: nút đầu luôn là 🏯 H.Thành vào thành chính (trước trong thành đổi thành H.Tẩu nên user tưởng mất nút);
+  // Hành tẩu nằm ở tab phụ đầu tiên của nhóm H.Thành.
+  $("#nav").innerHTML = NAV.map(([k, ic, lb, h]) => `<a href="${h}" class="${k === nav ? "on" : ""}" data-k="${k}"><span class="ic">${ic}</span><span class="lb">${lb}</span>${(k === "skien" && rewardsClaimableCount(S)) || (k === "cho" && recruitReady(S)) || (k === "hdong" && v21Ready(S).any) ? '<span class="dot"></span>' : ""}</a>`).join("");
   const subs = o.subs || SUBS[nav];
   if (subs) { const cur = location.pathname.split("/").pop() + location.hash; $("#sub").innerHTML = `<span class="arr">◀</span>` + subs.map(([lb, ic, h]) => `<a href="${h}" class="${(o.sub || cur) === h || (!o.sub && h === location.pathname.split("/").pop()) ? "on" : ""}" style="position:relative">${ic} ${lb}${(h === "chieu-mo.html" && recruitReady(S)) || (h === "hoa-son.html" && v21Ready(S).hoason) || (h === "tan-lang.html" && v21Ready(S).tanlang) || (h === "thuong-hoi.html" && v21Ready(S).thuonghoi) || (h === "cuu-chau.html" && v21Ready(S).cuuchau) || (h === "phong-lang-do.html" && v21Ready(S).phonglang) || (h === "me-cung.html" && v21Ready(S).mecung) || (h === "viem-de.html" && v21Ready(S).viemde) || (h === "phong-van.html" && v21Ready(S).phongvan) ? '<span class="dot" style="position:absolute;top:1px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff2a2a;border:1px solid #fff"></span>' : ""}</a>`).join("") + `<span class="arr">▶</span>`; }
   const _subOn = document.querySelector("#sub a.on");
+  // v2.1.1: thanh phụ ngang góc dưới LUÔN hiện khi có tab (trước ẩn hẳn nếu trang hiện tại không trùng tab nào —
+  // thành chính/cài đặt/thư mất cả thanh có nút Cài đặt). Không có tab đang mở thì hiện từ đầu thanh.
   if (_subOn) { const _sub = $("#sub"); _sub.scrollLeft = Math.max(0, _subOn.offsetLeft - (_sub.clientWidth - _subOn.offsetWidth) / 2); }
-  else { $("#sub").style.display = "none"; if (!o.hideNav) scr.style.bottom = "54px"; }
+  else if (!subs) { $("#sub").style.display = "none"; if (!o.hideNav) scr.style.bottom = "54px"; }
   const _sq = $("#sndQuick"), _drawSq = () => { _sq.textContent = S.settings?.sound === false ? "🔇" : "🔊"; };
   _drawSq(); _sq.onclick = (e) => { e.stopPropagation(); S.settings ||= {}; S.settings.sound = S.settings.sound === false; save(); Audio.applySettings(); if (S.settings.sound) Audio.unlock(); _drawSq(); };
   refreshTop();

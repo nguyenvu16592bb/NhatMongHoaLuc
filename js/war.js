@@ -178,7 +178,7 @@ export async function runWarBattle(S, { foeName = "Đối thủ", foes, foeReser
   }
   const pool = foes;
   const need = [...new Set([...[...allyIds, ...reserveIds(S)].map((id) => HERO[id].model),
-    ...[...pool, ...foeReserve].map((h) => h.model), ...(S.pet === "kylan" ? ["ngua"] : [])])].filter((k) => !_W.res[k]);
+    ...[...pool, ...foeReserve].map((h) => h.model), ...((S.pet === "kylan" || S.pet === "thienmabach") ? ["ngua"] : [])])].filter((k) => !_W.res[k]);
   if (need.length) { const ld = showLoading("Đang tải model trận đấu…", () => {});
     await _W.loadModels(need, (k) => ld.set(k, `Tải model ${Math.round(k * need.length)}/${need.length}`)); ld.done(); }
   _M.CM.buildCourtyard(_W, { theme: theme || { sand: "#b8a888", sand2: "#8a7a60", cloth: "#8a2a2a" } });

@@ -1,5 +1,5 @@
 // Dữ liệu tĩnh của Nhất Mộng Hoa Lục (prototype, tên cũ Mộng Võ Lâm). Mọi trang đều import file này.
-export const GAME = { name: "Nhất Mộng Hoa Lục", publisher: "SohaGame (prototype)", version: "1.8" };
+export const GAME = { name: "Nhất Mộng Hoa Lục", publisher: "SohaGame (prototype)", version: "1.9" };
 
 /* ---------------------------------------------------------------- MÁY CHỦ */
 export const SERVERS = [
@@ -758,7 +758,53 @@ FOES.nhacbatquan.lines = ["Tịch Tà Kiếm Pháp, thiên hạ vô địch!"]; 
   S(1, 2, "Sơn Tặc Đầu Lĩnh", "sontacdaulinh"); S(2, 2, "Thiết Giáp Ma Ngưu", "magiapnguu"); S(3, 4, "Hắc Ma Mã", "hacmama"); S(4, 3, "Đoạt Hồn Đao Vương", "doathondaovuong", true); S(4, 4, "Ma Ngưu Vương", "manguuvuong", true); })();
 
 /** chỉ số thần thú (bản đầy đủ trong js/pets.js), nhân theo cấp pet */
-export const PET_BUFF = { bachhac: { hp: 0.04 }, hoaho: { atk: 0.04 }, huyenquy: { def: 0.06 }, loiung: { atk: 0.03, crit: 0.03 }, kylan: { atk: 0.06, hp: 0.06 }, thanhlong: { atk: 0.05, crit: 0.03 }, chutuoc: { atk: 0.06 } };
+export const PET_BUFF = { bachhac: { hp: 0.04 }, hoaho: { atk: 0.04 }, huyenquy: { def: 0.06 }, loiung: { atk: 0.03, crit: 0.03 }, kylan: { atk: 0.06, hp: 0.06 }, thanhlong: { atk: 0.05, crit: 0.03 }, chutuoc: { atk: 0.06 },
+  bachho: { atk: 0.05, def: 0.04 }, thachquy: { def: 0.08, hp: 0.02 }, kimphuong: { hp: 0.05, crit: 0.02 }, banglong: { atk: 0.05, hp: 0.03 }, thienmabach: { hp: 0.05, def: 0.03 }, haclong: { atk: 0.07, crit: 0.02 } };
+/* ===== v1.9: Thần thú cấp 1→200 (save cũ cấp ≤30 giữ nguyên cấp/exp, save key mvl_save_v1 không đổi) =====
+   Hệ số sức mạnh: cấp ≤30 GIỮ NGUYÊN công thức cũ 1+0,08×(cấp−1) (cấp 30 = ×3,32, không nerf người chơi cũ);
+   sau 30 tăng chậm dần về trần ×4,50: cấp 50 ×3,65 · 100 ×4,13 · 150 ×4,34 · 200 ×4,43 (kéo thẳng công thức cũ tới 200 sẽ là ×16,92).
+   Exp lên cấp: cấp <30 giữ 100×cấp như cũ; từ 30: 3.000+40×(cấp−30) (cấp 100 cần 5.800, cấp 199 cần 9.760).
+   Tổng exp 1→200 = 1.128.100 ≈ 141 Thần Quả (8.000 exp) / 565 Bàn Đào (2.000) — dùng Linh Quả bậc cao, không bắt ăn chục nghìn quả thường. */
+export const PET_MAX_LV = 200;
+export const petLvMul = (lv = 1) => { lv = Math.max(1, Math.min(PET_MAX_LV, lv || 1));
+  return lv <= 30 ? 1 + 0.08 * (lv - 1) : 3.32 + 1.18 * (1 - Math.exp(-(lv - 30) / 60)); };
+export const petExpNeed = (lv) => (lv >= PET_MAX_LV ? 0 : lv < 30 ? 100 * lv : 3000 + 40 * (lv - 30));
+export const petExpToMax = (lv, exp = 0) => { let t = -Math.max(0, exp || 0);
+  for (let l = Math.max(1, lv || 1); l < PET_MAX_LV; l++) t += petExpNeed(l); return Math.max(0, t); };
+/** mốc tiến hóa/thức tỉnh: skillMul nhân uy lực kỹ năng trong trận, team = buff phẳng Công/Máu/Thủ cả đội (Bạo = team/2) */
+export const PET_EVO = [
+  { lv: 50, tier: 1, name: "Thức Tỉnh I", skillMul: 1.05, team: 0.01, color: "#7ff0a0" },
+  { lv: 100, tier: 2, name: "Thức Tỉnh II", skillMul: 1.10, team: 0.02, color: "#6ac8ff" },
+  { lv: 150, tier: 3, name: "Thức Tỉnh III", skillMul: 1.15, team: 0.03, color: "#c46cff" },
+  { lv: 200, tier: 4, name: "Thần Thoại", skillMul: 1.25, team: 0.05, color: "#ffe14a" }];
+export const petEvo = (lv = 1) => { let cur = { tier: 0, name: "Linh Thú", skillMul: 1, team: 0, color: null, next: PET_EVO[0] };
+  PET_EVO.forEach((e, i) => { if ((lv || 1) >= e.lv) cur = { ...e, next: PET_EVO[i + 1] || null }; }); return cur; };
+/** kế hoạch cho ăn: tiers=[[id,exp/quả,số có]...], maxFruits=số quả tối đa (Infinity = ăn tối đa), remaining=exp còn thiếu tới cấp 200.
+    Ăn thường dùng quả bậc thấp trước (giữ quả bậc cao); khi sắp max thì chọn tổ hợp vừa đủ, phí exp ít nhất. */
+export function petFeedPlan(tiers, maxFruits, remaining) {
+  const avail = tiers.filter((t) => t[2] > 0), use = {}; let fruits = 0, gain = 0;
+  const take = (id, exp, n) => { if (n > 0) { use[id] = (use[id] || 0) + n; fruits += n; gain += n * exp; } };
+  if (!avail.length || !(maxFruits > 0) || remaining <= 0) return { use, fruits, gain, waste: 0 };
+  const asc = [...avail].sort((a, b) => a[1] - b[1]);
+  let smallGain = 0, smallCount = 0;
+  for (const [, exp, c] of asc) { const n = Math.min(c, maxFruits - smallCount); smallGain += n * exp; smallCount += n; if (smallCount >= maxFruits) break; }
+  if (smallGain <= remaining) { let left = maxFruits;
+    for (const [id, exp, c] of asc) { const n = Math.min(c, left); take(id, exp, n); left -= n; if (!left) break; } }
+  else { const counts = {}; let need = remaining, left = maxFruits;
+    for (const [id, exp, c] of [...asc].reverse()) { if (exp > need) continue;
+      const n = Math.min(c, left, Math.floor(need / exp)); if (n) { counts[id] = n; need -= n * exp; left -= n; } }
+    if (need > 0 && left > 0) { const cand = asc.find(([id, exp, c]) => exp >= need && (counts[id] || 0) < c);
+      if (cand) { counts[cand[0]] = (counts[cand[0]] || 0) + 1; need = 0; } }
+    if (need > 0) { let l = maxFruits; for (const [id, exp, c] of asc) { const n = Math.min(c, l); take(id, exp, n); l -= n; if (!l) break; } }
+    else for (const [id, exp] of avail) take(id, exp, counts[id] || 0); }
+  return { use, fruits, gain, waste: Math.max(0, gain - remaining) };
+}
+/** cộng exp cho thần thú {lv,exp} (sửa tại chỗ), chặn cấp 200, exp thừa ở cấp 200 bị bỏ (wasted) */
+export function petGainExp(pet, gain) { const before = petEvo(pet.lv).tier; let up = 0;
+  pet.exp = Math.max(0, pet.exp || 0) + Math.max(0, gain || 0);
+  while (pet.lv < PET_MAX_LV && pet.exp >= petExpNeed(pet.lv)) { pet.exp -= petExpNeed(pet.lv); pet.lv++; up++; }
+  let wasted = 0; if (pet.lv >= PET_MAX_LV) { wasted = pet.exp; pet.exp = 0; }
+  const evo = petEvo(pet.lv); return { up, wasted, evo, evoUp: evo.tier > before }; }
 ITEMS.linhqua = { name: "Linh Quả", icon: "🍑", type: "mat", desc: "Thức ăn cho thần thú, mỗi quả +100 kinh nghiệm thần thú.", price: 20, stack: 9999 };
 /** võ công lắp cho Đoạt Đỉnh Công Phá: 3 ô mỗi đệ tử (Chiêu thức / Nội công / Bộ pháp) */
 export const TOWER_SKILLS = [
@@ -1495,3 +1541,16 @@ ACHIEVEMENTS.push(
   { id: "a_v18_aoe100", name: "AOE cấp 100", desc: "Một đệ tử nâng Skill AOE tới cấp 100", test: (s) => [Math.max(0, ...Object.values(s.heroes || {}).map((h) => h.aoeLv || 0)), 100], reward: { ingot: 300, items: [["tantrang2", 6]] } },
   { id: "a_v18_buff100", name: "Buff cấp 100", desc: "Một đệ tử nâng Skill Buff tới cấp 100", test: (s) => [Math.max(0, ...Object.values(s.heroes || {}).map((h) => h.buffLv || 0)), 100], reward: { ingot: 300, items: [["tantrang2", 6]] } },
   { id: "a_v18_sectbuff50", name: "Buff phái cấp 50", desc: "Buff đặc trưng phái đạt cấp 50", test: (s) => [s.sectBuffLv || 0, 50], reward: { ingot: 200, items: [["ruongvang", 2]] } });
+
+/* ===== v1.9: danh hiệu + thành tựu Thần thú mốc 50/100/150/200 và đủ 13 con (giữ nguyên mốc cũ) ===== */
+TITLES.push(
+  _tt("st_pet13", "Thập Tam Linh Thú Chủ", "suutam", 5, "Thu phục cả 13 thần thú", (s) => Object.keys(s.pets || {}).length, 13),
+  _tt("st_petlv50", "Thần Thú Thức Tỉnh", "suutam", 3, "Một thần thú đạt cấp 50 (Thức Tỉnh I)", _tPetLv, 50),
+  _tt("st_petlv100", "Thần Thú Đại Thành", "suutam", 4, "Một thần thú đạt cấp 100 (Thức Tỉnh II)", _tPetLv, 100),
+  _tt("st_petlv150", "Thần Thú Hóa Cảnh", "suutam", 5, "Một thần thú đạt cấp 150 (Thức Tỉnh III)", _tPetLv, 150),
+  _tt("st_petlv200", "Thần Thoại Linh Thú", "suutam", 6, "Một thần thú đạt cấp 200 (Thần Thoại)", _tPetLv, 200));
+ACHIEVEMENTS.push(
+  { id: "a_pet50", name: "Thần thú thức tỉnh", desc: "1 thần thú đạt cấp 50", test: (s) => [Math.max(0, ...Object.values(s.pets || {}).map((p) => p.lv || 0)), 50], reward: { items: [["linhqua60", 10]], gold: 100000 } },
+  { id: "a_pet100", name: "Thần thú đại thành", desc: "1 thần thú đạt cấp 100", test: (s) => [Math.max(0, ...Object.values(s.pets || {}).map((p) => p.lv || 0)), 100], reward: { ingot: 300, items: [["linhqua100", 10]] } },
+  { id: "a_pet200", name: "Thần thoại linh thú", desc: "1 thần thú đạt cấp 200", test: (s) => [Math.max(0, ...Object.values(s.pets || {}).map((p) => p.lv || 0)), 200], reward: { ingot: 1000, items: [["ruongbaovat", 3], ["linhqua200", 5]] } },
+  { id: "a_pet13", name: "Thập tam linh thú", desc: "Thu phục cả 13 thần thú", test: (s) => [Object.keys(s.pets || {}).length, 13], reward: { ingot: 500, items: [["linhqua140", 10]] } });

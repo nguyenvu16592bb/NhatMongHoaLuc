@@ -32,7 +32,7 @@ scr.innerHTML = `<canvas id="c"></canvas><div id="ov"></div>
 const ld = showLoading("Đang vào thành chính…", () => { location.href = "gameplay.html"; });
 const w = await World.create({ shadow: S.settings.shadow !== false, dpr: 1.25 });
 let pr = [0, 0]; const lb = () => ld.set(pr[0] * 0.65 + pr[1] * 0.35, pr[0] < 1 ? "Tải bản đồ thành (lần đầu hơi lâu, lần sau có cache)…" : "Tải nhân vật…");
-const cityModels = [...new Set([HERO[S.team.find((x) => x && x !== "leader") || SECT_LEADER[C.sect].hero].model, "kiemkhach", "hoathuong", "vosu", ...(S.ride === "mama" || S.pet === "kylan" ? ["ngua"] : [])])];
+const cityModels = [...new Set([HERO[S.team.find((x) => x && x !== "leader") || SECT_LEADER[C.sect].hero].model, "kiemkhach", "hoathuong", "vosu", ...(S.ride === "mama" || (S.pet === "kylan" || S.pet === "thienmabach") ? ["ngua"] : [])])];
 await Promise.all([w.loadVillage((k) => { pr[0] = k; lb(); }), w.loadModels(cityModels, (k) => { pr[1] = k; lb(); })]);
 ld.done();
 // camera nhìn chéo kiểu isometric như thành chính trong video
@@ -59,7 +59,7 @@ const others = BOTS.slice(0, quality().npc).map((b, i) => { const p = w.nav.rand
 // thú cưỡi: người chơi + vài người chơi khác cưỡi ngựa như video
 const riders = []; if (S.ride && MOUNT[S.ride]) { riders.push(mountActor(w, P, MOUNT[S.ride])); P.speed *= 1 + MOUNT[S.ride].speed; }
 others.forEach((a, i) => { if (i % 4 === 1) { riders.push(mountActor(w, a, MOUNTS[i % MOUNTS.length])); a.speed *= 1.5; } });
-if (S.pet && PET[S.pet]) riders.push(petFollow(w, P, PET[S.pet]));
+if (S.pet && PET[S.pet]) riders.push(petFollow(w, P, PET[S.pet], S.pets?.[S.pet]?.lv || 1));
 w.on("tick", (dt) => { for (const r of riders) r(dt); });
 w.on("tick", (dt) => { for (const a of others) { if (a.path?.length) { a.moveAlong(dt, false); continue; } a.play("idle"); if ((a.wander -= dt) <= 0) { a.wander = 3 + Math.random() * 6; const p = w.nav.randomNear(a.x, a.z, 8); if (p) a.path = w.nav.path(a.x, a.z, p.x, p.z) || null; } } });
 w.on("tapGround", (p) => { P.order = null; w.goTo(p.x, p.z); });

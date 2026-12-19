@@ -134,7 +134,7 @@ async function fight(opp, inBracket = false) {
   if (!W) { const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]); M = { BM, HM, CM };
     document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`); W = await World.create({ shadow: S.settings.shadow !== false }); W.run(); M.H = HM.mountBattleHUD(S); }
   const pool = opp.pool || opp.foes;
-  const needModels = [...new Set([...[...allyIds, ...reserveIds(S)].map((id) => HERO[id].model), ...[...pool, ...(opp.foeReserve || [])].map((h) => h.model), ...(S.pet === "kylan" ? ["ngua"] : [])])].filter((k) => !W.res[k]);
+  const needModels = [...new Set([...[...allyIds, ...reserveIds(S)].map((id) => HERO[id].model), ...[...pool, ...(opp.foeReserve || [])].map((h) => h.model), ...((S.pet === "kylan" || S.pet === "thienmabach") ? ["ngua"] : [])])].filter((k) => !W.res[k]);
   if (needModels.length) { const ld = showLoading("Đang tải model trận đấu…", () => {}); await W.loadModels(needModels, (k) => ld.set(k, `Tải model ${Math.round(k * needModels.length)}/${needModels.length}`)); ld.done(); }
   M.CM.buildCourtyard(W, { theme: { sand: "#b8a888", sand2: "#8a7a60", cloth: "#8a2a2a" } }); W.engine.canvas.resizeByClientSize(W.dpr); M.HM.battleCamera(W);
   const b = new M.BM.Battle(W, {}); M.H.bind(b, C.name, opp.name);

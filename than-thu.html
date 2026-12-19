@@ -7,7 +7,7 @@
 @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 #hd{text-align:center;position:relative;z-index:2;padding-top:4px}#hd .t{font:900 italic 24px "Noto Serif",serif;color:#fff;text-shadow:0 0 8px #0a8a6a,0 2px 0 #0a3a2a}
 #mid{flex:1;position:relative;min-height:0}#v3{position:absolute;inset:0;width:100%;height:100%}#ov2{display:none}
-#nm{position:absolute;left:0;right:0;bottom:4px;text-align:center;z-index:2}#nm .n{font:900 italic 22px "Noto Serif",serif;color:#fff;text-shadow:0 0 6px #000,0 2px 0 #0a3a2a}#nm .lv{font:700 12px sans-serif;color:#ffe9a0}
+#nm{position:absolute;left:0;right:0;bottom:4px;text-align:center;z-index:2;padding:0 8px}#nm .n{font:900 italic 20px/1.3 "Noto Serif",serif;color:#fff;text-shadow:0 0 6px #000,0 2px 0 #0a3a2a}#nm .n{margin-bottom:3px}#nm .lv{display:inline-block;font:700 12px/1.4 sans-serif;color:#ffe9a0;background:#0009;padding:1px 10px;border-radius:9px}
 #list{display:flex;gap:6px;overflow-x:auto;padding:6px;position:relative;z-index:2}
 .pc{flex:none;width:70px;padding:4px 2px;border:2px solid #c8a05a;border-radius:8px;background:linear-gradient(#1a3a34,#0a1a18);text-align:center;cursor:pointer;color:#e0f0e8;font:700 10.5px "Noto Serif",serif}
 .pc .sw{width:40px;height:40px;margin:0 auto 2px;border-radius:50%;border:2px solid #fff4;font-size:24px;line-height:38px}.pc.sel{border-color:#ffe14a;box-shadow:0 0 8px #ffd66a}.pc.no{opacity:.55}
@@ -18,37 +18,49 @@
 <script type="module">
 import { mountShell, $, fmt, toast, paper, refreshTop } from "./js/shell.js";
 import { load, save, addIngot, addGold, vipLv, count, useItem } from "./js/state.js";
-import { PETS, PET, buildPet, petLvMul } from "./js/pets.js";
+import { PETS, PET, buildPet, petLvMul, PET_MAX_LV, petEvo, petExpNeed, petExpToMax, petFeedPlan, petGainExp } from "./js/pets.js";
 import { World } from "./js/world.js";
 import { ITEMS } from "./js/data.js";
 const scr = mountShell({ nav: "mphai", sub: "than-thu.html" }); const S = load(), C = S.char; S.pets ||= {};
-/* v1.4: Linh Quả bậc cao (petExp) — cho ăn dùng quả bậc cao trước */
-const FRUITS = [["linhqua", 100], ...Object.entries(ITEMS).filter(([, x]) => x.petExp).map(([id, x]) => [id, x.petExp])].sort((a, b) => b[1] - a[1]);
+/* v1.9: Thần thú cấp 1→200, tiến hóa 50/100/150/200. Linh Quả bậc cao (petExp): ăn thường dùng quả bậc thấp trước,
+   sắp max chọn tổ hợp vừa đủ (petFeedPlan) để không phí quả bậc cao. */
+const FRUITS = [["linhqua", 100], ...Object.entries(ITEMS).filter(([, x]) => x.petExp).map(([id, x]) => [id, x.petExp])];
 const fruitTotal = () => FRUITS.reduce((a, [id]) => a + count(id), 0);
-const IC = { bachhac: "🕊️", hoaho: "🦊", huyenquy: "🐢", loiung: "🦅", kylan: "🦄", thanhlong: "🐉", chutuoc: "🔥" }, SKD = { heal: "hồi 10% sinh lực cả đội", fire: "phun 3 cầu lửa (110% công)", shield: "cả đội +40% thủ trong 6 giây", bolt: "sét đánh kẻ công cao nhất 160% + choáng 2 giây", nova: "chấn động toàn bộ kẻ địch 110%" };
+const plan = (my, n) => petFeedPlan(FRUITS.map(([id, exp]) => [id, exp, count(id)]), n, petExpToMax(my.lv, my.exp));
+const IC = { bachhac: "🕊️", hoaho: "🦊", huyenquy: "🐢", loiung: "🦅", kylan: "🦄", thanhlong: "🐉", chutuoc: "🔥", bachho: "🐯", thachquy: "🪨", kimphuong: "🦚", banglong: "🐲", thienmabach: "🐴", haclong: "🌑" }, SKD = { heal: "hồi 10% sinh lực cả đội", fire: "phun 3 cầu lửa (110% công)", shield: "cả đội +40% thủ trong 6 giây", bolt: "sét đánh kẻ công cao nhất 160% + choáng 2 giây", nova: "chấn động toàn bộ kẻ địch 110%" };
 scr.innerHTML = `<div id="mp"><div id="hd"><div class="t">Thần Thú</div></div><div id="mid"><canvas id="v3"></canvas><div id="ov2"></div><div id="nm"></div></div><div id="list"></div><div id="box" class="paper"></div></div>`;
 const w = await World.create({ canvas: "v3", overlay: "ov2", shadow: false, dpr: 1.25, alpha: true }); w.scene.background.solidColor.set(0, 0, 0, 0); w.scene.fogMode = 0;
 const { Vector3 } = await import("@galacean/engine"); w.sunFollow = false; w._treeFade = () => {}; w.sunE.transform.setPosition(3, 6, 8); w.sunE.transform.lookAt(new Vector3(0, 0.5, 0)); w.scene.ambientLight.diffuseIntensity = 1.1;
 w.camFocus = { x: 0, z: 0, y: 0.25 }; Object.assign(w.view, { dist: 4.8, pitch: 12, yaw: 0 }); w.cam.fieldOfView = 34; await w.loadModels(["ngua"]);
 const holder = w.scene.getRootEntity().createChild("PV"); let P = null, rot = 0; w.on("tick", (dt) => { rot += dt * 25; holder.transform.setRotation(0, rot, 0); P?.update(dt, false); }); w.run();
-let sel = S.pet || PETS[0].id;
-const need = (lv) => 100 * lv;
-function show() { for (const c of [...holder.children]) c.destroy(); P = buildPet(w, holder, PET[sel]); }
-function draw() { const d = PET[sel], my = S.pets[d.id], on = S.pet === d.id, mul = petLvMul(my?.lv || 1);
-  $("#list").innerHTML = PETS.map((p) => `<div class="pc ${p.id === sel ? "sel" : ""} ${S.pets[p.id] ? "" : "no"}" data-id="${p.id}"><div class="sw" style="background:radial-gradient(${p.color},#0a2a2a)">${IC[p.id]}</div>${p.name}${S.pet === p.id ? "<br><span style='color:#7ff0a0'>Xuất chiến</span>" : ""}</div>`).join("");
-  $("#nm").innerHTML = `<div class="n">${d.name}</div><div class="lv">${my ? `Cấp ${my.lv}/30` : "Chưa sở hữu"}</div>`;
+let sel = PET[S.pet] ? S.pet : PETS[0].id;
+function show() { for (const c of [...holder.children]) c.destroy(); P = buildPet(w, holder, PET[sel], S.pets[sel]?.lv || 1); }
+function draw() { const d = PET[sel], my = S.pets[d.id], on = S.pet === d.id, mul = petLvMul(my?.lv || 1), evo = petEvo(my?.lv || 1), maxed = my && my.lv >= PET_MAX_LV;
+  $("#list").innerHTML = PETS.map((p) => { const m = S.pets[p.id], ev = petEvo(m?.lv || 1);
+    return `<div class="pc ${p.id === sel ? "sel" : ""} ${m ? "" : "no"}" data-id="${p.id}"><div class="sw" style="background:radial-gradient(${p.color},#0a2a2a)${ev.tier ? `;box-shadow:0 0 10px ${ev.color};border-color:${ev.color}` : ""}">${IC[p.id] || "✨"}</div>${p.name}${m ? `<br><span style="color:${ev.color || "#ffe9a0"}">Cấp ${m.lv}${ev.tier ? " · " + ev.name : ""}</span>` : ""}${S.pet === p.id ? "<br><span style='color:#7ff0a0'>Xuất chiến</span>" : ""}</div>`; }).join("");
+  $("#nm").innerHTML = `<div class="n">${evo.tier && my ? `<span style="color:${evo.color}">${evo.name} · </span>` : ""}${d.name}</div><div class="lv">${my ? `Cấp ${my.lv}/${PET_MAX_LV}${maxed ? " · MAX" : ""}` : "Chưa sở hữu"}</div>`;
   const bf = Object.entries(d.buff).map(([k, v]) => `${{ atk: "Công", hp: "Sinh lực", def: "Thủ", crit: "Bạo kích" }[k]} +${(v * mul * 100).toFixed(1)}%`).join(", ");
-  $("#box").innerHTML = `<div>${d.desc}</div><div class="mt"><b>Kỹ năng · ${d.skill}:</b> mỗi 8 giây trong trận, ${SKD[d.sk]} (×${mul.toFixed(2)} theo cấp).</div><div><b>Cộng cả đội:</b> ${bf}</div>
-    ${my ? `<div class="xp"><i style="width:${Math.min(100, my.exp / need(my.lv) * 100)}%"></i></div><div class="small">Kinh nghiệm ${fmt(my.exp)}/${fmt(need(my.lv))} · 🍑 Linh Quả các bậc: ${fruitTotal()} quả</div>` : ""}
-    <div class="row mt" style="justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn blue sm" id="act">Biểu diễn</button>${my ? `<button class="btn sm" id="feed">Cho ăn ×1</button><button class="btn sm" id="feed10">×10</button><button class="btn ${on ? "red" : "green"} sm" id="go">${on ? "Nghỉ" : "Xuất chiến"}</button>`
+  const p100 = my && !maxed ? plan(my, 100) : null, pMax = my && !maxed ? plan(my, Infinity) : null;
+  const pv = (pl) => pl && pl.fruits ? `${pl.fruits} quả · +${fmt(pl.gain)} exp${pl.waste ? ` · phí ${fmt(pl.waste)}` : ""}` : "hết quả";
+  $("#box").innerHTML = `<div>${d.desc}</div><div class="mt"><b>Kỹ năng · ${d.skill}:</b> mỗi 8 giây trong trận, ${SKD[d.sk]} (×${(mul * evo.skillMul).toFixed(2)} theo cấp${evo.tier ? `, gồm ${evo.name} ×${evo.skillMul}` : ""}).</div><div><b>Cộng cả đội:</b> ${bf}${evo.team ? `, tiến hóa +${(evo.team * 100).toFixed(0)}% Công/Máu/Thủ +${(evo.team * 50).toFixed(1)}% Bạo` : ""}</div>
+    <div class="small">${my ? (evo.next ? `Tiến hóa kế: <b style="color:${evo.next.color}">${evo.next.name}</b> ở cấp ${evo.next.lv} (skill ×${evo.next.skillMul}, đội +${(evo.next.team * 100).toFixed(0)}%)` : `<b style="color:${evo.color}">Thần Thoại viên mãn</b> — hào quang vàng, skill ×${evo.skillMul}, đội +5%`) : "Tiến hóa ở cấp 50/100/150/200: hào quang + skill/buff mạnh dần."}</div>
+    ${my ? (maxed ? `<div class="xp"><i style="width:100%"></i></div><div class="small">Đã đạt cấp tối đa ${PET_MAX_LV} · 🍑 Linh Quả các bậc: ${fruitTotal()} quả</div>`
+      : `<div class="xp"><i style="width:${Math.min(100, my.exp / petExpNeed(my.lv) * 100)}%"></i></div><div class="small">Kinh nghiệm ${fmt(my.exp)}/${fmt(petExpNeed(my.lv))} · còn ${fmt(petExpToMax(my.lv, my.exp))} exp tới cấp ${PET_MAX_LV} · 🍑 Linh Quả các bậc: ${fruitTotal()} quả</div>
+    <div class="small">Ăn ×100: ${pv(p100)} · Ăn tối đa: ${pv(pMax)} (ăn thường dùng quả bậc thấp trước, sắp max tự chọn vừa đủ)</div>`) : ""}
+    <div class="row mt" style="justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn blue sm" id="act">Biểu diễn</button>${my ? `${maxed ? "" : `<button class="btn sm" id="feed">Cho ăn ×1</button><button class="btn sm" id="feed10">×10</button><button class="btn sm" id="feed100">×100</button><button class="btn gold sm" id="feedMax">Ăn tối đa</button>`}<button class="btn ${on ? "red" : "green"} sm" id="go">${on ? "Nghỉ" : "Xuất chiến"}</button>`
       : `<button class="btn" id="buy">${d.price[0] === "vip" ? `Nhận (VIP ${d.price[1]})` : d.price[0] === "ingot" ? `Mua 🔶 ${fmt(d.price[1])}` : `Mua ⚪ ${fmt(d.price[1])}`}</button>`}</div>`;
   $("#list").querySelectorAll(".pc").forEach((e) => (e.onclick = () => { sel = e.dataset.id; draw(); show(); }));
   $("#act").onclick = () => P?.act();
-  const feed = (n) => { if (my.lv >= 30) return toast("Đã đạt cấp tối đa");
-    let left = n, gain = 0;
-    for (const [id, exp] of FRUITS) { const take = Math.min(left, count(id)); if (take) { useItem(id, take); gain += take * exp; left -= take; } if (!left) break; }
-    if (!gain) return toast("Hết Linh Quả – mua ở Chợ (nhóm Thần thú)"); my.exp += gain; let up = 0; while (my.lv < 30 && my.exp >= need(my.lv)) { my.exp -= need(my.lv); my.lv++; up++; } save(); P?.act(); toast(up ? `${d.name} lên cấp ${my.lv}!` : `+${n * 100} kinh nghiệm`); draw(); };
+  const feed = async (n) => { if (my.lv >= PET_MAX_LV) return toast("Đã đạt cấp tối đa 200");
+    const pl = plan(my, n);
+    if (!pl.fruits) return toast("Hết Linh Quả – mua ở Chợ (nhóm Thần thú)");
+    if (pl.waste > 0 && (await paper(`<div class="center">Ăn ${pl.fruits} quả (+${fmt(pl.gain)} exp) sẽ <b>phí ${fmt(pl.waste)} exp</b> vì chạm cấp 200.<br>Vẫn cho ăn?</div>`, [["Hủy", "red", 0], ["Vẫn ăn", "", 1]])) !== 1) return;
+    for (const [id, c] of Object.entries(pl.use)) useItem(id, c);
+    const r = petGainExp(my, pl.gain); save(); P?.act();
+    toast(r.evoUp ? `✨ ${d.name} tiến hóa ${r.evo.name} (cấp ${my.lv})!` : r.up ? `${d.name} lên cấp ${my.lv}! (+${fmt(pl.gain)} exp)` : `+${fmt(pl.gain)} kinh nghiệm`);
+    draw(); show(); };
   $("#feed") && ($("#feed").onclick = () => feed(1)); $("#feed10") && ($("#feed10").onclick = () => feed(10));
+  $("#feed100") && ($("#feed100").onclick = () => feed(100)); $("#feedMax") && ($("#feedMax").onclick = () => feed(Infinity));
   $("#go") && ($("#go").onclick = () => { S.pet = on ? null : d.id; save(); toast(S.pet ? `${d.name} xuất chiến – đứng góc sân và theo chưởng môn trong thành` : "Thần thú nghỉ ngơi"); draw(); });
   $("#buy") && ($("#buy").onclick = async () => { const [k, v] = d.price; if (k === "vip") { if (vipLv() < v) return toast(`Cần VIP ${v}`); }
     else { if ((await paper(`<div class="center">Thu phục <b>${d.name}</b>?</div>`, [["Hủy", "red", 0], ["Đồng ý", "", 1]])) !== 1) return;

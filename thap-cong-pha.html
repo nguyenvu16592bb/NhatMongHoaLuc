@@ -75,7 +75,7 @@ let W, M;
 async function fight() { const team = T.team.filter(Boolean); if (!team.length) return toast("Chọn ít nhất 1 đệ tử"); if (T.floor > T.best + 1) T.floor = T.best + 1;
   $("#bw").style.display = "block";
   if (!W) { const [{ World, HUD3D_CSS }, BM, HM, CM] = await Promise.all([import("./js/world.js"), import("./js/battle.js"), import("./js/bhud.js"), import("./js/courtyard.js")]); M = { BM, HM, CM };
-    document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`); W = await World.create({ shadow: S.settings.shadow !== false }); await W.loadModels(["hero", "kiemkhach", "hoathuong", "vosu", ...(S.pet === "kylan" ? ["ngua"] : [])]); W.run(); M.H = M.HM.mountBattleHUD(S); }
+    document.head.insertAdjacentHTML("beforeend", `<style>${HUD3D_CSS}${BM.BATTLE_CSS}</style>`); W = await World.create({ shadow: S.settings.shadow !== false }); await W.loadModels(["hero", "kiemkhach", "hoathuong", "vosu", ...((S.pet === "kylan" || S.pet === "thienmabach") ? ["ngua"] : [])]); W.run(); M.H = M.HM.mountBattleHUD(S); }
   M.CM.buildCave(W); W.engine.canvas.resizeByClientSize(W.dpr); M.HM.battleCamera(W, "forest");
   const f = T.floor, lv = npcLv(f), b = new M.BM.Battle(W, {}); M.H.bind(b, C.name, `NPC tầng ${f}`);
   const allies = team.map((id, i) => ({ ...towerStats(id), slot: T.form[T.team.indexOf(id)] ?? i, vfx: HERO[id].sect }));

@@ -5,7 +5,7 @@ import { Vector3 } from "@galacean/engine";
 import { ROLES, HQ, FATES, FOES, SKILL_KIT, skillInfo, TITLES, SECT, HE_KHAC, HE_LIST, SECT_BUFF2, sectBuffVal, BUFF_CAP } from "./data.js";
 import { hitReact, fall, leap, hover, spin, cheer, enrage, tweens } from "./anim.js";
 import { MODELS } from "./world.js";
-import { PET, buildPet, petLvMul } from "./pets.js";
+import { PET, buildPet, petLvMul, petEvo } from "./pets.js";
 import { MFX } from "./fx-mvl.js";
 import { SECT as VS } from "./vfx/vl-vfx.js";
 import { matchChain, nextHints, tierOf, REACTIONS, ELEMENT, SINH, KHAC, CHAINS } from "./combo.js";
@@ -482,15 +482,15 @@ export class Battle {
   setSpeed(k) { this.w.engine.time.timeScale = k; this.w.maxDt = 0.05 * k; }
   /** thần thú xuất chiến: đứng góc dưới trái, mỗi 8 giây tung kỹ năng */
   petSpawn() { const o = this.o.pet; if (!o || !PET[o.id]) return; const def = PET[o.id], A = this.units.filter((u) => u.side === "A"); if (!A.length) return;
-    const x = Math.min(...A.map((u) => u.x)) - 1.6, z = Math.max(...A.map((u) => u.z)) + 0.7, holder = this.w.scene.getRootEntity().createChild("BattlePet"); holder.transform.setPosition(x, 0, z); holder.transform.setRotation(0, 200, 0); holder.transform.setScale(0.8, 0.8, 0.8);
-    const P = buildPet(this.w, holder, def), mul = petLvMul(o.lv || 1), lv = Math.round(A.reduce((a, u) => a + (u.data?.lv || 1), 0) / A.length), atk = A.reduce((a, u) => a + u.atk, 0) / A.length * 0.85 * mul;
-    this.pet = { def, P, holder, x, z, y: 0, h: 1.2, cd: 3.5, mul, side: "A", team: "p", name: def.name, lv, buffs: {}, dead: false, stat: (k) => (k === "atk" ? atk : k === "crit" ? 0.12 : 0) }; }
+    const x = Math.min(...A.map((u) => u.x)) + 0.8, z = Math.max(...A.map((u) => u.z)) + 0.8, holder = this.w.scene.getRootEntity().createChild("BattlePet"); holder.transform.setPosition(x, 0, z); holder.transform.setRotation(0, 200, 0); holder.transform.setScale(0.8, 0.8, 0.8);
+    const P = buildPet(this.w, holder, def, o.lv || 1), mul = petLvMul(o.lv || 1), evo = petEvo(o.lv || 1), lv = Math.round(A.reduce((a, u) => a + (u.data?.lv || 1), 0) / A.length), atk = A.reduce((a, u) => a + u.atk, 0) / A.length * 0.85 * mul;
+    this.pet = { def, P, holder, x, z, y: 0, h: 1.2, cd: 3.5, mul, evo, skillMul: mul * evo.skillMul, side: "A", team: "p", name: (evo.tier ? evo.name + " · " : "") + def.name, lv, buffs: {}, dead: false, stat: (k) => (k === "atk" ? atk : k === "crit" ? 0.12 : 0) }; }
   petTick(dt) { const p = this.pet; p.P.update(dt, false); if (this.over || (p.cd -= dt) > 0) return; p.cd = 8; const W = this.w, fx = this.fx, def = p.def, E = this.alive("B"), A = this.alive("A"); if (!E.length) return;
     p.P.act(); if (this.combo >= 10) { this.o.onLog?.(`<b style="color:#7affd4">Thần thú nối combo x${this.combo}!</b>`); for (const a of A) a.rage = Math.min(100, a.rage + 10); }
     this.o.onSkill?.({ side: "A", name: def.name, vfx: "" }, { name: def.skill, pet: def.sk }); W.floatText(p, def.skill, def.color, true);
-    const hit = (t, m) => { if (t.dead) return; W.damage(p, t, m * p.mul); fx.spark(t, def.color, 1.4); };
-    if (def.sk === "heal") for (const a of A) { W.heal(a, a.maxHp * 0.1 * p.mul); fx.pillar(a, "#6aff8a", 1); }
-    if (def.sk === "shield") for (const a of A) { a.buffs.b_def = { t: 6, def: 0.4 }; fx.runeCircle(a, def.color, 1.1, 1.2); }
+    const hit = (t, m) => { if (t.dead) return; W.damage(p, t, m * p.skillMul); fx.spark(t, def.color, 1.4); };
+    if (def.sk === "heal") for (const a of A) { W.heal(a, a.maxHp * 0.1 * p.skillMul); fx.pillar(a, "#6aff8a", 1); }
+    if (def.sk === "shield") for (const a of A) { a.buffs.b_def = { t: 6 + p.evo.tier, def: 0.4 * p.evo.skillMul }; fx.runeCircle(a, def.color, 1.1, 1.2); }
     if (def.sk === "fire") E.sort(() => Math.random() - 0.5).slice(0, 3).forEach((t, i) => W.after(i * 0.15, () => fx.bolt({ x: p.x, z: p.z }, { x: t.x, z: t.z }, def.color, 0.35, () => hit(t, 1.1))));
     if (def.sk === "bolt") { const t = [...E].sort((a, b) => b.atk - a.atk)[0]; fx.pillar(t, "#a8c8ff", 1); W.after(0.25, () => { hit(t, 1.6); t.stun = Math.max(t.stun || 0, 2); W.floatText(t, "Choáng", "#ffe14a"); W.shake = 0.2; }); }
     if (def.sk === "nova") { const cx = E.reduce((a, u) => a + u.x, 0) / E.length, cz = E.reduce((a, u) => a + u.z, 0) / E.length; fx.runeCircle({ x: cx, z: cz }, def.color, 3.6, 1.2); W.after(0.6, () => { W.shake = 0.4; for (const t of E) hit(t, 1.1); }); }

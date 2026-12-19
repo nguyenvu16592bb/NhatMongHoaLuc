@@ -1,6 +1,8 @@
 // Thần thú (pet): dựng bằng khối cơ bản có động tác (vỗ cánh, vẫy đuôi, nhún), theo chưởng môn trong thành,
 // đứng góc dưới sân đấu và tự tung kỹ năng mỗi vài giây (giống các linh thú hai góc màn hình trong video livestream).
 import * as G from "@galacean/engine";
+import { PET_MAX_LV, petLvMul, petEvo, petExpNeed, petExpToMax, petFeedPlan, petGainExp, PET_EVO } from "./data.js";
+export { PET_MAX_LV, petLvMul, petEvo, petExpNeed, petExpToMax, petFeedPlan, petGainExp, PET_EVO };
 export const PETS = [
   { id: "bachhac", name: "Bạch Hạc Tiên", kind: "bird", c1: "#f4f4f0", c2: "#1a1a1a", c3: "#e8200e", crane: true, skill: "Tiên Hạc Hồi Xuân", sk: "heal", buff: { hp: 0.04 }, color: "#7affa0", price: ["gold", 80000], desc: "Tiên hạc núi Côn Lôn, mỗi lần vỗ cánh hồi sinh lực cho cả đội." },
   { id: "hoaho", name: "Hỏa Hồ Ly", kind: "fox", c1: "#e84e12", c2: "#ffe0c0", c3: "#ff9a1a", skill: "Hồ Hỏa Liệt Diễm", sk: "fire", buff: { atk: 0.04 }, color: "#ff7a2a", price: ["ingot", 300], desc: "Hồ ly ba đuôi, phun lửa thiêu ba kẻ địch." },
@@ -8,16 +10,22 @@ export const PETS = [
   { id: "loiung", name: "Lôi Ưng", kind: "bird", c1: "#4a5ac8", c2: "#e8e8ff", c3: "#ffe14a", skill: "Lôi Đình Kích", sk: "bolt", buff: { atk: 0.03, crit: 0.03 }, color: "#8ab8ff", price: ["ingot", 500], desc: "Chim ưng gọi sét, đánh choáng kẻ địch mạnh nhất." },
   { id: "thanhlong", name: "Thanh Long", kind: "dragon", c1: "#1a9a6a", c2: "#ffe9a0", c3: "#2ae8b0", skill: "Thanh Long Xuất Hải", sk: "nova", buff: { atk: 0.05, crit: 0.03 }, color: "#2ae8b0", price: ["ingot", 800], desc: "Rồng xanh phương Đông, quẫy đuôi chấn động toàn bộ kẻ địch." },
   { id: "chutuoc", name: "Chu Tước", kind: "bird", c1: "#e83a1a", c2: "#ff9a2a", c3: "#ffe14a", skill: "Chu Tước Phần Thiên", sk: "fire", buff: { atk: 0.06 }, color: "#ff6a2a", price: ["ingot", 650], desc: "Phượng hoàng lửa phương Nam, phun lửa thiêu ba kẻ địch." },
-  { id: "kylan", name: "Hỏa Kỳ Lân", kind: "glb", glb: "ngua", scale: 0.62, tint: [1.25, 1.0, 0.55], skill: "Kỳ Lân Giáng Thế", sk: "nova", buff: { atk: 0.06, hp: 0.06 }, color: "#ffb03a", price: ["vip", 3], desc: "Thần thú mang lửa, dẫm đất gây sát thương toàn bộ kẻ địch." }
+  { id: "kylan", name: "Hỏa Kỳ Lân", kind: "glb", glb: "ngua", scale: 0.62, tint: [1.25, 1.0, 0.55], skill: "Kỳ Lân Giáng Thế", sk: "nova", buff: { atk: 0.06, hp: 0.06 }, color: "#ffb03a", price: ["vip", 3], desc: "Thần thú mang lửa, dẫm đất gây sát thương toàn bộ kẻ địch." },
+  /* v1.9: 6 thần thú mới (tổng 13), dùng kind dựng hình sẵn có, không thêm model/tải nặng */
+  { id: "bachho", name: "Bạch Hổ", kind: "fox", c1: "#f2f2ea", c2: "#2a2a33", c3: "#ffb03a", skill: "Bạch Hổ Khiếu Thiên", sk: "nova", buff: { atk: 0.05, def: 0.04 }, color: "#e8e8d8", price: ["gold", 600000], desc: "Thánh thú phương Tây, gầm một tiếng chấn động toàn bộ kẻ địch." },
+  { id: "thachquy", name: "Thạch Quy", kind: "turtle", c1: "#6a6a72", c2: "#a89a7a", c3: "#ffd66a", skill: "Thạch Quy Trấn Sơn", sk: "shield", buff: { def: 0.08, hp: 0.02 }, color: "#b8b0a0", price: ["gold", 450000], desc: "Rùa đá ngàn năm, mai cứng như thành đồng dựng khiên cho cả đội." },
+  { id: "kimphuong", name: "Kim Phượng Hoàng", kind: "bird", c1: "#ffb03a", c2: "#ff6ad0", c3: "#ffe14a", skill: "Phượng Vũ Hồi Sinh", sk: "heal", buff: { hp: 0.05, crit: 0.02 }, color: "#ffd66a", price: ["ingot", 900], desc: "Phượng hoàng vàng, mỗi lần vỗ cánh hồi sinh lực cho cả đội." },
+  { id: "banglong", name: "Băng Long", kind: "dragon", c1: "#4a9ae8", c2: "#e8f6ff", c3: "#8ae8ff", skill: "Băng Long Phá Thiên", sk: "bolt", buff: { atk: 0.05, hp: 0.03 }, color: "#8ae8ff", price: ["ingot", 1000], desc: "Rồng băng phương Bắc, gọi sét băng đánh choáng kẻ địch mạnh nhất." },
+  { id: "thienmabach", name: "Thiên Mã", kind: "glb", glb: "ngua", scale: 0.66, tint: [1.15, 1.15, 1.3], skill: "Thiên Mã Hộ Thể", sk: "shield", buff: { hp: 0.05, def: 0.03 }, color: "#c8e8ff", price: ["gold", 900000], desc: "Ngựa trời trắng xanh, hí vang dựng khiên tăng phòng thủ cho cả đội." },
+  { id: "haclong", name: "Hắc Long", kind: "dragon", c1: "#2a2438", c2: "#6a5a8a", c3: "#c46cff", skill: "Hắc Long Diệt Thế", sk: "nova", buff: { atk: 0.07, crit: 0.02 }, color: "#c46cff", price: ["vip", 5], desc: "Rồng đen vực sâu, quẫy đuôi chấn động toàn bộ kẻ địch." }
 ];
 export const PET = Object.fromEntries(PETS.map((p) => [p.id, p]));
-export const petLvMul = (lv = 1) => 1 + 0.08 * (lv - 1);
 const hexA = (h, k = 1) => { if (h.length === 4) h = "#" + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
   const n = parseInt(h.slice(1, 7), 16), g = (v) => Math.pow(v / 255, 2.2) * k; // sRGB -> tuyen tinh, tranh mau bi rua nhat
   return [g(n >> 16), g((n >> 8) & 255), g(n & 255), 1]; };
 
 /** dựng thần thú dưới entity cha; trả về {e, update(dt, moving), act()} — act() là động tác tung kỹ năng */
-export function buildPet(w, parent, def) {
+export function buildPet(w, parent, def, lv = 1) { const evo = petEvo(lv);
   const E = w.engine, root = parent.createChild("Pet:" + def.id), body = root.createChild("b");
   const mat = (c, r = 0.6, em) => { const m = new G.PBRMaterial(E); m.baseColor.set(...hexA(c)); m.roughness = r; m.metallic = 0; if (em) { m.emissiveColor.set(...hexA(em, 0.6)); } return m; };
   const M = { sph: G.PrimitiveMesh.createSphere(E, 0.5, 14), cone: G.PrimitiveMesh.createCone(E, 0.5, 1, 14), cyl: G.PrimitiveMesh.createCylinder(E, 0.5, 0.5, 1, 10), cap: G.PrimitiveMesh.createCapsule(E, 0.5, 1, 10), box: G.PrimitiveMesh.createCuboid(E, 1, 1, 1) };
@@ -79,14 +87,24 @@ export function buildPet(w, parent, def) {
     for (const c of w.res[def.glb].animations || []) { const st = an?.findAnimatorState(c.name); if (st) st.wrapMode = /Idle|Walk|Run/.test(c.name) ? G.WrapMode.Loop : G.WrapMode.Once; }
     upd = (dt, mv) => { if (act > 0) play("Combo5_CuongNo"); else play(mv ? "Run" : "Idle"); };
   } else upd = () => {};
-  // vòng sáng dưới chân
+  // vòng sáng dưới chân; v1.9 tiến hóa: thêm vòng hào quang theo mốc 50/100/150/200 (màu riêng, to dần, hạt sáng bay quanh) + thân to dần
   const ring = part(root, "cyl", mat(def.color || "#fff", 0.2, def.color || "#fff"), 0, 0.01, 0, 0.9, 0.01, 0.9); ring.getComponent(G.MeshRenderer).castShadows = false;
-  return { e: root, def, update(dt, mv) { act = Math.max(0, act - dt); upd(dt, mv); const s = 0.9 + Math.sin(performance.now() / 300) * 0.06; ring.transform.setScale(s, 0.01, s); }, act() { act = 1.2; } };
+  const rings = [], orbs = [];
+  if (evo.tier > 0) { const em = mat(evo.color, 0.15, evo.color);
+    for (let i = 0; i < evo.tier; i++) { const r = root.createChild("evoRing"), rr = r.addComponent(G.MeshRenderer);
+      rr.mesh = G.PrimitiveMesh.createTorus(E, 0.52 + i * 0.11, 0.022, 24, 8); rr.setMaterial(em); rr.castShadows = false;
+      r.transform.setPosition(0, 0.04 + i * 0.05, 0); r.transform.setRotation(90, 0, 0); rings.push(r); }
+    for (let i = 0; i < evo.tier + 2; i++) { const o = part(root, "sph", em, 0, 0.8, 0, 0.09, 0.09, 0.09); o.getComponent(G.MeshRenderer).castShadows = false; orbs.push(o); }
+    const ks = 1 + evo.tier * 0.04; body.transform.setScale(ks, ks, ks); }
+  return { e: root, def, evo, update(dt, mv) { act = Math.max(0, act - dt); upd(dt, mv); const now = performance.now() / 300, s = 0.9 + Math.sin(now) * 0.06; ring.transform.setScale(s, 0.01, s);
+      rings.forEach((r, i) => { const rs = 1 + Math.sin(now * 1.4 + i) * 0.05; r.transform.setScale(rs, rs, 1); });
+      orbs.forEach((o, i) => { const a = now * 0.9 + i * 6.283 / orbs.length; o.transform.setPosition(Math.cos(a) * 0.62, 0.75 + Math.sin(now * 2 + i * 1.7) * 0.16, Math.sin(a) * 0.62); }); },
+    act() { act = 1.2; } };
 }
 
 /** cho pet đi theo actor (thành chính) */
-export function petFollow(w, actor, def) {
-  const holder = w.scene.getRootEntity().createChild("PetHolder"); const P = buildPet(w, holder, def); let x = actor.x - 1, z = actor.z - 1, yaw = 0;
+export function petFollow(w, actor, def, lv = 1) {
+  const holder = w.scene.getRootEntity().createChild("PetHolder"); const P = buildPet(w, holder, def, lv); let x = actor.x - 1, z = actor.z - 1, yaw = 0;
   holder.transform.setPosition(x, actor.y || 0, z);
   return (dt) => { const tx = actor.x - Math.sin(actor.e.transform.rotation.y / 57.3) * 1.3 + 0.8, tz = actor.z - Math.cos(actor.e.transform.rotation.y / 57.3) * 1.3; const d = Math.hypot(tx - x, tz - z), mv = d > 0.25;
     if (mv) { const k = Math.min(1, dt * 4); x += (tx - x) * k; z += (tz - z) * k; yaw = Math.atan2(tx - x, tz - z) * 57.3; } holder.transform.setPosition(x, actor.y || 0, z); holder.transform.setRotation(0, yaw, 0); P.update(dt, mv); };

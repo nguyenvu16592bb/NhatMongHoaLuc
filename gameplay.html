@@ -106,7 +106,7 @@ async function fight(li, si) {
   if (!S.team.filter(Boolean).length) return toast("Đội hình trống — vào Đội hình để xếp đệ tử");
   if (stamina() < 1) return paper(`<div class="center">Không đủ thể lực ⚡. Dùng <b>Gà quay</b> trong Túi nải hoặc nhận ở Sự kiện › Thể lực.</div>`);
   useStamina(1); save(); clearGuide();
-  const sg = makeLocStage(li, si); await ensureWorld([...[...S.team.filter(Boolean), ...reserveIds(S)].map((id) => HERO[id].model), ...sg.foes.map((f) => f.model), ...(S.pet === "kylan" ? ["ngua"] : [])]); $("#bwrap").style.display = "block"; $("#stages").style.display = "none";
+  const sg = makeLocStage(li, si); await ensureWorld([...[...S.team.filter(Boolean), ...reserveIds(S)].map((id) => HERO[id].model), ...sg.foes.map((f) => f.model), ...((S.pet === "kylan" || S.pet === "thienmabach") ? ["ngua"] : [])]); $("#bwrap").style.display = "block"; $("#stages").style.display = "none";
   (sg.scene === "forest" ? M.CM.buildForest : M.CM.buildCourtyard)(W, {}); W.engine.canvas.resizeByClientSize(W.dpr); M.HM.battleCamera(W, sg.scene);
   B?.clear(); B = new M.BM.Battle(W, {}); H.bind(B, C.name, sg.name);
   const allies = S.team.map((id, slot) => (id && id !== "leader" ? { ...heroStats(id), slot, vfx: HERO[id].sect } : null)).filter(Boolean);

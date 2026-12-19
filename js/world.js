@@ -291,11 +291,14 @@ export class World {
     if (!tgt || tgt.dead) return 0;
     if (tgt.buffs.vodich && tgt.buffs.vodich.invuln > 0) { this.floatText(tgt, "Vô địch", "#fff0a0"); return 0; }
     let dmg, crit = false;
-    if (!opt.fixed && tgt.dodge && Math.random() < tgt.dodge) { this.floatText(tgt, "Né", "#bfe8ff", false, "miss"); this.emit?.("dodge", src, tgt); return 0; }
+    const effDodge = (tgt.dodge || 0) * (1 - Math.min(0.8, src?.accuracy || 0)); // v2.0 chính xác giảm né địch
+    if (!opt.fixed && effDodge && Math.random() < effDodge) { this.floatText(tgt, "Né", "#bfe8ff", false, "miss"); this.emit?.("dodge", src, tgt); return 0; }
     if (opt.fixed) dmg = opt.fixed; else {
-      const atk = src.stat("atk"), def = tgt.stat("def"); crit = Math.random() < src.stat("crit") + (src.buffs.tangtoc?.crit || 0);
-      // v1.5 thang damage lớn: hệ số cấp lớn hơn, thủ đỡ ít hơn, kháng giảm trực tiếp
-      dmg = atk * mult * (200 + src.lv * 30) / (200 + src.lv * 30 + def * 1.5) * (1 - Math.min(0.45, tgt.resist || 0)) * rand(0.92, 1.08) * (crit ? 1.8 : 1);
+      const atk = src.stat("atk"), def = tgt.stat("def") * (1 - Math.min(0.7, src.armorPen || 0)); // v2.0 phá giáp
+      crit = Math.random() < Math.max(0, src.stat("crit") + (src.buffs.tangtoc?.crit || 0) - (tgt.critResist || 0)); // kháng bạo
+      dmg = atk * mult * (200 + src.lv * 30) / (200 + src.lv * 30 + def * 1.5) * (1 - Math.min(0.45, tgt.resist || 0)) * rand(0.92, 1.08)
+        * (crit ? 1.8 + (src.critDmg || 0) : 1) * (1 - Math.min(0.6, tgt.dmgReduce || 0))
+        * (tgt.boss ? 1 + (src.bossDmg || 0) : 1) * (opt.aoe ? 1 + (src.aoeDmg || 0) : 1);
       const hm = heMul(src.he, tgt.he); dmg *= hm; // v1.7 ngũ hành khắc chế +15% / bị khắc -10%
       if (hm > 1 && src && this.t - (src._khacT || -9) > 4) { src._khacT = this.t; this.floatText(tgt, `${src.he} khắc ${tgt.he}!`, "#ffe14a"); }
     }
@@ -307,8 +310,15 @@ export class World {
     this.floatText(tgt, fmtDmg(dmg), opt.color || (mine ? "#ff5a4a" : crit ? "#ffd23a" : "#ffffff"), crit, crit ? "crit" : mine ? "hurt" : "hit");
     const ls = (src?.lifesteal || 0) + (crit ? (src?.bkFx?.critLifesteal || 0) : 0); // v1.7 bí kíp hút máu khi bạo kích
     if (src && ls && !opt.reflected && !src.dead) { const v = Math.round(dmg * ls); if (v > 0) { src.hp = Math.min(src.maxHp, src.hp + v); this.floatText(src, "+" + fmtDmg(v), "#6aff7a", false, "heal"); } }
+    if (!opt.fixed && src && !tgt.dead && dmg > 0) { // v2.0 Băng Tâm đóng băng / Liệt Diệm thiêu đốt
+      if (src.freeze && Math.random() < src.freeze) { const dur = (tgt.boss ? 0.4 : 1) * (1 - Math.min(0.8, tgt.ctrlResist || 0));
+        if (tgt.side) tgt.stun = Math.max(tgt.stun || 0, dur); else this.addDebuff(tgt, "choang", src, dur);
+        this.floatText(tgt, "❄️ Đóng băng", "#6ad8ff"); }
+      if (src.burn) { const dotV = src.stat("atk") * src.burn;
+        if (tgt.side) { tgt.dot = Math.max(tgt.dot || 0, 3); tgt.dotV = Math.max(tgt.dotV || 0, dotV); tgt.dotSrc = src; }
+        else tgt.debuffs.bong = { t: 3, src, dot: dotV, acc: 0 }; } }
     tgt.hitFlash();
-    const refl = (tgt.buffs.phandon?.reflect || 0) + (tgt.bkFx?.reflect || 0) + (tgt.buffs.b_guard?.reflect || 0);
+    const refl = (tgt.buffs.phandon?.reflect || 0) + (tgt.bkFx?.reflect || 0) + (tgt.buffs.b_guard?.reflect || 0) + (tgt.reflect || 0);
     if (refl && src && !src.dead && !opt.reflected) this.damage(tgt, src, 0, { fixed: Math.round(dmg * refl), reflected: true, color: "#ff7ab0" });
     if (tgt.team === "m" && !tgt.target && src) tgt.target = src;
     if (tgt.hp <= 0) this.kill(tgt, src); else if (!opt.noFx && tgt.mdef?.anims.hit && tgt.state !== "attack" && Math.random() < 0.35 && tgt.lock <= 0) { tgt.play("hit", { speed: 1.6, force: true }); tgt.lock = 0.35; }
@@ -322,11 +332,11 @@ export class World {
     this.emit("death", a, by);
     if (a.team === "m") this.after(2.4, () => this.remove(a));
   }
-  heal(a, n) { if (a.dead) return; const v = Math.round(Math.min(n, a.maxHp - a.hp)); a.hp += v; if (v > 0) { this.floatText(a, "+" + v.toLocaleString("vi-VN"), "#5ff08a", false, "heal"); this.emit("heal", a, v); } }
+  heal(a, n) { if (a.dead) return; n *= 1 + (a.healEff || 0); const v = Math.round(Math.min(n, a.maxHp - a.hp)); a.hp += v; if (v > 0) { this.floatText(a, "+" + v.toLocaleString("vi-VN"), "#5ff08a", false, "heal"); this.emit("heal", a, v); } }
   addDebuff(a, id, src, dur = 4) {
     if (!id || a.dead) return; const old = a.debuffs[id]; old?.fx?.stop?.();
     const b = { t: dur, src }; if (id === "trungdoc" || id === "bong") b.dot = Math.round(src.stat("atk") * 0.25);
-    if (id === "choang" && a.boss) b.t = dur * 0.4;
+    if (id === "choang") b.t = dur * (a.boss ? 0.4 : 1) * (1 - Math.min(0.8, a.ctrlResist || 0));
     try { b.fx = this.vfx.status(id, a.e, { loop: true, height: a.h + 0.2 }); } catch {}
     a.debuffs[id] = b;
   }

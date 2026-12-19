@@ -90,7 +90,7 @@ function draw() {
       <div class="row2 mt"><button class="btn red" id="bossFight" ${dayN >= 3 || dmg >= hpMax ? "disabled" : ""}>${dmg >= hpMax ? "Boss đã hạ tuần này" : "⚔️ Đánh boss bang"}</button></div></div>
       <div class="card"><h3>🎁 Mốc sát thương toàn bang</h3>
       ${BOSS_STAGES.map((f) => { const got = W.bang.boss.got.includes(f), ok = dmg >= hpMax * f;
-        const rw = { gold: Math.round(60000 * f * (1 + C.lv / 50)), items: f >= 1 ? [["ruongbaovat", 1], ["tantrang2", 4]] : f >= 0.75 ? [["ruongvang", 2]] : [["stone", 10]] };
+        const rw = { gold: Math.round(60000 * f * (1 + C.lv / 50)), items: f >= 1 ? [["ruongbaovat", 1], ["tantrang2", 4], ["thantinh", 2], ...(C.lv >= 40 ? [["ruong_sr", 1]] : [])] : f >= 0.75 ? [["ruongvang", 2]] : [["stone", 10]] };
         return `<div class="row2" style="padding:3px 0"><span class="grow">Gây ${f * 100}% máu boss — ${rewardText(rw)}</span>
         <button class="btn sm" data-bossmile="${f}" ${got || !ok ? "disabled" : ""}>${got ? "Đã nhận" : ok ? "Nhận" : pct + "%"}</button></div>`; }).join("")}</div>`;
   } else {
@@ -124,7 +124,7 @@ function draw() {
   el.querySelectorAll("[data-bossmile]").forEach((b) => (b.onclick = async () => { const f = +b.dataset.bossmile;
     const dmg = Math.min(bossHpMax(), W.bang.boss.dmg + bossSimDmg());
     if (W.bang.boss.got.includes(f) || dmg < bossHpMax() * f) return; W.bang.boss.got.push(f);
-    const rw = { gold: Math.round(60000 * f * (1 + C.lv / 50)), items: f >= 1 ? [["ruongbaovat", 1], ["tantrang2", 4]] : f >= 0.75 ? [["ruongvang", 2]] : [["stone", 10]] };
+    const rw = { gold: Math.round(60000 * f * (1 + C.lv / 50)), items: f >= 1 ? [["ruongbaovat", 1], ["tantrang2", 4], ["thantinh", 2], ...(C.lv >= 40 ? [["ruong_sr", 1]] : [])] : f >= 0.75 ? [["ruongvang", 2]] : [["stone", 10]] };
     const gg = grant(rw); save(); refreshTop(); await rewardPopup(gg.lines, "Mốc boss bang " + f * 100 + "%"); draw(); }));
   on("#fight", fightBang);
   on("#bossFight", fightBoss);

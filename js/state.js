@@ -1,5 +1,5 @@
 // Lưu trữ người chơi (localStorage) + công thức chỉ số. Dùng chung mọi trang.
-import { rankAtLv as rankAtLvS, BK, BIKIP, bkStat, bkExpNeed, bkCap, bkBreakCost, bkSlotLv, bkDecompose, rollBkRank, RANKS, skHeroMul, skHeroCost, SK_HERO_MAX, eqLvFactor, eqLvCost, EQ_MAX_LV, EQ_RANK_NEED, eqRankCost, eqTier, EQ_NAMES, SLOT, TITLES, MOUNT_BUFF, PET_BUFF, petLvMul, petEvo, SECT, ITEMS, makeEquip, expNeed, MAX_LV, QUALITY, MAIN_QUESTS, DAILY_QUESTS, GUILD_SKILLS, VIP, VIP_MAX, vipPerksAt, LEVEL_REWARDS, SPAWN, HERO, HEROES, HQ, ROLES, FATES, RECRUIT, STAMINA_MAX, STAMINA_REGEN_MIN, heroUpCost, starCost, SECT_LEADER, LOCATIONS, EQ_SET, recruitPoolAt, RECRUIT_COST, RECRUIT_PITY, recruitEventSect, recruitStartLv, VISIT_MASTERS, VISIT_TIERS, visitTierAt, VISIT_STREAK, heroStatsAt, heroBaseStats, HERO_VARIANTS, rollVariant, equipBonus, ensureEquip, rollSubLines, SUBLINE_N, gemHoleOpen, gemId, SELL_EQUIP, bkFxVal, ultPathApply, skillUpCost, SKILL_KIT, SKILL_MAX, HE_LIST, enhanceCost, aoeInfo, buffInfo, skillUpCostV18, AOE_LEARN_KNB, AOE_TIER2_KNB } from "./data.js";
+import { rankAtLv as rankAtLvS, BK, BIKIP, bkStat, bkExpNeed, bkCap, bkBreakCost, bkSlotLv, bkDecompose, rollBkRank, RANKS, skHeroMul, skHeroCost, SK_HERO_MAX, eqLvFactor, eqLvCost, EQ_MAX_LV, EQ_RANK_NEED, eqRankCost, eqTier, EQ_NAMES, SLOT, TITLES, MOUNT_BUFF, PET_BUFF, petLvMul, petEvo, SECT, ITEMS, makeEquip, expNeed, MAX_LV, QUALITY, MAIN_QUESTS, DAILY_QUESTS, GUILD_SKILLS, VIP, VIP_MAX, vipPerksAt, LEVEL_REWARDS, SPAWN, HERO, HEROES, HQ, ROLES, FATES, RECRUIT, STAMINA_MAX, STAMINA_REGEN_MIN, heroUpCost, starCost, SECT_LEADER, LOCATIONS, EQ_SET, recruitPoolAt, RECRUIT_COST, RECRUIT_PITY, recruitEventSect, recruitStartLv, VISIT_MASTERS, VISIT_TIERS, visitTierAt, VISIT_STREAK, heroStatsAt, heroBaseStats, HERO_VARIANTS, rollVariant, equipBonus, ensureEquip, rollSubLines, SUBLINE_N, gemHoleOpen, gemId, SELL_EQUIP, bkFxVal, ultPathApply, skillUpCost, SKILL_KIT, SKILL_MAX, HE_LIST, enhanceCost, aoeInfo, buffInfo, skillUpCostV18, AOE_LEARN_KNB, AOE_TIER2_KNB, equipNameOf, equipLine, EQ_LINES, GEM_KINDS, gemKindId, rollEquipQ, rollSubLine, heroQ, heroLine, HERO_LINES, HERO_RANKUP, RECRUIT_HK, staminaMaxAt, staminaRegenMin, STA_BUY, STA_FREE_SLOTS, staFreeAmount, LEVEL_REWARDS_V20, SIGN30, ACT_MILESTONES, GIFT_BOX_Q } from "./data.js";
 
 const KEY = "mvl_save_v1";
 let S = null;
@@ -54,7 +54,7 @@ export function load() {
   S.visit.aff ||= {}; S.visit.todayIds ||= []; S.visit.streakGot ||= [];
   if (S.visit.day !== today()) { S.visit.day = today(); S.visit.used = 0; S.visit.todayIds = []; }
   S.vipByLv = Math.max(S.vipByLv || 0, ...LEVEL_REWARDS.filter(([lv, r]) => r.vip && S.lvGot.includes(lv)).map(([, r]) => r.vip), 0);
-  if (S.stamina && S.stamina.v > staminaMax(S)) S.stamina.v = staminaMax(S);
+  if (S.stamina && S.stamina.v > staminaMax(S)) { S.staminaReserve = Math.min(9999, (S.staminaReserve || 0) + S.stamina.v - staminaMax(S)); S.stamina.v = staminaMax(S); } // tràn vào dự trữ, không cắt mất
   // v1.7 migration nhẹ: món cũ tự có hệ ngũ hành/dòng phụ/lỗ đá; đệ tử đệm ô bí kíp 4 + hướng tuyệt kỹ
   S.cnt ||= {}; S.sectBuffLv = Math.max(1, Math.min(200, S.sectBuffLv || 1)); // v1.8 buff đặc trưng phái
   for (const it of [...(S.bag || []), ...(S.warehouse || []), ...Object.values(S.equip || {}),
@@ -79,25 +79,27 @@ export function newChar(name, sect) {
 
 /* -------------------------------------------------- chỉ số */
 /** cộng dồn thưởng bộ trang bị từ danh sách món đang mặc */
-export function setBonus(items) { return equipBonus(items); }
+export function setBonus(items, wearerSect = null) { return equipBonus(items, wearerSect); }
 export function stats(s = load()) {
   const c = s.char, d = SECT[c.sect], L = c.lv - 1;
   const late = 1 + Math.max(0, c.lv - 40) / 160 * 4.2; // v1.5 thang damage lớn cuối game
   const o = { hp: d.base.hp + d.grow.hp * L * late * 3.2, mp: d.base.mp + d.grow.mp * L * late, atk: d.base.atk + d.grow.atk * L * late * 3.4, def: d.base.def + d.grow.def * L * late * 2.6, crit: d.base.crit, speed: 5.2, range: d.range };
   for (const it of Object.values(s.equip)) { if (!it) continue; const k = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) o[a] += v * k; }
-  const sb = setBonus(Object.values(s.equip)); o.atk *= 1 + sb.atk; o.hp *= 1 + sb.hp; o.def *= 1 + sb.def; o.crit += sb.crit;
+  const sb = setBonus(Object.values(s.equip), c.sect); o.atk *= 1 + sb.atk; o.hp *= 1 + sb.hp; o.def *= 1 + sb.def; o.crit += sb.crit;
   o.dodge = Math.min(0.6, sb.dodge || 0); o.lifesteal = Math.min(0.5, sb.lifesteal || 0); o.eqBonus = sb;
+  o.speed *= 1 + (sb.spd || 0) / 500;
+  for (const k of ["armorPen","critResist","critDmg","accuracy","ctrlResist","cdr","aoeDmg","buffEff","rageDrain","reflect","bossDmg","dmgReduce","rageGain","healEff","freeze","burn"]) o[k] = sb[k] || 0;
   if (s.guild) for (const g of GUILD_SKILLS) o[g.id] *= 1 + g.per * (s.guildSkills[g.id] || 0);
   const vb = vipPerks(s).statBonus; o.atk *= 1 + vb; o.hp *= 1 + vb;
   o.hp = Math.round(o.hp); o.mp = Math.round(o.mp); o.atk = Math.round(o.atk); o.def = Math.round(o.def); o.crit = Math.min(0.75, o.crit);
   return o;
 }
 export function padSkills(s) { s.skills = Array.from({ length: 9 }, (_, i) => s.skills?.[i] || 1); return s; }
-export const power = (s = load()) => { const o = stats(s); return Math.round(o.hp * 0.6 + o.mp * 0.2 + o.atk * 9 + o.def * 7 + o.crit * 3000 + s.skills.reduce((a, b) => a + b, 0) * 120); };
+export const power = (s = load()) => { const o = stats(s), b = o.eqBonus || {}; return Math.round(o.hp * 0.6 + o.mp * 0.2 + o.atk * 9 + o.def * 7 + o.crit * 3000 + ((b.armorPen||0)+(b.critDmg||0)+(b.bossDmg||0)+(b.dmgReduce||0)) * 60000 + s.skills.reduce((a, x) => a + x, 0) * 120); };
 /** VIP: cao hơn trong hai đường — tích lũy tiêu KNB (VIP1–5 như cũ) và mốc thăng cấp (VIP1 cấp 4 → VIP15 cấp 200) */
 export const vipLv = (s = load()) => Math.max(VIP.reduce((v, need, i) => ((s.vipSpent || 0) >= need ? i : v), 0), Math.min(VIP_MAX, s.vipByLv || 0));
 export const vipPerks = (s = load()) => vipPerksAt(vipLv(s));
-export function staminaMax(s = load()) { return vipPerks(s).staminaMax; }
+export function staminaMax(s = load()) { return staminaMaxAt(s.char?.lv || 1, vipLv(s)); } // v2.0 trần theo cấp + VIP
 /** sức chứa túi = nền VIP (60→90) + ô mở thêm bằng bạc/KNB, trần tổng 300 ô */
 export const BAG_CAP = 300, BAG_STEP = 10;
 export const bagMax = (s = load()) => Math.min(BAG_CAP, vipPerks(s).bagMax + (s.bagExtra || 0));
@@ -298,10 +300,10 @@ export function grant(r = {}) {
   if (r.ingot) { s.char.ingot += r.ingot; lines.push(`🔶 ${r.ingot} nguyên bảo`); }
   for (const [id, n] of r.items || []) { const p = addItem(id, n); lines.push(`${ITEMS[id].icon} ${ITEMS[id].name} ×${n}${overflowNote(p)}`); }
   for (const b of r.bk || []) { const it = addBikip(b.id, b.r); if (it) lines.push(`<span style="color:${RANKS[BK[it.id].r].color}">${BK[it.id].icon} Bí kíp ${BK[it.id].name} [${RANKS[BK[it.id].r].name}]</span>`); }
-  if (r.equip) { const it = makeEquip(r.equip[0], s.char.lv, r.equip[1]); const w = addEquip(it);
+  if (r.equip) { const it = makeEquip(r.equip[0], s.char.lv, r.equip[1], r.equipOpt || {}); const w = addEquip(it);
     lines.push(`<span style="color:${QUALITY[it.q].color}">${it.name}</span>${w === "warehouse" ? " 🏬(túi đầy → kho phụ)" : w === "mail" ? " 📦(túi+kho đầy → thư tạm)" : ""}`); }
   if (r.exp) { up = addExp(r.exp); lines.push(`✨ ${r.exp.toLocaleString("vi-VN")} kinh nghiệm`); }
-  if (r.stamina) { stamina(); s.stamina.v = Math.min(99, s.stamina.v + r.stamina); lines.push(`⚡ ${r.stamina} thể lực`); }
+  if (r.stamina) { const a = addStamina(r.stamina); lines.push(`⚡ ${r.stamina} thể lực${a.over ? ` (tràn ${a.over} vào dự trữ)` : ""}`); }
   if (r.shards) { const ids = Object.keys(s.heroes || {}); if (ids.length) { const id = ids[Math.floor(Math.random() * ids.length)];
     s.heroes[id].shards = (s.heroes[id].shards || 0) + r.shards; lines.push(`🎴 +${r.shards} mảnh ${HERO[id].name}`); } }
   return { lines, up };
@@ -359,37 +361,107 @@ export function initHeroes() {
   if (!s.camp) s.camp = { ch: 1, st: 1, stars: {} }; if (!s.stamina) s.stamina = { v: STAMINA_MAX, t: Date.now() };
 }
 export function stamina() {
-  const s = load(), st = s.stamina, per = STAMINA_REGEN_MIN * 60000, max = staminaMax(s);
+  const s = load(); s.stamina ||= { v: staminaMax(s), t: Date.now() }; const st = s.stamina;
+  const per = staminaRegenMin(s.char?.lv || 1, vipLv(s)) * 60000, max = staminaMax(s);
   if (st.v < max) { const n = Math.floor((Date.now() - st.t) / per); if (n > 0) { st.v = Math.min(max, st.v + n); st.t += n * per; } } else st.t = Date.now();
   return st.v;
 }
-export function useStamina(n) { stamina(); const s = load(); if (s.stamina.v < n) return false; if (s.stamina.v >= staminaMax(s)) s.stamina.t = Date.now(); s.stamina.v -= n; return true; }
+/** nhận thể lực: đầy trần thì phần thừa vào dự trữ (không mất) */
+export function addStamina(n) { const s = load(); stamina(); const max = staminaMax(s);
+  const room = Math.max(0, max - s.stamina.v), put = Math.min(room, n), over = n - put;
+  s.stamina.v += put; if (over > 0) s.staminaReserve = Math.min(9999, (s.staminaReserve || 0) + over);
+  return { v: s.stamina.v, max, reserve: s.staminaReserve || 0, over }; }
+export const staminaTotal = (s = load()) => stamina() + (s.staminaReserve || 0);
+export function useStamina(n) { const s = load(); if (staminaTotal(s) < n) return false;
+  if (s.stamina.v >= staminaMax(s)) s.stamina.t = Date.now();
+  const fromMain = Math.min(s.stamina.v, n); s.stamina.v -= fromMain;
+  if (n > fromMain) s.staminaReserve = Math.max(0, (s.staminaReserve || 0) - (n - fromMain));
+  return true; }
+/** thông tin thể lực cho UI: hiện tại/trần/dự trữ/phút hồi 1 điểm/thời gian hồi đầy */
+export function staminaInfo(s = load()) { const v = stamina(), max = staminaMax(s);
+  const perMin = staminaRegenMin(s.char?.lv || 1, vipLv(s));
+  return { v, max, reserve: s.staminaReserve || 0, perMin, fullMin: Math.max(0, Math.ceil((max - v) * perMin)),
+    nearFull: v >= max * 0.9 }; }
+/** mua thể lực bằng KNB: +60/lượt, giá tăng dần theo lượt trong ngày */
+export function buyStamina() { const s = load(), day = today();
+  s.staBuy = s.staBuy?.day === day ? s.staBuy : { day, n: 0 };
+  const maxBuy = STA_BUY.prices.length + Math.floor(vipLv(s) / 5);
+  if (s.staBuy.n >= maxBuy) return { err: "max", n: s.staBuy.n, maxBuy };
+  const price = STA_BUY.prices[Math.min(s.staBuy.n, STA_BUY.prices.length - 1)];
+  if (s.char.ingot < price) return { err: "knb", price, n: s.staBuy.n, maxBuy };
+  addIngot(-price); s.staBuy.n++; const r = addStamina(STA_BUY.amount);
+  return { ok: true, price, n: s.staBuy.n, maxBuy, nextPrice: s.staBuy.n < maxBuy ? STA_BUY.prices[Math.min(s.staBuy.n, STA_BUY.prices.length - 1)] : null, ...r }; }
+export const staBuyInfo = (s = load()) => { const day = today(), n = s.staBuy?.day === day ? s.staBuy.n : 0;
+  const maxBuy = STA_BUY.prices.length + Math.floor(vipLv(s) / 5);
+  return { n, maxBuy, price: n < maxBuy ? STA_BUY.prices[Math.min(n, STA_BUY.prices.length - 1)] : null, amount: STA_BUY.amount }; };
+/** nhận thể lực miễn phí mốc giờ sáng/trưa/tối (giờ thật; hour truyền vào để kiểm chứng) */
+export function claimFreeStamina(slot, hour = new Date().getHours()) { const s = load(), day = today(), sl = STA_FREE_SLOTS[slot];
+  if (!sl) return { err: "slot" };
+  s.staFree = s.staFree?.day === day ? s.staFree : { day, got: [] };
+  if (s.staFree.got.includes(slot)) return { err: "got", slot };
+  if (hour < sl.from || hour >= sl.to) return { err: "hour", slot, from: sl.from, to: sl.to };
+  s.staFree.got.push(slot); const amt = staFreeAmount(s.char.lv); const r = addStamina(amt);
+  return { ok: true, slot, amount: amt, ...r }; }
+/** bạn bè/bang tặng thể lực 1 lần/ngày (mô phỏng local, ghi rõ trong UI) */
+export function claimGiftStamina() { const s = load(), day = today();
+  if (s.staGiftDay === day) return { err: "got" };
+  s.staGiftDay = day; const amt = 20 + Math.floor(Math.min(200, s.char.lv) / 20); const r = addStamina(amt);
+  return { ok: true, amount: amt, ...r }; }
 const inTeam = (id) => (load().team || []).includes(id);
 export function fatesOf(id, team = load().team) { return FATES.filter((f) => (f.a === id || f.b === id) && team.includes(f.a) && team.includes(f.b)); }
 /** chỉ số chiến đấu của 1 đệ tử (hoặc "leader" = chưởng môn) */
 export function heroStats(id, team = load().team) {
   const s = load();
-  if (id === "leader") { const o = stats(); return { id, name: s.char.name, sect: s.char.sect, lv: s.char.lv, hp: Math.round(o.hp * 1.6), atk: o.atk, def: o.def, spd: 100, crit: o.crit, q: 3, role: "dps", model: "hero", melee: SECT[s.char.sect].range < 4, he: SECT[s.char.sect].he, dodge: o.dodge || 0, lifesteal: o.lifesteal || 0, eqBonus: o.eqBonus, bkFx: {}, skill: { name: SECT[s.char.sect].skills[3], kind: "all", mult: 1.3 + 0.05 * (s.skills[3] - 1) }, leader: true }; }
-  const h = HERO[id], my = s.heroes[id], lv = my.lv, base = heroStatsAt(h, lv, my.star, my.var || 0); // v1.5 chỉ số riêng theo hạng/vai trò/phái/biến thể
+  if (id === "leader") { const o = stats(); return { id, name: s.char.name, sect: s.char.sect, lv: s.char.lv, hp: Math.round(o.hp * 1.6), atk: o.atk, def: o.def, spd: Math.round(100 + (o.eqBonus?.spd || 0)), crit: o.crit, q: 3, role: "dps", model: "hero", melee: SECT[s.char.sect].range < 4, he: SECT[s.char.sect].he, dodge: o.dodge || 0, lifesteal: o.lifesteal || 0, eqBonus: o.eqBonus,
+      armorPen:o.armorPen,critResist:o.critResist,critDmg:o.critDmg,accuracy:o.accuracy,ctrlResist:o.ctrlResist,cdr:o.cdr,aoeDmg:o.aoeDmg,buffEff:o.buffEff,rageDrain:o.rageDrain,reflect:o.reflect,bossDmg:o.bossDmg,dmgReduce:o.dmgReduce,rageGain:o.rageGain,healEff:o.healEff,freeze:o.freeze,burn:o.burn, bkFx: {}, skill: { name: SECT[s.char.sect].skills[3], kind: "all", mult: 1.3 + 0.05 * (s.skills[3] - 1) }, leader: true }; }
+  const h = HERO[id], my = s.heroes[id], lv = my.lv, hq = heroQ(h, my), hline = heroLine(h, my), base = heroStatsAt(h, lv, my.star, my.var || 0, hq);
   const fate = fatesOf(id, team).length * 0.15;
   const cb = titleCollectBuff(s), tb0 = TITLES.find((t) => t.id === s.title)?.buff || {}, mb = MOUNT_BUFF[s.ride] || {}, pb0 = PET_BUFF[s.pet] || {}, pk = petLvMul(s.pets?.[s.pet]?.lv || 1), pe = petEvo(s.pets?.[s.pet]?.lv || 1), tb = { atk: (tb0.atk || 0) + cb + (mb.atk || 0) + (pb0.atk || 0) * pk + pe.team, hp: (tb0.hp || 0) + cb + (mb.hp || 0) + (pb0.hp || 0) * pk + pe.team, def: (tb0.def || 0) + (pb0.def || 0) * pk + pe.team, crit: (pb0.crit || 0) * pk + pe.team / 2 }, bd = 1 + 0.02 * (my.bd || 0);
   const eqs = { atk: 0, hp: 0, def: 0, crit: 0 }; for (const it of Object.values(my.eq || {})) { const pk = 1 + 0.08 * (it.plus || 0); for (const [a, v] of Object.entries(it.stats)) eqs[a] = (eqs[a] || 0) + v * pk; }
-  const sb = setBonus(Object.values(my.eq || {})); tb.atk += sb.atk; tb.hp += sb.hp; tb.def += sb.def; eqs.crit += sb.crit;
+  const sb = setBonus(Object.values(my.eq || {}), h.sect); tb.atk += sb.atk; tb.hp += sb.hp; tb.def += sb.def; eqs.crit += sb.crit;
   const bk = heroBkStats(id, s); tb.atk += bk.atk; tb.hp += bk.hp; tb.def += bk.def; eqs.crit += bk.crit;
+  /* v2.0 cộng hưởng đệ tử + trang bị cùng dòng + bonus đội theo dòng (trần Công/Máu cộng hưởng ≤ +20%) */
+  const res = { spd: 0, crit: 0, freeze: 0, burn: 0, cdr: 0, ctrlResist: 0, healEff: 0 };
+  const sameLine = Object.values(my.eq || {}).filter((it) => it && equipLine(it) === hline).length;
+  const capAdd = (k, v, cap) => { tb[k] = Math.min((tb[k] || 0) + v, (tb[k] || 0) + cap); };
+  if (hline === "hoangkim" && sameLine) { const v = Math.min(0.08, sameLine * 0.02); capAdd("atk", v, 0.2); capAdd("hp", v, 0.2); }
+  if (hline === "kimphong" && sameLine) { res.spd += Math.min(12, sameLine * 4); res.crit += Math.min(0.06, sameLine * 0.015); }
+  if (hline === "monphai") { const n = Object.values(my.eq || {}).filter((it) => it && equipLine(it) === "monphai" && it.set === h.sect).length;
+    if (n) { const v = Math.min(0.12, n * 0.03); capAdd("atk", v, 0.2); capAdd("def", v, 0.2); } }
+  if (hline === "tinanh" && sameLine) { const v = Math.min(0.06, sameLine * 0.015); capAdd("atk", v, 0.2); capAdd("hp", v, 0.2); }
+  if (hline === "huyenthiet" && sameLine) { capAdd("def", Math.min(0.12, sameLine * 0.03), 0.2); res.ctrlResist += Math.min(0.16, sameLine * 0.04); }
+  if (hline === "bangtam" && sameLine) { res.freeze += Math.min(0.08, sameLine * 0.02); res.cdr += Math.min(0.08, sameLine * 0.02); }
+  if (hline === "lietdiem" && sameLine) { res.burn += Math.min(0.10, sameLine * 0.025); capAdd("atk", Math.min(0.08, sameLine * 0.02), 0.2); }
+  if (hline === "sinhmenh" && sameLine) { res.healEff += Math.min(0.16, sameLine * 0.04); capAdd("hp", Math.min(0.08, sameLine * 0.02), 0.2); }
+  const teamIds = (team || []).filter((x) => x && x !== "leader" && s.heroes[x] && HERO[x]);
+  const lineCount = (l) => teamIds.filter((x) => heroLine(HERO[x], s.heroes[x]) === l).length;
+  const teamTxt = [];
+  const hkN = lineCount("hoangkim");
+  if (hkN >= 2) { const v = hkN >= 3 ? 0.07 : 0.04; tb.atk += v; tb.hp += v; teamTxt.push(`👑 Hoàng Kim x${hkN}: toàn đội Công/Máu +${Math.round(v * 100)}%`); }
+  if (hline === "kimphong" && lineCount("kimphong") >= 2) { res.spd += 6; res.crit += 0.03; teamTxt.push("💨 Kim Phong x2: Tốc +6, Bạo +3%"); }
+  if (hline === "monphai" && teamIds.filter((x) => HERO[x].sect === h.sect).length >= 3) { tb.atk += 0.08; tb.def += 0.08; teamTxt.push("🏯 Môn Phái: 3 đệ tử cùng phái, Công/Thủ +8%"); }
+  if (hline === "tinanh" && lineCount("tinanh") >= 2) { tb.atk += 0.03; tb.hp += 0.03; teamTxt.push("⭐ Tinh Anh x2: Công/Máu +3%"); }
+  if (hline === "huyenthiet" && lineCount("huyenthiet") >= 2) { tb.def += 0.06; teamTxt.push("🛡️ Huyền Thiết x2: Thủ +6%"); }
+  if (hline === "bangtam" && lineCount("bangtam") >= 2) { res.ctrlResist += 0.10; teamTxt.push("❄️ Băng Tâm x2: kháng khống chế +10%"); }
+  if (hline === "lietdiem" && lineCount("lietdiem") >= 2) { res.burn += 0.06; teamTxt.push("🔥 Liệt Diệm x2: thiêu đốt +6%"); }
+  if (hline === "sinhmenh" && lineCount("sinhmenh") >= 2) { res.healEff += 0.10; teamTxt.push("🌿 Sinh Mệnh x2: hồi máu +10%"); }
   if (s.stance === "cuong") { tb.atk += 0.08; tb.def -= 0.05; } else if (s.stance === "tiem") { tb.def += 0.08; tb.atk -= 0.05; }
   if ((s.buffUntil || 0) > Date.now()) tb.atk += 0.1; // Chiến Cổ Lệnh: +10% Công đệ tử khi còn hiệu lực
-  return { id, name: h.name, sect: h.sect, lv, star: my.star, q: h.q, role: h.role, model: h.model, tint: h.tint, melee: h.melee,
+  return { id, name: h.name, sect: h.sect, lv, star: my.star, q: hq, line: hline, teamTxt, role: h.role, model: h.model, tint: h.tint, melee: h.melee,
     var: my.var || 0, varName: HERO_VARIANTS[my.var || 0].name, base,
     hp: Math.round((base.hp * (1 + fate) * bd + eqs.hp) * (1 + (tb.hp || 0))),
     mp: base.mp, atk: Math.round((base.atk * (1 + fate) * bd + eqs.atk) * (1 + (tb.atk || 0))),
     def: Math.round((base.def * bd + eqs.def) * (1 + (tb.def || 0))),
-    spd: Math.round(base.spd + bk.spd + (sb.spd || 0)), crit: Math.min(0.75, base.crit + eqs.crit + (tb.crit || 0)),
+    spd: Math.round(base.spd + bk.spd + (sb.spd || 0) + res.spd), crit: Math.min(0.75, base.crit + eqs.crit + (tb.crit || 0) + res.crit),
     dodge: Math.min(0.6, base.dodge + bk.dodge + (sb.dodge || 0)),
     lifesteal: Math.min(0.5, base.lifesteal + bk.lifesteal + (sb.lifesteal || 0)), resist: base.resist, bks: (my.bks || []).filter(Boolean),
+    armorPen:sb.armorPen||0,critResist:sb.critResist||0,critDmg:sb.critDmg||0,accuracy:sb.accuracy||0,ctrlResist:(sb.ctrlResist||0)+res.ctrlResist,cdr:(sb.cdr||0)+res.cdr,
+    aoeDmg:sb.aoeDmg||0,buffEff:sb.buffEff||0,rageDrain:sb.rageDrain||0,reflect:sb.reflect||0,bossDmg:sb.bossDmg||0,dmgReduce:sb.dmgReduce||0,
+    rageGain:sb.rageGain||0,healEff:(sb.healEff||0)+res.healEff,freeze:(sb.freeze||0)+res.freeze,burn:(sb.burn||0)+res.burn,
     he: SECT[h.sect]?.he, eqBonus: sb, bkFx: heroBkFx(id, s),
-    eq: my.eq || {}, aoe: aoeInfo(h, my), buffSk: buffInfo(h, my), skill: ultPathApply({ ...h.skill, mult: h.skill.mult * skHeroMul(my.sk || 1), lv: my.sk || 1 }, my), fate, tactic: s.tactics?.[id] || "near" };
+    eq: my.eq || {}, aoe: aoeInfo(h, my), buffSk: buffInfo(h, my), skill: ultPathApply({ ...h.skill, mult: h.skill.mult * skHeroMul(my.sk || 1) * (1 + 0.08 * Math.max(0, hq - h.q)), lv: my.sk || 1 }, my), fate, tactic: s.tactics?.[id] || "near" };
 }
-export const unitPower = (u) => Math.round(u.hp * 0.5 + u.atk * 8 + u.def * 6 + u.spd * 2);
+export const unitPower = (u) => Math.round(u.hp * 0.5 + u.atk * 8 + u.def * 6 + u.spd * 2 + ((u.armorPen||0)+(u.critDmg||0)+(u.bossDmg||0)+(u.dmgReduce||0)+(u.cdr||0)) * 50000);
 export function teamPower() { const s = load(); return (s.team || []).filter(Boolean).reduce((a, id) => a + unitPower(heroStats(id)), 0); }
 /** dự bị 6 đệ tử thay người khi chết trong battle (thứ tự ô 1→6) */
 export const reserveIds = (s = load()) => (s.reserve || []).filter(Boolean);
@@ -409,7 +481,8 @@ export const reserveData = (s = load(), exclude = []) =>
   reserveIds(s).filter((id) => !exclude.includes(id)).map((id) => ({ ...heroStats(id), vfx: HERO[id].sect }));
 export function addHeroOrShards(id, shardsIfOwned = null, startLv = 1) {
   const s = load(), h = HERO[id];
-  if (!s.heroes[id]) { const v = rollVariant(); s.heroes[id] = { lv: Math.max(1, startLv), exp: 0, star: 1, shards: 0, var: v };
+  if (!s.heroes[id]) { const v = rollVariant(); s.heroes[id] = { lv: Math.max(1, startLv), exp: 0, star: 1, shards: s.heroShards?.[id] || 0, var: v };
+    if (s.heroShards) delete s.heroShards[id];
     return { new: true, lv: s.heroes[id].lv, var: v, varName: HERO_VARIANTS[v].name }; }
   const n = shardsIfOwned ?? HQ[h.q].shards; s.heroes[id].shards += n; return { shards: n };
 }
@@ -440,17 +513,23 @@ export function doRecruit(times = 1, pay = "knb") {
   if (pay === "gold" && s.char.gold < cost) return { err: `Không đủ bạc: cần ⚪ ${cost.toLocaleString("vi-VN")}, đang có ⚪ ${s.char.gold.toLocaleString("vi-VN")}` };
   if (pay === "ticket" && count("vechieumo") < cost) return { err: `Không đủ Vé Chiêu Mộ: cần ${cost}, đang có ${count("vechieumo")} (mua ở Chợ nhóm Đặc biệt)` };
   if (pay === "knb") addIngot(-cost); else if (pay === "gold") addGold(-cost); else useItem("vechieumo", cost);
-  s.rec = { day: "", free1: 0, t2: 0, t3: 0, total: 0, pityS: 0, pitySS: 0, ...(s.rec || {}) };
+  s.rec = { day: "", free1: 0, t2: 0, t3: 0, total: 0, pityS: 0, pitySS: 0, pitySR: 0, pitySRp: 0, pitySSS: 0, ...(s.rec || {}) };
   const pool = recruitPoolAt(s.char.lv), evSect = recruitEventSect().id, startLv = recruitStartLv(s.char.lv);
   const results = [];
   for (let i = 0; i < times; i++) {
-    s.rec.total++; s.rec.pityS++; s.rec.pitySS++;
-    let q; const r = Math.random() * 100;
-    q = r < pool.rates[0] ? 0 : r < pool.rates[0] + pool.rates[1] ? 1 : r < pool.rates[0] + pool.rates[1] + pool.rates[2] ? 2 : 3;
-    if (s.rec.pitySS >= RECRUIT_PITY.ss) q = 3;
+    s.rec.total++; s.rec.pityS++; s.rec.pitySS++; s.rec.pitySR++; s.rec.pitySRp++; s.rec.pitySSS++;
+    let q = 6, r = Math.random() * 100;
+    for (let k = 0; k < 7; k++) { if (r < pool.rates[k]) { q = k; break; } r -= pool.rates[k]; }
+    if (s.char.lv >= 40 && s.rec.pitySSS >= RECRUIT_PITY.sss) q = 6;
+    else if (s.char.lv >= 20 && s.rec.pitySRp >= RECRUIT_PITY.srp && q < 5) q = 5;
+    else if (s.rec.pitySR >= RECRUIT_PITY.sr && q < 4) q = 4;
+    else if (s.rec.pitySS >= RECRUIT_PITY.ss && q < 3) q = 3;
     else if (s.rec.pityS >= RECRUIT_PITY.s && q < 2) q = 2;
     if (q >= 2) s.rec.pityS = 0;
     if (q >= 3) s.rec.pitySS = 0;
+    if (q >= 4) s.rec.pitySR = 0;
+    if (q >= 5) s.rec.pitySRp = 0;
+    if (q >= 6) s.rec.pitySSS = 0;
     /* chọn đệ tử: phái sự kiện tuần trọng số ×3, ưu tiên chưa sở hữu (giảm trùng) */
     let cands = HEROES.filter((h) => h.q === q);
     const fresh = cands.filter((h) => !s.heroes[h.id]);
@@ -459,10 +538,10 @@ export function doRecruit(times = 1, pay = "knb") {
     const h = weighted[Math.floor(Math.random() * weighted.length)];
     results.push({ id: h.id, q, ...addHeroOrShards(h.id, null, startLv) });
   }
-  return { results, cost, pay, pool, pityS: s.rec.pityS, pitySS: s.rec.pitySS, total: s.rec.total };
+  return { results, cost, pay, pool, pityS: s.rec.pityS, pitySS: s.rec.pitySS, pitySR: s.rec.pitySR, pitySRp: s.rec.pitySRp, pitySSS: s.rec.pitySSS, total: s.rec.total };
 }
 export function heroLevelUp(id) { const s = load(), my = s.heroes[id], c = heroUpCost(my.lv); if (my.lv >= s.char.lv) return "cap"; if (s.char.gold < c) return "gold"; addGold(-c); my.lv++; return "ok"; }
-export function heroStarUp(id) { const s = load(), my = s.heroes[id], c = starCost(my.star, HERO[id].q); if (my.star >= 5) return "max"; if (my.shards < c) return "shards"; my.shards -= c; my.star++; return "ok"; }
+export function heroStarUp(id) { const s = load(), my = s.heroes[id], c = starCost(my.star, heroQ(HERO[id], my)); if (my.star >= 5) return "max"; if (my.shards < c) return "shards"; my.shards -= c; my.star++; return "ok"; }
 /** exp sau trận cho các đệ tử ra trận (không vượt cấp chưởng môn) */
 export function heroExp(ids, n) {
   const s = load();
@@ -478,7 +557,7 @@ export function openBox(id) {
   if (d.key) useItem(d.key);
   useItem(id);
   /* v1.4: rương bậc cấp 20–200 — trang bị phẩm theo bậc, cấp theo chưởng môn; mảnh đệ tử phẩm cao */
-  if (d.chestLv) { const lv = d.chestLv, q = lv >= 140 ? 4 : lv >= 80 ? 3 : 2;
+  if (d.chestLv) { const lv = d.chestLv, q = lv >= 60 && Math.random() < 0.12 ? 5 : lv >= 40 ? 4 : lv >= 25 ? 3 : 2;
     const r = { gold: Math.round(1500 * Math.pow(lv, 1.25) * (0.8 + Math.random() * 0.4)), equip: [null, q],
       items: [["linhdan", 3 + Math.floor(lv / 10)], ["stone", 3 + Math.floor(lv / 10)]] };
     if (Math.random() < 0.6) r.items.push([["kanglong", "dauchuyen", "batphuong"][Math.floor(Math.random() * 3)], 1]);
@@ -486,6 +565,14 @@ export function openBox(id) {
     const g = grant(r), pool = HEROES.filter((h) => h.q >= (lv >= 100 ? 3 : 2));
     const h = pool[Math.floor(Math.random() * pool.length)], x = addHeroOrShards(h.id, 10 + Math.floor(lv / 10));
     g.lines.push(`🎴 ${h.name} ${x.new ? "gia nhập!" : "×" + x.shards + " mảnh"}`); return g; }
+  if (id === "ruong_sr") { const it = makeEquip(null, Math.max(40, s.char.lv), 5, { src: "ruongsr", boss: true });
+    const w = addEquip(it); addItem("thantinh", 1);
+    return { lines: [`<span style="color:${QUALITY[it.q].color}">[${QUALITY[it.q].rank}] ${it.name}</span> · ${EQ_LINES[equipLine(it)].name}${w !== "bag" ? " (túi đầy → " + (w === "warehouse" ? "kho phụ" : "thư tạm") + ")" : ""}`, "🌟 Thần Tinh ×1"], up: 0 }; }
+  if (id === "manh_sr") { const pool = HEROES.filter((h) => h.q >= 4), h = pool[Math.floor(Math.random() * pool.length)];
+    if (s.heroes[h.id]) { s.heroes[h.id].shards += 10;
+      return { lines: [`🧩 [${HQ[h.q].name}] ${h.name} +10 mảnh nâng sao (có ${s.heroes[h.id].shards})`], up: 0 }; }
+    s.heroShards ||= {}; s.heroShards[h.id] = (s.heroShards[h.id] || 0) + 10;
+    return { lines: [`🧩 [${HQ[h.q].name}] ${h.name} +10 mảnh (có ${s.heroShards[h.id]}/${HQ[h.q].shards} — đủ thì ghép ở trang Đệ tử)`], up: 0 }; }
   if (id === "rbikip") { const b = addBikip(null, rollBkRank(s.char.lv || 1)); const D = BK[b.id]; return { lines: [`<span style="color:${RANKS[D.r].color}">${D.icon} Bí kíp ${D.name} [${RANKS[D.r].name}]</span>`], up: 0, bk: b }; }
   if (d.shardBox) { const pool = HEROES.filter((h) => h.q === 3), h = pool[Math.floor(Math.random() * pool.length)];
     const x = addHeroOrShards(h.id, d.shardBox);
@@ -503,7 +590,7 @@ export function useConsumable(id, n = 1) {
   for (let i = 0; i < n; i++) { if (!count(id)) break;
     if (!d.stamina && !d.heroExp && !d.exp && !d.expPct && !d.heroExpPct && !d.buffMin && !d.sweep) break;
     useItem(id);
-    if (d.stamina) { stamina(); s.stamina.v = Math.min(99, s.stamina.v + d.stamina); }
+    if (d.stamina) addStamina(d.stamina);
     if (d.heroExp) heroExp(s.team.filter(Boolean), d.heroExp);
     if (d.exp) addExp(d.exp);
     /* v1.4: đan bậc cao hiệu quả % cấp hiện tại, không lỗi thời ở cấp 200 */
@@ -552,6 +639,7 @@ export function pickBook(book) { if (!useItem("bitich")) return false; addItem(b
 export function mockTopup(knb) { const s = load(); s.char.ingot += knb; s.mmc.topup += knb; save(); }
 /** đếm việc hằng ngày cho Nhiệm vụ (bản MVL) */
 export function dq(type, n = 1) { const s = load(), d = new Date().toISOString().slice(0, 10); if (!s.dq || s.dq.day !== d) s.dq = { day: d, got: [] }; s.dq[type] = (s.dq[type] || 0) + n;
+  s.act = s.act?.day === d ? s.act : { day: d, pts: 0, got: [] }; s.act.pts = Math.min(120, s.act.pts + n * 5);
   s.cnt ||= {}; s.cnt[type] = (s.cnt[type] || 0) + n; } // v1.6: thêm bộ đếm trọn đời cho nhiệm vụ Kỳ Duyên
 
 /* -------------------------------------------------- v1.4 thăm bái tới cấp 200 */
@@ -617,7 +705,7 @@ export function addBikip(id = null, r = null) { const s = load(); if (!id) { con
   const it = { uid: "bk" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), id, lv: 1, exp: 0, brk: 0, on: null }; bkList(s).push(it); return it; }
 export function heroBkStats(id, s = load()) { const o = { atk: 0, hp: 0, def: 0, crit: 0, dodge: 0, lifesteal: 0, spd: 0 }, my = s.heroes?.[id];
   for (const u of my?.bks || []) { const b = u && bkByUid(u, s); if (!b) continue; const d = BK[b.id]; for (const k of d.st) o[k] += bkStat(d.r, k, b.lv); } return o; }
-export function bkEquip(heroId, slot, u) { const s = load(), my = s.heroes[heroId]; if ((my.lv || 1) < bkSlotLv[slot]) return "lock"; my.bks = Array.from({ length: 4 }, (_, i) => my.bks?.[i] || null);
+export function bkEquip(heroId, slot, u) { const s = load(), my = s.heroes[heroId]; if (slot === 4 && heroLine(HERO[heroId], my) !== "tinanh") return "line"; if ((my.lv || 1) < bkSlotLv[slot]) return "lock"; my.bks = Array.from({ length: 5 }, (_, i) => my.bks?.[i] || null);
   const b = u && bkByUid(u, s); if (u && !b) return "none";
   if (b?.on && b.on !== heroId) { const o = s.heroes[b.on]; if (o?.bks) o.bks = o.bks.map((x) => (x === u ? null : x)); }
   if (b && my.bks.some((x, i) => i !== slot && x && bkByUid(x, s)?.id === b.id)) return "dup";
@@ -647,7 +735,7 @@ export function findEquip(u, s = load()) { let it = s.bag.find((x) => x.uid === 
   for (const [id, h] of Object.entries(s.heroes || {})) for (const [k, v] of Object.entries(h.eq || {})) if (v?.uid === u) return { it: v, where: id + ":" + k };
   return null; }
 export const allEquips = (s = load()) => [...s.bag.filter((x) => x.kind === "equip"), ...(s.warehouse || []).filter((x) => x.kind === "equip"), ...Object.values(s.equip || {}).filter(Boolean), ...Object.values(s.heroes || {}).flatMap((h) => Object.values(h.eq || {}).filter(Boolean))];
-const rename = (it) => { const base = EQ_NAMES[it.slot][eqTier(it.lv)]; it.name = base + " " + SLOT[it.slot].name.replace("Vũ khí", "Đao"); };
+const rename = (it) => { ensureEquip(it); it.name = equipNameOf(it.slot, it.lv, it.q, equipLine(it)); };
 export function useStones(n) { const L = [["stone", 1], ...[20, 60, 100, 140, 200].map((l) => ["stone" + l, ITEMS["stone" + l].stoneMul])]; let have = L.reduce((a, [id, m]) => a + count(id) * m, 0); if (have < n) return false;
   for (const [id, m] of L) while (n > 0 && count(id) > 0) { useItem(id); n -= m; } return true; }
 export const stonePower = () => [["stone", 1], ...[20, 60, 100, 140, 200].map((l) => ["stone" + l, ITEMS["stone" + l].stoneMul])].reduce((a, [id, m]) => a + count(id) * m, 0);
@@ -657,14 +745,45 @@ export function eqLevelUp(u, times = 1) { const s = load(), f = findEquip(u, s);
     addGold(-c.gold); const k = eqLvFactor(it.lv + 1) / eqLvFactor(it.lv), kc = (1 + (it.lv + 1) * 0.02) / (1 + it.lv * 0.02); for (const a of Object.keys(it.stats)) it.stats[a] = a === "crit" ? +(it.stats[a] * kc).toFixed(3) : Math.round(it.stats[a] * k);
     it.lv++; up++; rename(it); dq("renluyen"); }
   return { up, it }; }
-export function eqRankUp(u, fodderUid) { const s = load(), f = findEquip(u, s); if (!f) return "none"; const it = f.it, q = it.q + 1; if (q > 4) return "max";
-  if (it.lv < EQ_RANK_NEED[q]) return "lv"; const c = eqRankCost(q); if (s.char.gold < c.gold) return "gold"; if (c.pill && count("dotphadan") < c.pill) return "pill";
-  const fd = s.bag.find((x) => x.uid === fodderUid && x.kind === "equip" && x.slot === it.slot && x.q >= it.q && x.uid !== u); if (!fd) return "fodder";
-  removeUid(fd.uid); addGold(-c.gold); if (c.pill) useItem("dotphadan", c.pill);
+/* tiến phẩm: ≤SS chắc chắn như cũ; SS→SR/SR+→SSS có tỉ lệ + bảo hiểm (phù hoặc bạc).
+   Thất bại KHÔNG mất món chính; chỉ mất món hiến tế + nguyên liệu (bảo hiểm giữ lại món hiến tế, vẫn mất nguyên liệu). */
+export const rankInsureGold = (q) => Math.round(eqRankCost(q).gold * 0.5);
+export function eqRankUp(u, fodderUid, insure = "") { // insure: "" | "item" | "gold"
+  const s = load(), f = findEquip(u, s); if (!f) return "none"; const it = ensureEquip(f.it), q = it.q + 1; if (q > 7) return "max";
+  if (it.lv < EQ_RANK_NEED[q]) return "lv"; const c = eqRankCost(q);
+  const ig = insure === "gold" && c.rate < 1 ? rankInsureGold(q) : 0;
+  if (s.char.gold < c.gold + ig) return "gold";
+  if (c.pill && count("dotphadan") < c.pill) return "pill";
+  if (c.thantinh && count("thantinh") < c.thantinh) return "thantinh";
+  if (insure === "item" && c.rate < 1 && !count("baohiem")) return "insure";
+  const fd = s.bag.find((x) => x.uid === fodderUid && x.kind === "equip" && x.slot === it.slot && x.uid !== u &&
+    (q >= 5 ? x.q === it.q : x.q >= it.q)); if (!fd) return "fodder";
+  addGold(-c.gold - ig); if (c.pill) useItem("dotphadan", c.pill); if (c.thantinh) useItem("thantinh", c.thantinh);
+  if (insure === "item" && c.rate < 1) useItem("baohiem");
+  dq("tienpham");
+  if (Math.random() >= c.rate) { if (!insure) removeUid(fd.uid); return insure ? "fail_insured" : "fail"; }
+  removeUid(fd.uid);
   const k = QUALITY[q].mul / QUALITY[it.q].mul; for (const a of Object.keys(it.stats)) it.stats[a] = a === "crit" ? +(it.stats[a] * k).toFixed(3) : Math.round(it.stats[a] * k);
   const subs = ["atk", "hp", "def", "crit"].filter((x) => x !== SLOT[it.slot].main), a = subs[Math.floor(Math.random() * subs.length)], v = { atk: 6, hp: 55, def: 4, crit: 0.012 }[a] * (a === "crit" ? 1 + it.lv * 0.02 : eqLvFactor(it.lv)) * QUALITY[q].mul * 0.35;
   it.stats[a] = (it.stats[a] || 0) + (a === "crit" ? +v.toFixed(3) : Math.round(v)); if (it.stats.crit) it.stats.crit = +it.stats.crit.toFixed(3); it.q = q;
-  ensureEquip(it); while ((it.subLines || []).length < SUBLINE_N[q]) it.subLines.push(...rollSubLines(q).slice(0, 1)); return "ok"; }
+  rename(it);
+  while ((it.subLines || []).length < SUBLINE_N[q] + (equipLine(it) === "tinanh" ? 1 : 0)) it.subLines.push(rollSubLine(q));
+  return "ok"; }
+/* hợp thành: 3 món cùng phẩm cùng ô trong túi (không ghim/khóa) → 1 món phẩm trên cùng ô/dòng của món đầu.
+   SSS không hợp thành tiếp. Món tạo ra cấp = cấp thấp nhất trong 3 món, tối thiểu cấp rèn của phẩm mới nếu đủ. */
+export function eqCombine(uids) {
+  const s = load(), items = (uids || []).map(u => s.bag.find(x => x.uid === u && x.kind === "equip")).filter(Boolean);
+  if (items.length !== 3) return { err: "need" };
+  const [a] = items; if (a.q >= 7) return { err: "max" };
+  if (!items.every(x => x.slot === a.slot && x.q === a.q)) return { err: "same" };
+  if (items.some(x => isProtected(x.uid, s))) return { err: "protected" };
+  const q = a.q + 1, lv = Math.max(Math.min(...items.map(x => x.lv)), Math.min(EQ_RANK_NEED[q] || 1, s.char.lv || 1));
+  for (const x of items) removeUid(x.uid);
+  const it = makeEquip(a.slot, lv, q, { line: equipLine(a), sect: a.set, he: a.he });
+  const w = addEquip(it); dq("hopthanhtb");
+  return { ok: true, it, where: w };
+}
+export const eqCombinePool = (slot, q, s = load()) => s.bag.filter(x => x.kind === "equip" && x.slot === slot && x.q === q && !isProtected(x.uid, s));
 
 /* -------------------------------------------------- v1.7 SKILL + TRANG BỊ */
 /** hiệu ứng đặc biệt của bí kíp đang đeo (cộng dồn, trần từng loại) */
@@ -764,7 +883,7 @@ export const gemRemoveCost = (it) => Math.round(1000 + it.lv * 120);
 export function gemSocket(u, hole, gemItemId) {
   const s = load(), f = findEquip(u, s); if (!f) return "none";
   const it = ensureEquip(f.it), d = ITEMS[gemItemId];
-  if (!d?.gemHe) return "gem";
+  if (!d?.gemHe && !d?.gemKind) return "gem";
   if (!gemHoleOpen(it, hole)) return "hole";
   if (it.gems[hole]) return "full";
   if (!count(gemItemId)) return "have";
@@ -776,10 +895,12 @@ export function gemRemove(u, hole) {
   const c = gemRemoveCost(it); if (s.char.gold < c) return "gold";
   addGold(-c); addItem(it.gems[hole], 1); it.gems[hole] = null; return "ok";
 }
-export function gemMerge(he, lv) {
+export function gemMerge(heOrKind, lv) {
   if (lv >= 10) return "max";
-  const id = gemId(he, lv); if (count(id) < 3) return "need";
-  useItem(id, 3); addItem(gemId(he, lv + 1), 1); dq("khamda"); return "ok";
+  const isKind = !!GEM_KINDS[heOrKind];
+  const id = isKind ? gemKindId(heOrKind, lv) : gemId(heOrKind, lv);
+  if (count(id) < 3) return "need";
+  useItem(id, 3); addItem(isKind ? gemKindId(heOrKind, lv + 1) : gemId(heOrKind, lv + 1), 1); dq("khamda"); return "ok";
 }
 /** cường hóa + : trần +15; từ +5 thất bại tụt 1 cấp trừ khi bảo hiểm (phù hoặc bạc) */
 export const PLUS_MAX = 15;
@@ -822,14 +943,16 @@ export function eqDecompose(u) {
   const stones = Math.round((2 + it.lv / 4) * QUALITY[it.q].mul) + (it.plus || 0) * 2;
   const pageR = Math.min(3, Math.max(0, it.q - 1)), pages = it.q >= 1 ? 1 + Math.floor(it.lv / 40) + it.q : 0;
   addItem("stone", stones); if (pages) addItem("tantrang" + pageR, pages);
+  const thantinh = it.q >= 7 ? 5 : it.q >= 6 ? 2 : 0; if (thantinh) addItem("thantinh", thantinh);
   const gems = it.gems.filter(Boolean); gems.forEach((g) => addItem(g, 1));
-  return { stones, page: pages ? { id: "tantrang" + pageR, n: pages } : null, gems: gems.length };
+  return { stones, page: pages ? { id: "tantrang" + pageR, n: pages } : null, gems: gems.length, thantinh };
 }
 /** mặc nhanh bộ mạnh nhất từ túi cho đệ tử (4 ô gộp), không trùng món với chưởng môn/đệ tử khác vì chỉ lấy từ túi + đồ đang mặc của chính đệ tử */
 export const HERO_SLOT_COMPAT = { vukhi: ["vukhi", "baotay"], mu: ["mu", "daychuyen"], ao: ["ao", "nhan"], giay: ["giay", "dai"] };
 export const equipScore = (it) => { ensureEquip(it); const k = 1 + 0.08 * (it.plus || 0);
   let v = ((it.stats.atk || 0) * 8 + (it.stats.hp || 0) * 0.5 + (it.stats.def || 0) * 6 + (it.stats.crit || 0) * 3000) * k;
   for (const l of it.subLines) v += l.k === "spd" ? l.v * 20 : l.v * 20000;
+  v *= 1 + Math.max(0, it.q - 4) * 0.08; if (equipLine(it) !== "thuong") v *= 1.05;
   for (const g of it.gems) if (g) v += (ITEMS[g]?.gemLv || 0) * 150;
   return Math.round(v); };
 export function heroAutoEquip(id) {
@@ -846,7 +969,7 @@ export function heroAutoEquip(id) {
   return changed;
 }
 /** rơi đồ v1.7 theo cấp: đá ngũ hành (cấp đá theo cấp ải), đá tẩy luyện, Tàn Trang — trả dòng mô tả */
-export function dropV17(lv, boss = false) {
+export function dropV17(lv, boss = false, src = "") {
   const lines = [], pr = rankAtLvS(lv);
   if (Math.random() < (boss ? 0.85 : 0.3)) { const he = HE_LIST[Math.floor(Math.random() * 5)];
     const gl = Math.max(1, Math.min(10, 1 + Math.floor(lv / 25) + (boss && Math.random() < 0.3 ? 1 : 0)));
@@ -854,6 +977,16 @@ export function dropV17(lv, boss = false) {
   if (Math.random() < (boss ? 0.7 : 0.22)) { const n = boss ? 2 : 1; addItem("da_tayluyen", n); lines.push(`🌀 Đá Tẩy Luyện ×${n}`); }
   if (Math.random() < (boss ? 0.75 : 0.3)) { addItem("tantrang" + pr, boss ? 2 : 1); lines.push(`${ITEMS["tantrang" + pr].icon} ${ITEMS["tantrang" + pr].name} ×${boss ? 2 : 1}`); }
   if (boss && Math.random() < 0.25) { addItem("baohiem"); lines.push("🧿 Phù Bảo Hiểm Cường Hóa"); }
+  /* v2.0: đá thuộc tính mới + Thần Tinh + trang bị SR/SR+/SSS theo cấp nguồn (không SSS cấp thấp) */
+  if (lv >= 60 && Math.random() < (boss ? 0.5 : 0.15)) { const kind = ["phagiam","khangbao","satbao"][Math.floor(Math.random()*3)];
+    const gl = Math.max(1, Math.min(10, 1 + Math.floor(lv / 25))); addItem(gemKindId(kind, gl));
+    lines.push(`${ITEMS[gemKindId(kind, gl)].icon} ${ITEMS[gemKindId(kind, gl)].name}`); }
+  if (lv >= 30 && Math.random() < (boss ? 0.45 : 0.10)) { addItem("thantinh", boss ? 2 : 1); lines.push(`🌟 Thần Tinh ×${boss ? 2 : 1}`); }
+  if (lv >= 30 && Math.random() < (boss ? 0.35 : 0.08)) { addItem("tinhhoa", 1); lines.push("🌟 Tinh Hoa Đệ Tử ×1"); }
+  if (lv >= 40 && boss && Math.random() < 0.18) { addItem("manh_sr", 1); lines.push("🧩 Hộp Mảnh Thần ×1"); }
+  if (boss && Math.random() < 0.30) { const q = rollEquipQ(lv, true, src);
+    if (q >= 5) { const it = makeEquip(null, lv, q, { boss: true, src }); addEquip(it);
+      lines.push(`<span style="color:${QUALITY[it.q].color}">${it.name}</span> · ${EQ_LINES[equipLine(it)].name}`); } }
   return lines;
 }
 const HE_ICON_DROP = { "Kim": "⚔️", "Mộc": "🌿", "Thủy": "💧", "Hỏa": "🔥", "Thổ": "⛰️" };
@@ -863,7 +996,7 @@ const HE_ICON_DROP = { "Kim": "⚔️", "Mộc": "🌿", "Thủy": "💧", "Hỏ
 export const decomposeYield = (it) => { ensureEquip(it);
   return { stones: Math.round((2 + it.lv / 4) * QUALITY[it.q].mul) + (it.plus || 0) * 2,
     page: it.q >= 1 ? { id: "tantrang" + Math.min(3, Math.max(0, it.q - 1)), n: 1 + Math.floor(it.lv / 40) + it.q } : null,
-    gems: it.gems.filter(Boolean).length }; };
+    gems: it.gems.filter(Boolean).length, thantinh: it.q >= 7 ? 5 : it.q >= 6 ? 2 : 0 }; };
 /** bán hàng loạt trang bị theo uid (bỏ qua ghim/khóa). Trả {n, gold, skipped}. */
 export function bulkSellEquips(uids) {
   const s = load(); let n = 0, gold = 0, skipped = 0;
@@ -975,7 +1108,7 @@ export function equipToBest(u) {
 export function learnAoe(id) { // học lần đầu bằng KNB theo phẩm; chưa học thì trận không tung AOE
   const s = load(), my = s.heroes[id], h = HERO[id]; if (!my || !h) return "none";
   if ((my.aoeLv || 0) >= 1) return "learned";
-  const cost = AOE_LEARN_KNB[h.q];
+  const cost = AOE_LEARN_KNB[heroQ(h, my)];
   if (s.char.ingot < cost) return { err: "knb", cost, have: s.char.ingot };
   addIngot(-cost); my.aoeLv = 1; my.aoeTier = 1; s.cnt ||= {}; s.cnt.aoeLearn = (s.cnt.aoeLearn || 0) + 1;
   return { ok: true, cost };
@@ -984,7 +1117,7 @@ export function buyAoeTier2(id) { // AOE bậc cao mua thêm KNB: +30% sát thư
   const s = load(), my = s.heroes[id], h = HERO[id]; if (!my || !h) return "none";
   if ((my.aoeLv || 0) < 1) return "lock";
   if ((my.aoeTier || 1) >= 2) return "max";
-  const cost = AOE_TIER2_KNB[h.q];
+  const cost = AOE_TIER2_KNB[heroQ(h, my)];
   if (s.char.ingot < cost) return { err: "knb", cost, have: s.char.ingot };
   addIngot(-cost); my.aoeTier = 2; return { ok: true, cost };
 }
@@ -1017,3 +1150,134 @@ export function upgradeSectBuff(times = 1) {
   for (let i = 0; i < times; i++) { r = upSkillV18(s.sectBuffLv, q, (v) => s.sectBuffLv = v); if (!r.ok) break; n++; }
   return n ? { ok: true, lv: s.sectBuffLv, n } : r;
 }
+
+
+/* ===== v2.0 thăng phẩm đệ tử + bể Hoàng Kim + ghép mảnh ===== */
+export function heroRankUp(id, insure = "") { // insure: "" | "phu" (Phù Bảo Hiểm) | "knb"
+  const s = load(), h = HERO[id], my = s.heroes[id]; if (!h || !my) return { err: "none" };
+  const q = heroQ(h, my), c = HERO_RANKUP[q];
+  if (!c) return { err: q >= 6 ? "max" : "lowq", q };
+  if (my.lv < c.lv) return { err: "lv", need: c.lv, lv: my.lv, q };
+  if (s.char.gold < c.gold) return { err: "gold", need: c.gold, q };
+  if (count("thantinh") < c.thantinh) return { err: "thantinh", need: c.thantinh, have: count("thantinh"), q };
+  if (count("tinhhoa") < c.tinhhoa) return { err: "tinhhoa", need: c.tinhhoa, have: count("tinhhoa"), q };
+  if (insure === "phu" && count("baohiem") < 1) return { err: "phu", q };
+  if (insure === "knb" && s.char.ingot < c.insureKnb) return { err: "knb", need: c.insureKnb, q };
+  addGold(-c.gold); useItem("thantinh", c.thantinh);
+  if (insure === "phu") useItem("baohiem"); if (insure === "knb") addIngot(-c.insureKnb);
+  if (Math.random() < c.rate) { useItem("tinhhoa", c.tinhhoa); my.q = q + 1;
+    return { ok: true, q: q + 1, name: h.name }; }
+  if (!insure) useItem("tinhhoa", c.tinhhoa); // không bảo hiểm mất cả Tinh Hoa; có bảo hiểm giữ Tinh Hoa
+  return { ok: false, q, insured: !!insure, name: h.name };
+}
+/** bể Hoàng Kim riêng: KNB, SR 62/SR+ 30/SSS 8, 70% ra dòng Hoàng Kim, pity chung với bể thường */
+export function doRecruitHK(times = 1) {
+  const s = load(); if (![1, 10].includes(times)) return { err: "Lượt quay không hợp lệ" };
+  const cost = times === 10 ? RECRUIT_HK.cost10 : RECRUIT_HK.cost1;
+  if (s.char.ingot < cost) return { err: `Không đủ KNB: cần 🔶 ${cost}, đang có 🔶 ${s.char.ingot}` };
+  addIngot(-cost);
+  s.rec = { day: "", free1: 0, t2: 0, t3: 0, total: 0, pityS: 0, pitySS: 0, pitySR: 0, pitySRp: 0, pitySSS: 0, ...(s.rec || {}) };
+  const startLv = recruitStartLv(s.char.lv), results = [];
+  for (let i = 0; i < times; i++) {
+    s.rec.total++; s.rec.pityS++; s.rec.pitySS++; s.rec.pitySR++; s.rec.pitySRp++; s.rec.pitySSS++;
+    let q = 6, r = Math.random() * 100;
+    for (let k = 0; k < 7; k++) { if (r < RECRUIT_HK.rates[k]) { q = k; break; } r -= RECRUIT_HK.rates[k]; }
+    if (s.rec.pitySSS >= RECRUIT_PITY.sss) q = 6;
+    else if (s.rec.pitySRp >= RECRUIT_PITY.srp && q < 5) q = 5;
+    if (q >= 2) s.rec.pityS = 0; if (q >= 3) s.rec.pitySS = 0;
+    if (q >= 4) s.rec.pitySR = 0; if (q >= 5) s.rec.pitySRp = 0; if (q >= 6) s.rec.pitySSS = 0;
+    let cands = HEROES.filter((h) => h.q === q);
+    const hk = cands.filter((h) => h.line === "hoangkim");
+    if (hk.length && Math.random() < RECRUIT_HK.hkShare) cands = hk;
+    const fresh = cands.filter((h) => !s.heroes[h.id]);
+    if (fresh.length && Math.random() < 0.7) cands = fresh;
+    const h = cands[Math.floor(Math.random() * cands.length)];
+    results.push({ id: h.id, q, ...addHeroOrShards(h.id, null, startLv) });
+  }
+  return { results, cost, pitySR: s.rec.pitySR, pitySRp: s.rec.pitySRp, pitySSS: s.rec.pitySSS, total: s.rec.total };
+}
+/** ghép mảnh thành đệ tử chưa sở hữu (mảnh tích trong save.heroes[id].shards dù chưa có đệ tử) */
+export function heroShardMerge(id) {
+  const s = load(), h = HERO[id]; if (!h) return { err: "none" };
+  if (s.heroes[id]) return { err: "owned" };
+  const need = HQ[h.q].shards, have = s.heroShards?.[id] || 0;
+  if (have < need) return { err: "shards", need, have };
+  s.heroShards[id] = have - need;
+  s.heroes[id] = { lv: recruitStartLv(s.char.lv), exp: 0, star: 1, shards: have - need, var: rollVariant() };
+  return { ok: true, id, q: h.q, lv: s.heroes[id].lv };
+}
+export const heroShardList = (s = load()) => HEROES.filter((h) => h.q >= 4 && !s.heroes[h.id])
+  .map((h) => ({ id: h.id, q: h.q, line: heroLine(h), have: s.heroShards?.[h.id] || 0, need: HQ[h.q].shards }))
+  .filter((x) => x.have > 0).sort((a, b) => b.have / b.need - a.have / a.need);
+
+
+/* ===== v2.0 NHẬN THƯỞNG MỞ RỘNG TỚI CẤP 200 ===== */
+export function logReward(src, lines) { const s = load(); s.rwHist ||= [];
+  s.rwHist.unshift({ t: Date.now(), src, lines: lines.slice(0, 6) }); s.rwHist = s.rwHist.slice(0, 30); }
+export const levelV20Claimable = (s = load()) =>
+  LEVEL_REWARDS_V20.filter(([lv]) => (s.char?.lv || 0) >= lv && !(s.lvGot2 || []).includes(lv)).length;
+export function claimLevelRewardV20(lv) { const s = load(), row = LEVEL_REWARDS_V20.find(([l]) => l === lv);
+  if (!row || (s.char?.lv || 0) < lv || (s.lvGot2 || []).includes(lv)) return null;
+  (s.lvGot2 ||= []).push(lv); const g = grant(row[1]); logReward("Thưởng cấp " + lv, g.lines); return g; }
+export function claimSign30() { const s = load(), day = today();
+  s.sign30 ||= { n: 0, lastDay: "" };
+  if (s.sign30.lastDay === day) return { err: "got", n: s.sign30.n };
+  const idx = s.sign30.n % 30; s.sign30.n++; s.sign30.lastDay = day;
+  const g = grant(SIGN30[idx]); logReward(`Điểm danh ngày ${idx + 1}/30`, g.lines);
+  return { ok: true, dayIdx: idx + 1, total: s.sign30.n, lines: g.lines }; }
+const _weekKey = () => { const d = new Date(); return d.getFullYear() + "-W" + Math.floor((d - new Date(d.getFullYear(), 0, 1)) / (7 * 864e5)); };
+const _monthKey = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1); };
+export function claimWeeklyReward() { const s = load(), k = _weekKey(), lv = s.char.lv;
+  if (s.rwWeek === k) return { err: "got" }; s.rwWeek = k;
+  const g = grant({ gold: 100000 + lv * 3000, ingot: 50 + Math.floor(lv / 2), stamina: 60,
+    items: [["tantrang2", 3], ["thantinh", 1], ...(lv >= 80 ? [["manh_sr", 1]] : [])] });
+  logReward("Thưởng tuần", g.lines); return { ok: true, lines: g.lines }; }
+export function claimMonthlyReward() { const s = load(), k = _monthKey(), lv = s.char.lv;
+  if (s.rwMonth === k) return { err: "got" }; s.rwMonth = k;
+  const g = grant({ gold: 300000 + lv * 8000, ingot: 150 + lv, stamina: 120,
+    items: [["ruongbaovat", 2], ["thantinh", 2], ["manh_sr", 1], ...(lv >= 80 ? [["ruong_sr", 1]] : [])] });
+  logReward("Thưởng tháng", g.lines); return { ok: true, lines: g.lines }; }
+export function claimActivityReward(pts) { const s = load(), day = today(), row = ACT_MILESTONES.find(([p]) => p === pts);
+  s.act = s.act?.day === day ? s.act : { day, pts: 0, got: [] };
+  if (!row || s.act.pts < pts || s.act.got.includes(pts)) return null;
+  s.act.got.push(pts); const mul = 1 + Math.min(200, s.char.lv) / 100;
+  const r = { ...row[1], gold: Math.round((row[1].gold || 0) * mul) };
+  const g = grant(r); logReward(`Năng động ${pts} điểm`, g.lines); return g; }
+export function claimVipDaily() { const s = load(), day = today(), vip = vipLv(s);
+  if (!vip) return { err: "novip" };
+  if (s.vipDailyDay === day) return { err: "got" }; s.vipDailyDay = day;
+  const g = grant({ ingot: 10 + vip * 5, gold: 20000 * vip, stamina: 30 + vip * 5, items: [["gaquay", 2]] });
+  logReward(`Quà VIP ${vip} hằng ngày`, g.lines); return { ok: true, lines: g.lines }; }
+export function claimGiftBox(q) { const s = load(), box = GIFT_BOX_Q.find((b) => b.q === q);
+  if (!box) return { err: "box" };
+  if (s.char.lv < box.reqLv) return { err: "lv", need: box.reqLv };
+  s.giftBoxGot ||= []; if (s.giftBoxGot.includes(q)) return { err: "got" };
+  s.giftBoxGot.push(q);
+  const it = makeEquip(null, Math.max(1, s.char.lv), q, { boss: q >= 5, src: "giftbox" }); addEquip(it);
+  const g = grant({ gold: 10000 * q, ingot: 20 * q, items: q >= 5 ? [["thantinh", q - 3]] : [["stone", 3 * q]] });
+  const lines = [`<span style="color:${QUALITY[it.q].color}">[${QUALITY[it.q].rank}] ${it.name}</span>`, ...g.lines];
+  logReward(box.name, lines); return { ok: true, lines }; }
+/** thưởng xếp hạng tuần mô phỏng local theo điểm Luận Kiếm hiện tại */
+export function claimWeeklyRankReward() { const s = load(), k = _weekKey();
+  if (s.rwRankWeek === k) return { err: "got" }; s.rwRankWeek = k;
+  const pts = s.arena?.pts || 0, tier = pts >= 2000 ? 3 : pts >= 1500 ? 2 : pts >= 1100 ? 1 : 0;
+  const g = grant({ gold: 50000 * (tier + 1), ingot: 30 * (tier + 1), items: [["ruongbaovat", tier + 1], ...(tier >= 2 ? [["manh_sr", 1]] : [])] });
+  logReward("Xếp hạng tuần (mô phỏng local)", g.lines); return { ok: true, tier, lines: g.lines }; }
+/** tổng số thưởng đang chờ nhận (chấm đỏ menu) */
+export function rewardsClaimableCount(s = load()) {
+  let n = levelRewardsClaimable(s) + levelV20Claimable(s);
+  const day = today();
+  if (s.sign30?.lastDay !== day) n++;
+  if (s.rwWeek !== _weekKey()) n++;
+  if (s.rwMonth !== _monthKey()) n++;
+  if (vipLv(s) && s.vipDailyDay !== day) n++;
+  const act = s.act?.day === day ? s.act : { pts: 0, got: [] };
+  n += ACT_MILESTONES.filter(([p]) => act.pts >= p && !act.got.includes(p)).length;
+  n += GIFT_BOX_Q.filter((b) => s.char.lv >= b.reqLv && !(s.giftBoxGot || []).includes(b.q)).length;
+  return n;
+}
+/** nhận tất cả thưởng cấp (42 mốc cũ + mỗi cấp v2.0), chống nhận trùng bằng lvGot/lvGot2 */
+export function claimAllLevelRewards() { const lines = []; let n = 0;
+  for (const [lv] of LEVEL_REWARDS) { const g = claimLevelReward(lv); if (g) { n++; lines.push(...g.lines); } }
+  for (const [lv] of LEVEL_REWARDS_V20) { const g = claimLevelRewardV20(lv); if (g) { n++; lines.push(...g.lines); } }
+  return { n, lines }; }

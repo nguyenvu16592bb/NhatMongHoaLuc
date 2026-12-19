@@ -33,7 +33,7 @@ const cleared = () => LOCATIONS.filter((L) => (S.trip.stars[`${L.id}-${L.stages.
 const prog = (q) => { switch (q.kind) {
   case "lv": return C.lv; case "loc": return cleared(); case "bklv": return Math.max(0, ...(S.bk || []).map((b) => b.lv));
   case "eqlv": return Math.max(0, ...allEquips().map((e) => e.lv)); case "sklv": return Math.max(0, ...Object.values(S.heroes).map((h) => h.sk || 1));
-  case "eqq": return allEquips().some((e) => e.q >= q.goal && e.lv >= (q.arg || 0)) ? q.goal : 0; case "bkr": return (S.bk || []).some((b) => BK[b.id].r >= q.goal) ? q.goal : 0; } return 0; };
+  case "eqq": return allEquips().some((e) => e.q >= q.goal && e.lv >= (q.arg || 0)) ? q.goal : 0; case "eqline": return allEquips().filter((e) => (e.line || (e.set ? "monphai" : "thuong")) === q.arg).length; case "bkr": return (S.bk || []).some((b) => BK[b.id].r >= q.goal) ? q.goal : 0; } return 0; };
 const M200 = mainQuests200().map((q) => [q.id, q.nm, q.ds, () => [prog(q), q.goal], q.rw, q.go, q.rank]);
 MAIN.push(...M200);
 const DAILY = [["trip", "Hành tẩu giang hồ", "Thắng 10 trận hành tẩu (kể cả Auto)", 10, 20, { gold: 3000 }, "gameplay.html"], ["arena", "Luận kiếm", "Luận kiếm 3 trận", 3, 20, { items: [["linhdan", 10]] }, "loi-dai.html"],

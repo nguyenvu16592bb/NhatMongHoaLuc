@@ -121,12 +121,12 @@ async function fight(li, si) {
     const key = sg.id, first = !T.stars[key]; T.stars[key] = Math.max(T.stars[key] || 0, stars); T.wins[LOCATIONS[li].id] = (T.wins[LOCATIONS[li].id] || 0) + 1;
     if (li === T.li && si === T.si) { if (si + 1 < LOCATIONS[li].stages.length) T.si++; else if (li + 1 < LOCATIONS.length) { T.li++; T.si = 0; extra.push(`Mở địa danh mới: <b>${LOCATIONS[T.li].name}</b>`); } }
     silver = sg.reward.gold; exp = sg.reward.exp; addGold(silver); const up = addExp(exp); heroExp(res.fielded?.length ? res.fielded : S.team.filter(Boolean), exp * 3); if (up) extra.push(`Chưởng môn lên cấp ${C.lv}!`);
-    if (Math.random() < (sg.boss ? 0.8 : 0.15)) { const e = makeEquip(null, sg.lv, sg.boss ? 2 : null); addEquip(e); extra.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span>`); }
+    if (Math.random() < (sg.boss ? 0.8 : 0.15)) { const e = makeEquip(null, sg.lv, sg.boss ? (Math.random() < 0.12 ? 5 : sg.lv >= 100 ? 3 : 2) : null, { boss: !!sg.boss, src: sg.boss ? "boss" : "" }); addEquip(e); extra.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span>`); }
     if (sg.boss && first) { C.ingot += 30; extra.push("🔶 30 KNB (lần đầu hạ boss)"); }
     /* v1.6: tàn trang + bí kíp theo phẩm cấp ải (B→SS) */
     { const pr = rankAtLv(sg.lv); if (Math.random() < (sg.boss ? 1 : 0.4)) { const n = sg.boss ? 2 + pr : 1; addItem("tantrang" + pr, n); extra.push(`${ITEMS["tantrang" + pr].icon} ${ITEMS["tantrang" + pr].name} ×${n}`); }
       if (Math.random() < (sg.boss ? 0.25 : 0.03)) { const g = grant({ bk: [{ r: rollBkRank(sg.lv, sg.boss ? 1 : 0) }] }); extra.push(...g.lines); } }
-    extra.push(...dropV17(sg.lv, !!sg.boss)); // v1.7 đá ngũ hành/đá tẩy luyện/Tàn Trang
+    extra.push(...dropV17(sg.lv, !!sg.boss, sg.boss ? "boss" : "")); // v1.7 đá ngũ hành/đá tẩy luyện/Tàn Trang
     /* v1.4: rơi vật phẩm theo bậc cấp ải — boss có tỉ lệ rơi rương bậc tương ứng */
     const tier = Math.min(200, Math.max(20, Math.floor(sg.lv / 20) * 20));
     if (sg.boss && Math.random() < 0.35) { addItem("ruong" + tier); extra.push(`🧧 ${ITEMS["ruong" + tier].name}`); }

@@ -1,7 +1,7 @@
 // v1.5 PvP/PvE LOCAL: đối thủ "người chơi" là mô phỏng trên máy (ghi rõ trong giao diện,
 // không phải online thật). Phần thật: mã chia sẻ đội hình xuất/nhập đấu đội bạn bè offline,
 // 2 người cùng máy chọn đội đấu nhau. Dùng chung cân bằng v1.4 + SE kỹ năng v1.5 mọi trận.
-import { BOTS, SECTS, SECT, HEROES, HERO, ROLES, HQ, DUNGEONS, heroStatsAt } from "./data.js";
+import { BOTS, SECTS, SECT, HEROES, HERO, ROLES, HQ, DUNGEONS, heroStatsAt, heroQ, heroLine, HERO_LINES } from "./data.js";
 import { unitPower } from "./state.js";
 
 /** bậc hạng Luận Kiếm theo điểm (Đồng → Chí Tôn) + thưởng cuối mùa */
@@ -60,10 +60,10 @@ export function genOpponents(S, myPow, { size = 6, banSect = "" } = {}) {
   return tiers.map(([k, label], i) => {
     const sect = SECTS[Math.floor(Math.random() * SECTS.length)];
     const lv = Math.max(1, Math.min(200, S.char.lv + Math.round((k - 1) * 14) + Math.floor(Math.random() * 5) - 2));
-    const maxQ = lv >= 120 ? 3 : lv >= 60 ? 2 : lv >= 25 ? 1 : 0;
+    const maxQ = lv >= 60 ? 6 : lv >= 45 ? 5 : lv >= 30 ? 4 : lv >= 25 ? 3 : lv >= 15 ? 2 : lv >= 8 ? 1 : 0;
     const bot = BOTS[Math.floor(Math.random() * BOTS.length)];
     return { name: bot.name, sect: sect.id, sectName: sect.name, k, label, lv, size,
-      pool: genPool(sect.id, size, Math.min(3, maxQ + (i >= 3 ? 1 : 0)), banSect),
+      pool: genPool(sect.id, size, Math.min(6, maxQ + (i >= 3 ? 1 : 0)), banSect),
       pts: Math.max(0, Math.round(S.arena.pts + (k - 1) * 420 + (Math.random() * 60 - 30))),
       pow: Math.round(myPow * k), mode: "rank" };
   });
@@ -75,7 +75,7 @@ export function sectMasters(S) {
     const lead = HEROES.filter((h) => h.sect === sect.id).sort((a, b) => b.q - a.q)[0];
     return { name: "Chưởng môn " + sect.name, sect: sect.id, sectName: sect.name, lv, size: 6, mode: "master",
       k: 0.85 + i * 0.045, label: "Cao thủ", lead: lead?.id,
-      pool: genPool(sect.id, 6, lv >= 120 ? 3 : lv >= 60 ? 2 : 1, "", rnd(4000 + i * 131)),
+      pool: genPool(sect.id, 6, lv >= 60 ? 6 : lv >= 45 ? 5 : lv >= 30 ? 4 : lv >= 15 ? 2 : 1, "", rnd(4000 + i * 131)),
       pts: 1000 + i * 110, reward: { gold: 30000 + i * 25000, ingot: 30 + i * 15, items: [["ruongbaovat", 1]] } };
   });
 }
@@ -95,11 +95,11 @@ const b64e = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).re
 const b64d = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
 const checksum = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
 export function encodeTeamCode(S) {
-  const pack = (id) => { const m = S.heroes[id] || {};
-    return { id, lv: m.lv || 1, star: m.star || 1, sk: m.sk || 1, var: m.var || 0 }; };
+  const pack = (id) => { const m = S.heroes[id] || {}, h = HERO[id];
+    return { id, lv: m.lv || 1, star: m.star || 1, sk: m.sk || 1, var: m.var || 0, q: h ? heroQ(h, m) : 0, line: h ? heroLine(h, m) : "thuong" }; };
   const team = S.team.filter(Boolean).map(pack);
   const reserve = (S.reserve || []).filter(Boolean).filter((id) => !S.team.includes(id)).slice(0, 6).map(pack); // v1.7 dự bị trong mã
-  const payload = JSON.stringify({ v: 2, name: S.char.name, sect: S.char.sect, lv: S.char.lv, team, reserve, skills: S.skills });
+  const payload = JSON.stringify({ v: 3, name: S.char.name, sect: S.char.sect, lv: S.char.lv, team, reserve, skills: S.skills });
   return "MVL15." + b64e(payload) + "." + checksum(payload);
 }
 export function decodeTeamCode(code) {
@@ -112,13 +112,15 @@ export function decodeTeamCode(code) {
     if (!Array.isArray(d.team) || !d.team.length) return { err: "Mã không có đệ tử" };
     d.team = d.team.filter((t) => HERO[t.id]).slice(0, 6).map((t) => ({ id: t.id,
       lv: Math.max(1, Math.min(200, t.lv | 0 || 1)), star: Math.max(1, Math.min(5, t.star | 0 || 1)),
-      sk: Math.max(1, Math.min(10, t.sk | 0 || 1)), var: t.var || 0 }));
+      sk: Math.max(1, Math.min(10, t.sk | 0 || 1)), var: t.var || 0,
+      q: Math.max(HERO[t.id].q, Math.min(6, t.q | 0 || 0)), line: HERO_LINES[t.line] ? t.line : heroLine(HERO[t.id]) }));
     if (!d.team.length) return { err: "Đệ tử trong mã không hợp lệ" };
     // mã cũ v1 không có reserve → dự bị rỗng, vẫn đọc được; mã v2 lọc trùng đội chính
     const inTeam = new Set(d.team.map((t) => t.id));
     d.reserve = (Array.isArray(d.reserve) ? d.reserve : []).filter((t) => HERO[t.id] && !inTeam.has(t.id)).slice(0, 6)
       .map((t) => ({ id: t.id, lv: Math.max(1, Math.min(200, t.lv | 0 || 1)), star: Math.max(1, Math.min(5, t.star | 0 || 1)),
-        sk: Math.max(1, Math.min(10, t.sk | 0 || 1)), var: t.var || 0 }));
+        sk: Math.max(1, Math.min(10, t.sk | 0 || 1)), var: t.var || 0,
+        q: Math.max(HERO[t.id].q, Math.min(6, t.q | 0 || 0)), line: HERO_LINES[t.line] ? t.line : heroLine(HERO[t.id]) }));
     d.name = String(d.name || "Đội bạn bè").slice(0, 24);
     d.lv = Math.max(1, Math.min(200, d.lv | 0 || 1));
     d.sect = SECT[d.sect] ? d.sect : d.team[0] && HERO[d.team[0].id].sect;
@@ -128,19 +130,19 @@ export function decodeTeamCode(code) {
 /** dựng đơn vị địch từ mã đội hình: chỉ số thật theo cấp/sao/tầng chiêu trong mã */
 export function codeFoes(d) {
   const slots = [1, 0, 2, 4, 3, 5];
-  return d.team.map((t, i) => { const h = HERO[t.id], st = heroStatsAt(h, t.lv, t.star, t.var || 0);
+  return d.team.map((t, i) => { const h = HERO[t.id], st = heroStatsAt(h, t.lv, t.star, t.var || 0, t.q);
     return { id: h.id, name: h.name, sect: h.sect, lv: t.lv, model: h.model, tint: h.tint, melee: h.melee,
       role: h.role, slot: slots[i], hp: st.hp, atk: st.atk, def: st.def, spd: Math.round(st.spd),
-      crit: st.crit, dodge: st.dodge, lifesteal: st.lifesteal, resist: st.resist, q: h.q, vfx: h.sect,
-      skill: { ...h.skill, mult: h.skill.mult * (1 + 0.15 * (t.sk - 1)), lv: t.sk } }; });
+      crit: st.crit, dodge: st.dodge, lifesteal: st.lifesteal, resist: st.resist, q: t.q ?? h.q, line: t.line, vfx: h.sect,
+      skill: { ...h.skill, mult: h.skill.mult * (1 + 0.15 * (t.sk - 1)) * (1 + 0.08 * Math.max(0, (t.q ?? h.q) - h.q)), lv: t.sk } }; });
 }
 /** dự bị địch từ mã đội hình (cùng chỉ số thật như đội chính trong mã) */
 export function codeReserve(d) {
-  return (d.reserve || []).map((t) => { const h = HERO[t.id], st = heroStatsAt(h, t.lv, t.star, t.var || 0);
+  return (d.reserve || []).map((t) => { const h = HERO[t.id], st = heroStatsAt(h, t.lv, t.star, t.var || 0, t.q);
     return { id: h.id, name: h.name, sect: h.sect, lv: t.lv, model: h.model, tint: h.tint, melee: h.melee,
       role: h.role, hp: st.hp, atk: st.atk, def: st.def, spd: Math.round(st.spd),
-      crit: st.crit, dodge: st.dodge, lifesteal: st.lifesteal, resist: st.resist, q: h.q, vfx: h.sect,
-      skill: { ...h.skill, mult: h.skill.mult * (1 + 0.15 * (t.sk - 1)), lv: t.sk } }; });
+      crit: st.crit, dodge: st.dodge, lifesteal: st.lifesteal, resist: st.resist, q: t.q ?? h.q, line: t.line, vfx: h.sect,
+      skill: { ...h.skill, mult: h.skill.mult * (1 + 0.15 * (t.sk - 1)) * (1 + 0.08 * Math.max(0, (t.q ?? h.q) - h.q)), lv: t.sk } }; });
 }
 export const foesPower = (foes) => foes.reduce((a, f) => a + unitPower(f), 0);
 /** đội 2 người cùng máy: người 2 tự chọn từ lưới đệ tử, chỉ số cân bằng theo lực chiến đội 1 */

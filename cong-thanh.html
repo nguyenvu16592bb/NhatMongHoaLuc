@@ -115,7 +115,7 @@ async function endSession(win, city) {
   const ss = W.cong.session; W.cong.session = null;
   if (win) { W.cong.owned[city.id] = { since: Date.now(), lastTax: Date.now(), defendAt: Date.now() + 3 * 864e5, pendingDefend: false };
     W.cong.totalCaptured++; dq("congthanh");
-    const rw = { gold: city.taxGold * 2, ingot: city.taxKnb * 3, items: [city.taxItem, ["ruongbaovat", 1]] };
+    const rw = { gold: city.taxGold * 2, ingot: city.taxKnb * 3, items: [city.taxItem, ["ruongbaovat", 1], ...(city.lv >= 40 ? [["thantinh", 2], ["ruong_sr", 1]] : city.lv >= 30 ? [["thantinh", 1]] : [])] };
     const gg = grant(rw); S.contrib = (S.contrib || 0) + 150;
     mail(S, "🚩 Chiếm thành " + city.name, `Bang của bạn đã chiếm ${city.name}! Thuế tích lũy theo ngày thật (trần 7 ngày), nhận ở trang Công Thành. Quân địch mô phỏng sẽ vây thành sau khoảng 3 ngày.`);
     save(); refreshTop();

@@ -1,10 +1,11 @@
 // Khung giao diện chung theo video: dòng tin chạy + thanh trên + menu phụ + thanh dưới 6 nút, hộp thoại giấy, popup thưởng, hướng dẫn mũi tên.
-import { load, save, stamina, fakeNews, count, staminaMax, levelRewardsClaimable } from "./state.js";
+import { load, save, stamina, fakeNews, count, staminaMax, levelRewardsClaimable, rewardsClaimableCount, staminaInfo } from "./state.js";
 import { Audio } from "./audio.js";
 export { Audio };
 import { SECT, ITEMS, QUALITY, expNeed, STAMINA_MAX, SECT_LEADER, HERO } from "./data.js";
 
 export const $ = (s, r = document) => r.querySelector(s);
+try { const _q = JSON.parse(localStorage.getItem("mvl_save_v1"))?.settings?.quality; if (_q === "low") document.documentElement.classList.add("lowq"); } catch {} // v2.0 mức Thấp tắt hào quang động SSS
 export const fmt = (n) => Math.round(n).toLocaleString("vi-VN");
 export const por = (id) => `assets/portraits/${HERO[id]?.por || id}.png`;
 const NAV = [
@@ -36,7 +37,7 @@ export function mountShell(o = {}) {
   if (o.hideTop) { $("#ticker").style.display = $("#topbar").style.display = "none"; scr.style.top = "0"; }
   if (o.hideNav) { $("#nav").style.display = $("#sub").style.display = "none"; scr.style.bottom = "0"; }
   const nav = o.nav || "";
-  $("#nav").innerHTML = NAV.map(([k, ic, lb, h]) => `<a href="${k === "hthanh" && o.inCity ? "gameplay.html" : h}" class="${k === nav ? "on" : ""}" data-k="${k}"><span class="ic">${k === "hthanh" && o.inCity ? "🗺️" : ic}</span><span class="lb">${k === "hthanh" && o.inCity ? "H.Tẩu" : lb}</span>${(k === "skien" && levelRewardsClaimable(S)) || (k === "cho" && recruitReady(S)) ? '<span class="dot"></span>' : ""}</a>`).join("");
+  $("#nav").innerHTML = NAV.map(([k, ic, lb, h]) => `<a href="${k === "hthanh" && o.inCity ? "gameplay.html" : h}" class="${k === nav ? "on" : ""}" data-k="${k}"><span class="ic">${k === "hthanh" && o.inCity ? "🗺️" : ic}</span><span class="lb">${k === "hthanh" && o.inCity ? "H.Tẩu" : lb}</span>${(k === "skien" && rewardsClaimableCount(S)) || (k === "cho" && recruitReady(S)) ? '<span class="dot"></span>' : ""}</a>`).join("");
   const subs = o.subs || SUBS[nav];
   if (subs) { const cur = location.pathname.split("/").pop() + location.hash; $("#sub").innerHTML = `<span class="arr">◀</span>` + subs.map(([lb, ic, h]) => `<a href="${h}" class="${(o.sub || cur) === h || (!o.sub && h === location.pathname.split("/").pop()) ? "on" : ""}" style="position:relative">${ic} ${lb}${h === "chieu-mo.html" && recruitReady(S) ? '<span class="dot" style="position:absolute;top:1px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff2a2a;border:1px solid #fff"></span>' : ""}</a>`).join("") + `<span class="arr">▶</span>`; }
   else { $("#sub").style.display = "none"; if (!o.hideNav) scr.style.bottom = "54px"; }
@@ -60,7 +61,9 @@ export function refreshTop() {
   $("#tbAva").style.backgroundImage = `url(${por(lead)})`; $("#tbAva b").textContent = C.lv;
   $("#tbName").textContent = C.name; const need = expNeed(C.lv);
   $("#tbExp i").style.width = Math.min(100, C.exp / need * 100) + "%"; $("#tbExp span").textContent = `${fmt(C.exp)}/${fmt(need)}`;
-  $("#tbSta").textContent = `${stamina()}/${staminaMax(S)}`; $("#tbKnb").textContent = fmt(C.ingot); $("#tbBac").textContent = fmt(C.gold); /* không save() ở đây: tránh ghi localStorage mỗi 4 giây gây khựng máy yếu */
+  const _si = staminaInfo(S); $("#tbSta").textContent = `${_si.v}/${_si.max}${_si.reserve ? "+" + _si.reserve : ""}`;
+  $("#tbSta").title = `Thể lực ${_si.v}/${_si.max} · dự trữ ${_si.reserve} · hồi 1/${_si.perMin.toFixed(1)} phút${_si.fullMin ? ` · đầy sau ~${_si.fullMin} phút` : " · đã đầy"}`;
+  $("#tbSta").style.color = _si.nearFull ? "#ff8a5a" : ""; $("#tbKnb").textContent = fmt(C.ingot); $("#tbBac").textContent = fmt(C.gold); /* không save() ở đây: tránh ghi localStorage mỗi 4 giây gây khựng máy yếu */
 }
 export function toast(t) { const d = document.createElement("div"); d.className = "toastmv"; d.innerHTML = t; ($("#app") || document.body).appendChild(d); setTimeout(() => d.remove(), 2300); }
 /** hộp thoại giấy: buttons [[label, class, value]] */
@@ -93,7 +96,7 @@ export function guide(text, el, girl = "lientinh") {
   if (el) { const a = document.createElement("div"); a.className = "garrow"; app.appendChild(a); const place = () => { if (!a.isConnected) { clearInterval(iv); return; } const r = el.getBoundingClientRect(), R = app.getBoundingClientRect(); a.style.left = (r.left - R.left + r.width / 2 - 17) + "px"; a.style.top = (r.top - R.top - 44) + "px"; }; const iv = setInterval(place, 300); place(); }
 }
 export function clearGuide() { document.querySelectorAll("#guide,.garrow").forEach((e) => e.remove()); }
-export const qColor = (q) => ["#5ab0ff", "#c06bff", "#ffa23a", "#ff4d4d"][q] || "#ccc";
+export const qColor = (q) => ["#5ab0ff", "#c06bff", "#ffa23a", "#ff4d4d", "#19d3da", "#ff4dd8", "#ffd700"][q] || "#ccc";
 export const itemName = (it) => (it.kind === "equip" ? `<span style="color:${QUALITY[it.q].color}">${it.name}${it.plus ? " +" + it.plus : ""}</span>` : ITEMS[it.id].name);
 
 /** Màn hình tải chuẩn: % + bước hiện tại + thời gian đã chờ/ETA + nút Hủy (quy tắc đứng).

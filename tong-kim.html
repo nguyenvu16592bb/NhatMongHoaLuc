@@ -145,7 +145,7 @@ async function endSession() {
   const my = ss.pts[W.tong.side], foe = ss.pts[enemySide()], win = my > foe;
   W.tong.session = null; win ? W.tong.wins++ : W.tong.losses++;
   const bonus = addMerit(win ? 150 : 50);
-  const rw = win ? { gold: 150000 + C.lv * 2000, ingot: 60, items: [["tantrang" + (C.lv >= 100 ? 2 : 1), 4], ["ruongvang", 1]] }
+  const rw = win ? { gold: 150000 + C.lv * 2000, ingot: 60, items: [["tantrang" + (C.lv >= 100 ? 2 : 1), 4], ["ruongvang", 1], ...(C.lv >= 30 ? [["thantinh", 1]] : []), ...(C.lv >= 40 && Math.random() < 0.35 ? [["ruong_sr", 1]] : [])] }
     : { gold: 50000 + C.lv * 800, items: [["stone", 10]] };
   const gg = grant(rw);
   mail(S, win ? "🏆 Tống Kim thắng trận" : "🚩 Tống Kim kết thúc",

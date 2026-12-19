@@ -85,7 +85,7 @@ async function fight() { const team = T.team.filter(Boolean); if (!team.length) 
   if (res.win) { T.best = Math.max(T.best, f); T.floor = f + 1;
     if (T.endless) { PV.endlessBest = Math.max(PV.endlessBest, f);
       if (f % 5 === 0) { const g2 = grant({ ingot: 20 + f, items: [["ruongbaovat", 1]] }); extra += ` · ♾️ mốc vô tận tầng ${f}: ${g2.lines.join(" · ")}`; } }
-    const silver = 2000 + f * 600, g = grant({ gold: silver, items: [["linhqua", 2 + Math.floor(f / 3)]] }); lines = [...g.lines, ...dropV17(Math.min(200, 10 + f * 4), f % 5 === 0)];
+    const silver = 2000 + f * 600, g = grant({ gold: silver, items: [["linhqua", 2 + Math.floor(f / 3)]] }); lines = [...g.lines, ...dropV17(Math.min(200, 10 + f * 4), f % 5 === 0, "thap")];
     if (f % 5 === 0) { const nx = TOWER_SKILLS.find((x) => !T.owned.includes(x.id)); if (nx) { T.owned.push(nx.id); extra += ` · lĩnh ngộ ${nx.name}!`; } } dq("tower"); }
   if (!res.win && T.endless) { extra += ` · ♾️ dừng vô tận ở tầng ${f} (kỷ lục ${PV.endlessBest})`; T.endless = false; }
   save(); refreshTop();

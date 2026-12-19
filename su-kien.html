@@ -14,8 +14,8 @@
 .god{position:absolute;right:6px;bottom:6px;font-size:84px}</style></head><body>
 <script type="module">
 import { mountShell, $, fmt, toast, paper, rewardPopup, itemIco, refreshTop, por } from "./js/shell.js";
-import { load, save, grant, stamina, addIngot, dq, claimLevelReward, levelRewardsClaimable, vipLv, vipPerks, staminaMax, visitLimit, visitMaster, visitAll, visitGift, visitHoliday } from "./js/state.js";
-import { ITEMS, LEVEL_REWARDS, VIP_BY_LEVEL, VIP_MAX, vipPerkLines, VISIT_MASTERS, VISIT_TIERS, visitTierAt } from "./js/data.js";
+import { load, save, grant, stamina, addIngot, dq, claimLevelReward, levelRewardsClaimable, vipLv, vipPerks, staminaMax, visitLimit, visitMaster, visitAll, visitGift, visitHoliday, staminaInfo, buyStamina, staBuyInfo, claimFreeStamina, claimGiftStamina, claimAllLevelRewards, levelV20Claimable, claimSign30, claimWeeklyReward, claimMonthlyReward, claimActivityReward, claimVipDaily, claimGiftBox, claimWeeklyRankReward, rewardsClaimableCount } from "./js/state.js";
+import { ITEMS, LEVEL_REWARDS, VIP_BY_LEVEL, VIP_MAX, vipPerkLines, VISIT_MASTERS, VISIT_TIERS, visitTierAt, STA_FREE_SLOTS, staFreeAmount, ACT_MILESTONES, GIFT_BOX_Q, SIGN30, QUALITY } from "./js/data.js";
 import { Audio } from "./js/audio.js";
 const scr = mountShell({ nav: "skien" }); const S = load(), C = S.char; const day = new Date().toISOString().slice(0, 10);
 S.ev ||= {}; if (S.ev.day !== day) S.ev = { ...S.ev, day, sta: [], tt: 0 };
@@ -25,8 +25,19 @@ const SIGN = [{ gold: 10000, items: [["ruongvang", 3]], label: "Hôm nay" }, { g
 const LVR = LEVEL_REWARDS; // v1.4: 42 mốc tới cấp 200, 6 mốc đầu giữ nguyên thưởng cũ
 function draw() {
   const t = (location.hash || "#thambai").slice(1); let h = "";
-  if (t === "theluc") { const slots = [["Trưa", "11:00 – 14:00"], ["Tối", "17:00 – 20:00"]];
-    h = `<div class="intro">Mỗi ngày 2 khung giờ, chưởng môn nhận miễn phí <b>15 thể lực</b> (bản prototype cho nhận bất kỳ lúc nào).<br>Thể lực hiện có: <b>${stamina()}/${staminaMax(S)}</b></div>` + slots.map(([n, tm], i) => `<div class="lvrow"><div class="t">${n}<br><small>${tm}</small></div><div class="cell">${itemIco("gaquay")}⚡ x15</div><div class="grow"></div><div class="medal ${S.ev.sta.includes(i) ? "done" : ""}" data-sta="${i}">${S.ev.sta.includes(i) ? "Đã" : "Nhận"}</div></div>`).join(""); }
+  if (t === "theluc") { const si = staminaInfo(S), bi = staBuyInfo(S), hour = new Date().getHours();
+    const gotFree = S.staFree?.day === day ? S.staFree.got : [];
+    h = `<div class="intro" style="text-align:left">⚡ <b>Thể lực mở rộng tới cấp 200</b>: trần = 120 + (cấp−1)×480/199 + VIP×10 → cấp 1: 120 · cấp 50: 238 · cấp 200: 600 (+VIP).<br>
+    Hiện có <b>${si.v}/${si.max}</b> · dự trữ <b>${si.reserve}</b> (nhận tràn vào dự trữ, tiêu dùng dần) · hồi 1 điểm/${si.perMin.toFixed(1)} phút (nhanh dần theo cấp/VIP, tính cả offline)${si.fullMin ? ` · đầy sau ~${si.fullMin} phút` : " · <b>đã đầy</b>"}${si.nearFull && si.fullMin ? " · ⚠️ sắp đầy, nên tiêu thể lực" : ""}</div>
+    <div class="lvrow"><div class="t">Mua thể lực</div><div class="cell">⚡ +${bi.amount}/lượt<br><small>đã mua ${bi.n}/${bi.maxBuy} lượt hôm nay</small></div><div class="grow"></div>
+    <div class="medal ${bi.price ? "" : "done"}" data-buy-sta="1" style="font-size:11px">${bi.price ? "🔶 " + bi.price : "Hết lượt"}</div></div>
+    <div class="intro">Nhận miễn phí theo giờ thật, mỗi mốc +${staFreeAmount(C.lv)} thể lực (tăng theo cấp):</div>` +
+    STA_FREE_SLOTS.map((sl, i) => { const got = gotFree.includes(i), open = hour >= sl.from && hour < sl.to;
+      return `<div class="lvrow"><div class="t">${sl.name}<br><small>${sl.from}:00 – ${sl.to}:00</small></div><div class="cell">⚡ x${staFreeAmount(C.lv)}</div><div class="grow"></div>
+      <div class="medal ${got ? "done" : open ? "" : "off"}" data-free-sta="${i}">${got ? "Đã" : open ? "Nhận" : "Chưa giờ"}</div></div>`; }).join("") +
+    `<div class="lvrow"><div class="t">Bạn bè/Bang<br><small>tặng thể lực</small></div><div class="cell">⚡ x${20 + Math.floor(Math.min(200, C.lv) / 20)}<br><small>mô phỏng local</small></div><div class="grow"></div>
+    <div class="medal ${S.staGiftDay === day ? "done" : ""}" data-gift-sta="1">${S.staGiftDay === day ? "Đã" : "Nhận"}</div></div>
+    <div class="intro">Thức ăn/đan thể lực bậc cao mua ở Chợ: 🥟 Bánh Bao +30 (cấp 40) · 🍶 Rượu Quý +60 (80) · 🍄 Linh Chi +120 (120) · 💊 Thần Tiên Đan +240 (160).</div>`; }
   if (t === "thambai") { const n = S.signN || 0, can = S.signDay !== day, V = S.visit, lim = visitLimit(S), hol = visitHoliday();
     const affBar = (aff) => { const ti = visitTierAt(aff), nx = VISIT_TIERS[ti + 1];
       return `<div style="height:6px;background:#0006;border-radius:3px;overflow:hidden;margin:3px 0"><i style="display:block;height:100%;width:${nx ? Math.min(100, aff / nx.n * 100) : 100}%;background:linear-gradient(90deg,#ff8ab0,#ff4d7a)"></i></div>
@@ -46,23 +57,60 @@ function draw() {
     h = `<div class="intro" style="text-align:left">⬆️ <b>Thăng cấp tới 200</b> — cấp hiện tại <b>${C.lv}</b> · đã nhận <b>${gotN}/${LVR.length}</b> mốc${next ? ` · mốc kế tiếp cấp <b>${next[0]}</b>` : " · đã tới mốc cuối cấp 200"}${claimN ? ` · <b style="color:#c8200e">${claimN} mốc chờ nhận</b>` : ""}<br>
       👑 <b>VIP ${vip}${vip >= VIP_MAX ? " (tối đa)" : ""}</b>${nextVip ? ` · VIP ${nextVip[0]} mở ở cấp ${nextVip[1]}` : ""}<br>
       <span class="small">Đặc quyền hiện tại: ${vipPerkLines(vip).join(" · ")}${nextVip ? `<br>Bậc kế tiếp VIP ${nextVip[0]}: ${vipPerkLines(nextVip[0]).join(" · ")}` : ""}</span>
-      ${claimN > 1 ? `<div class="mt" style="text-align:center"><button class="btn red" id="claimAll">Nhận tất cả ${claimN} mốc</button></div>` : ""}</div>` +
+      ${claimN + levelV20Claimable(S) > 0 ? `<div class="mt" style="text-align:center"><button class="btn red" id="claimAll">Nhận tất cả ${claimN + levelV20Claimable(S)} mốc (gồm thưởng mỗi cấp v2.0)</button></div><div class="small">v2.0: thêm thưởng <b>mỗi cấp 2→200</b> (mốc tròn 10 thưởng lớn KNB/Rương SR/mảnh/Thần Tinh), cấp đã qua chưa nhận vẫn nhận được, chống nhận trùng. Đang chờ: ${levelV20Claimable(S)} mốc mỗi cấp.</div>` : ""}</div>` +
       LVR.map(([lv, r]) => { const got = (S.lvGot || []).includes(lv), ok = C.lv >= lv;
         return `<div class="lvrow" id="lvr-${lv}" ${ok && !got ? 'style="border-color:#c8200e;box-shadow:0 0 8px #ff8a5a"' : ""}><div class="t">Lên cấp <b style="color:#c8200e">${lv}</b>${r.vip ? `<br><span class="vip" style="font-size:13px">VIP ${r.vip}</span>` : ""}</div><div class="medal ${got ? "done" : ok ? "" : "off"}" data-lv="${lv}">${got ? "Đã" : ok ? "Nhận" : "🔒"}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${rw(r)}</div></div>`; }).join(""); }
   if (t === "nhanthuong") { const O = [[5, { gold: 3000 }], [15, { items: [["gaquay", 2]] }], [30, { ingot: 10 }], [60, { items: [["ruongvang", 1], ["chiakhoa", 1]] }]];
-    h = `<div class="intro">Quà online hôm nay — đã chơi <b>${Math.floor(S.onlineMin || 0)}</b> phút.</div>` + O.map(([m, r], i) => { const got = (S.onlineClaimed || []).includes(i), ok = (S.onlineMin || 0) >= m;
-      return `<div class="lvrow"><div class="t">${m} phút</div><div class="medal ${got ? "done" : ok ? "" : "off"}" data-on="${i}" data-r='${JSON.stringify(r)}'>${got ? "Đã" : "Nhận"}</div>${rw(r)}</div>`; }).join(""); }
+    const act = S.act?.day === day ? S.act : { pts: 0, got: [] }, vip = vipLv(S);
+    const row = (title, sub, btn) => `<div class="lvrow"><div class="grow"><b>${title}</b><br><small>${sub}</small></div>${btn}</div>`;
+    const medal = (attr, label, cls = "") => `<div class="medal ${cls}" ${attr} style="font-size:11px">${label}</div>`;
+    h = `<div class="intro" style="text-align:left">🎁 <b>Nhận thưởng mở rộng tới cấp 200</b> — đang chờ nhận <b>${rewardsClaimableCount(S)}</b> mục (chấm đỏ ở menu Sự kiện). Thưởng tuần/tháng/xếp hạng là mô phỏng local.</div>` +
+    row(`📅 Điểm danh 30 ngày`, `Đã điểm danh ${S.sign30?.n || 0} ngày · mốc kế ngày ${(S.sign30?.n || 0) % 30 + 1}/30: KNB/bạc/Tàn Trang/đá, ngày 7/14/21/28 Thần Tinh, ngày 30 Rương SR`,
+      medal('data-rw="sign30"', S.sign30?.lastDay === day ? "Đã" : "Nhận", S.sign30?.lastDay === day ? "done" : "")) +
+    row(`🗓️ Thưởng tuần`, `Bạc/KNB/thể lực/Tàn Trang/Thần Tinh${C.lv >= 80 ? "/mảnh SR" : ""} theo cấp ${C.lv}`,
+      medal('data-rw="weekly"', "Nhận")) +
+    row(`🌙 Thưởng tháng`, `Bạc/KNB/thể lực/Rương Bảo Vật/Thần Tinh/mảnh SR${C.lv >= 80 ? "/Rương SR" : ""}`,
+      medal('data-rw="monthly"', "Nhận")) +
+    row(`👑 Quà VIP hằng ngày`, vip ? `VIP ${vip}: 🔶${10 + vip * 5} · bạc · ⚡${30 + vip * 5}` : "Chưa có VIP — mở VIP theo cấp ở tab Thăng cấp",
+      medal('data-rw="vip"', vip ? "Nhận" : "🔒", vip ? "" : "off")) +
+    row(`🏆 Xếp hạng tuần (mô phỏng local)`, `Theo điểm Luận Kiếm hiện tại ${S.arena?.pts || 0}`,
+      medal('data-rw="rank"', "Nhận")) +
+    `<div class="intro">⚡ Năng động hôm nay: <b>${act.pts} điểm</b> (làm nhiệm vụ/hoạt động cộng điểm, thưởng nhân theo cấp)</div>` +
+    ACT_MILESTONES.map(([p, r]) => row(`Năng động ${p} điểm`, `Bạc ×${(1 + Math.min(200, C.lv) / 100).toFixed(1)} theo cấp + vật phẩm`,
+      medal(`data-act="${p}"`, act.got.includes(p) ? "Đã" : act.pts >= p ? "Nhận" : p + "đ", act.got.includes(p) ? "done" : act.pts >= p ? "" : "off"))).join("") +
+    `<div class="intro">🎁 Rương quà theo phẩm trang bị (nhận 1 lần/phẩm, mở theo cấp):</div>` +
+    GIFT_BOX_Q.map((b) => { const got = (S.giftBoxGot || []).includes(b.q), ok = C.lv >= b.reqLv;
+      return row(`<span style="color:${QUALITY[b.q].color}">${b.name}</span>`, ok ? "Trang bị phẩm " + QUALITY[b.q].rank + " + KNB/bạc" : `🔒 Mở ở cấp ${b.reqLv}`,
+        medal(`data-giftbox="${b.q}"`, got ? "Đã" : ok ? "Mở" : "🔒", got ? "done" : ok ? "" : "off")); }).join("") +
+    `<div class="intro">Quà online hôm nay — đã chơi <b>${Math.floor(S.onlineMin || 0)}</b> phút.</div>` +
+    O.map(([m, r], i) => { const got = (S.onlineClaimed || []).includes(i), ok = (S.onlineMin || 0) >= m;
+      return `<div class="lvrow"><div class="t">${m} phút</div><div class="medal ${got ? "done" : ok ? "" : "off"}" data-on="${i}" data-r='${JSON.stringify(r)}'>${got ? "Đã" : "Nhận"}</div>${rw(r)}</div>`; }).join("") +
+    ((S.rwHist || []).length ? `<div class="intro" style="text-align:left">🧾 <b>Lịch sử nhận thưởng gần đây</b><br>${S.rwHist.slice(0, 8).map((x) =>
+      `· ${x.src}: ${x.lines.join(" · ").replace(/<[^>]+>/g, "")}`).join("<br>")}</div>` : ""); }
   if (t === "thantai") h = `<div id="tt"><h2>Thần tài đến</h2><div style="color:#5a1a00;font:700 12px 'Noto Serif',serif;margin-top:4px">~ Thần tài rời đi sau 4 ngày 23 giờ ~</div><div style="font:900 22px 'Noto Serif',serif;color:#8a1a00" id="ttc"></div>
     <div class="digits" id="dg">${"00000".split("").map((d) => `<b>${d}</b>`).join("")}</div><div class="small" style="color:#5a1a00">Mỗi lần quay tốn 🔶 50 KNB, nhận lại 50 – 600 KNB · hôm nay ${S.ev.tt}/3 lần</div>
     <div class="mt"><button class="btn red" id="spin" style="font-size:16px;height:40px;min-width:140px">Đón Thần tài</button></div><div class="god">🧧</div></div>`;
   $("#sk").innerHTML = h;
-  $("#sk").onclick = async (e) => { if (e.target.closest("#claimAll")) { const lines = []; let n = 0;
-      for (const [lv] of LVR) { const g = claimLevelReward(lv); if (g) { n++; lines.push(...g.lines); } }
+  $("#sk").onclick = async (e) => { if (e.target.closest("#claimAll")) { const { n, lines } = claimAllLevelRewards();
       save(); refreshTop(); await rewardPopup(lines.slice(0, 40).concat(lines.length > 40 ? [`…và ${lines.length - 40} phần thưởng nữa`] : []), `Nhận ${n} mốc thăng cấp`); draw(); return; }
     if (e.target.closest("#visitAll")) { const r = visitAll(); if (r.err) { Audio.error(); return toast(r.err); }
       Audio.visit(true); save(); refreshTop(); await rewardPopup(r.lines.slice(0, 48).concat(r.lines.length > 48 ? [`…và ${r.lines.length - 48} dòng nữa`] : []), `Thăm nhanh ${r.n} cao thủ`, `Còn ${r.left} lượt hôm nay`); draw(); return; }
     const m = e.target.closest(".medal,#spin"); if (!m || m.classList.contains("off") || m.classList.contains("done")) return;
-    if (m.dataset.sta) { S.ev.sta.push(+m.dataset.sta); stamina(); S.stamina.v = Math.min(99, S.stamina.v + 15); toast("+15 thể lực"); }
+    if (m.dataset.buySta) { const r = buyStamina();
+      toast(r.ok ? `⚡ +60 thể lực (🔶${r.price}) · lượt ${r.n}/${r.maxBuy}${r.over ? " · tràn " + r.over + " vào dự trữ" : ""}` :
+        r.err === "max" ? "Hết lượt mua thể lực hôm nay" : `Không đủ KNB: cần 🔶${r.price}`); }
+    if (m.dataset.freeSta) { const r = claimFreeStamina(+m.dataset.freeSta);
+      toast(r.ok ? `⚡ +${r.amount} thể lực miễn phí${r.over ? " (tràn dự trữ)" : ""}` : r.err === "hour" ? `Chưa tới giờ nhận (${r.from}:00–${r.to}:00)` : "Đã nhận mốc này hôm nay"); }
+    if (m.dataset.giftSta) { const r = claimGiftStamina();
+      toast(r.ok ? `⚡ Bạn bè/Bang tặng +${r.amount} thể lực (mô phỏng local)` : "Hôm nay đã nhận quà tặng thể lực"); }
+    if (m.dataset.rw) { const fn = { sign30: claimSign30, weekly: claimWeeklyReward, monthly: claimMonthlyReward, vip: claimVipDaily, rank: claimWeeklyRankReward }[m.dataset.rw];
+      const r = fn(); if (r.err) { Audio.error(); toast(r.err === "novip" ? "Chưa có VIP" : "Đã nhận rồi — chống nhận trùng"); }
+      else await rewardPopup(r.lines, "Nhận thưởng"); }
+    if (m.dataset.act) { const g = claimActivityReward(+m.dataset.act);
+      if (!g) { Audio.error(); toast("Chưa đủ điểm năng động hoặc đã nhận"); } else await rewardPopup(g.lines, "Thưởng năng động"); }
+    if (m.dataset.giftbox) { const r = claimGiftBox(+m.dataset.giftbox);
+      if (r.err) { Audio.error(); toast(r.err === "lv" ? `Mở ở cấp ${r.need}` : "Đã mở rương này rồi"); }
+      else await rewardPopup(r.lines, "Rương quà theo phẩm"); }
     if (m.dataset.visit) { const r = visitMaster(m.dataset.visit); if (r.err) { Audio.error(); return toast(r.err); }
       Audio.visit(!!r.tierUp); await rewardPopup(r.lines, `Thăm bái ${r.master.name}`, `${r.master.line}<br>Thân mật ${r.aff} · ${r.tier}${r.tierUp ? " 🎉 lên bậc!" : ""} · chuỗi ${r.streak} ngày · còn ${r.left} lượt${r.holiday ? " · 🎉 " + r.holiday + " quà ×2" : ""}`); }
     if (m.dataset.sign) { const i = +m.dataset.sign; if (i !== (S.signN || 0) || S.signDay === day) return; S.signN = i + 1; S.signDay = day; await rewardPopup(grant(SIGN[i]).lines); }

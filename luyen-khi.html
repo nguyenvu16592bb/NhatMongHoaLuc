@@ -16,39 +16,45 @@
 </style></head><body>
 <script type="module">
 import { mountShell, $, fmt, toast, paper, refreshTop, Audio } from "./js/shell.js";
-import { load, save, count, allEquips, findEquip, eqLevelUp, eqRankUp, stonePower, eqReroll, rerollCost, gemSocket, gemRemove, gemRemoveCost, gemMerge, eqEnhance, insureGoldCost, eqTransfer, transferCost, eqDecompose, equipScore, setBonus } from "./js/state.js";
-import { QUALITY, SLOT, SLOTS, HERO, eqLvCost, eqLvFactor, EQ_MAX_LV, EQ_RANK_NEED, eqRankCost, eqTier, EQ_NAMES, ITEMS, EQ_SET, HE_SETS, HE_ICON, HE_COLOR, equipHe, ensureEquip, subLineTxt, gemHoleOpen, gemHoleNeed, bonusTxt, enhanceCost } from "./js/data.js";
+import { load, save, count, allEquips, findEquip, eqLevelUp, eqRankUp, stonePower, eqReroll, rerollCost, gemSocket, gemRemove, gemRemoveCost, gemMerge, eqEnhance, insureGoldCost, eqTransfer, transferCost, eqDecompose, equipScore, setBonus, eqCombine, eqCombinePool, rankInsureGold } from "./js/state.js";
+import { QUALITY, SLOT, SLOTS, HERO, eqLvCost, eqLvFactor, EQ_MAX_LV, EQ_RANK_NEED, eqRankCost, eqTier, EQ_NAMES, ITEMS, EQ_SET, HE_SETS, HE_ICON, HE_COLOR, equipHe, ensureEquip, subLineTxt, gemHoleOpen, gemHoleNeed, bonusTxt, enhanceCost, EQ_LINES, equipLine, equipLineName, setProgressTxt, SUBLINE_N, subLineCap, EQ_ATTR_NAME } from "./js/data.js";
 const scr = mountShell({ nav: "mphai", sub: "luyen-khi.html" }); const S = load(), C = S.char;
 scr.innerHTML = `<div id="lk"><div id="hd">Thần Binh Các</div><div id="cur" class="paper"></div><div id="flt"></div><div id="list"></div></div>`;
 let sel = new URLSearchParams(location.search).get("uid"), flt = "all", lockIdx = [];
-const rk = (q) => `<span class="rk" style="background:${QUALITY[q].color}">${QUALITY[q].rank}</span>`;
+const rk = (q) => `<span class="rk q${q}" style="background:${QUALITY[q].color}">${QUALITY[q].rank}</span>`;
+const lineTag = (it) => { const l = EQ_LINES[equipLine(it)]; return `<span class="lineTag" style="background:${l.color}">${l.icon} ${equipLineName(it)}</span>`; };
 const SN = { atk: "Công", hp: "Sinh lực", def: "Thủ", crit: "Bạo kích" }, sv = (k, v) => (k === "crit" ? (v * 100).toFixed(1) + "%" : fmt(Math.round(v)));
 const where = (u) => { const w = findEquip(u)?.where || ""; if (w === "bag") return "Túi nải"; if (w === "warehouse") return "Kho phụ"; const [a] = w.split(":"); return a === "leader" ? "Chưởng môn" : HERO[a]?.name || ""; };
 function v17Html(it) {
   ensureEquip(it);
   const he = equipHe(it), wearer = findEquip(it.uid)?.where, worn = wearer && wearer !== "bag" && wearer !== "warehouse";
   const wornItems = worn ? (wearer.startsWith("leader") ? Object.values(S.equip) : Object.values(S.heroes[wearer.split(":")[0]]?.eq || {})) : [it];
-  const bonus = setBonus(wornItems.filter(Boolean));
+  const wearerSect = !worn ? null : wearer.startsWith("leader") ? C.sect : HERO[wearer.split(":")[0]]?.sect;
+  const bonus = setBonus(wornItems.filter(Boolean), wearerSect);
   const ec = enhanceCost(it.plus || 0, it.lv || 1), rc2 = rerollCost(it, lockIdx.length);
-  const gemsOwned = S.bag.filter((b) => ITEMS[b.id]?.gemHe).sort((a, b) => ITEMS[b.id].gemLv - ITEMS[a.id].gemLv);
+  const gemsOwned = S.bag.filter((b) => ITEMS[b.id]?.gemHe || ITEMS[b.id]?.gemKind).sort((a, b) => ITEMS[b.id].gemLv - ITEMS[a.id].gemLv);
   const transferTargets = S.bag.filter((b) => b.kind === "equip" && b.slot === it.slot && b.uid !== it.uid).sort((a, b) => equipScore(b) - equipScore(a)).slice(0, 3);
   return `<div class="mt" style="border-top:1px dashed #a07a3a;padding-top:5px">
-    <div class="small">${it.set && EQ_SET[it.set] ? `<b style="color:${EQ_SET[it.set].color}">Bộ ${EQ_SET[it.set].name}</b> (mốc 2/4/6/8) · ` : ""}Hệ <b style="color:${HE_COLOR[he]}">${HE_ICON[he]} ${he}</b> (bộ ngũ hành 3/5) · điểm món ${fmt(equipScore(it))}</div>
-    ${bonus.lines.length ? `<div class="small">${bonus.lines.map((l) => `<span style="color:${l.color}"><b>${l.name}</b> ${l.n} món${l.got.length ? " ✔ mốc " + l.got.join("/") : ""}${l.next ? ` (mốc kế ${l.next})` : ""}</span>`).join(" · ")}</div>
+    <div class="small">${lineTag(it)} <span class="small">${EQ_LINES[equipLine(it)].desc}</span><br>Hệ <b style="color:${HE_COLOR[he]}">${HE_ICON[he]} ${he}</b> (bộ ngũ hành 3/5) · điểm món ${fmt(equipScore(it))}</div>
+    ${bonus.lines.length ? `<div class="small">Tiến độ bộ: ${bonus.lines.map((l) => `<span style="color:${l.color}"><b>${l.name}</b> ${l.n} món${l.got.length ? " ✔ mốc " + l.got.join("/") : ""}${l.next ? ` (mốc kế ${l.next})` : ""}${l.note ? " · " + l.note : ""}</span>`).join(" · ")}</div>
     <div class="small">Tổng bonus bộ/dòng phụ/đá ${worn ? "đang mặc" : "(chỉ món này)"}: <b>${bonusTxt(bonus) || "—"}</b></div>` : ""}
-    <div class="mt"><b>Dòng phụ tẩy luyện</b> <span class="small">(${it.subLines.length} dòng theo phẩm · 🌀 Đá Tẩy Luyện có ${count("da_tayluyen")})</span></div>
+    <div class="mt"><b>Dòng phụ tẩy luyện</b> <span class="small">(${it.subLines.length} dòng · phẩm ${QUALITY[it.q].rank} có ${SUBLINE_N[it.q]} dòng${equipLine(it)==="tinanh"?" +1 Tinh Anh":""} · 🌀 có ${count("da_tayluyen")} · trần 1 dòng SSS: Công ${(subLineCap("atk")*100).toFixed(1)}%, Phá giáp ${(subLineCap("armorPen")*100).toFixed(1)}%, Sát thương bạo ${(subLineCap("critDmg")*100).toFixed(1)}%, Giảm hồi chiêu ${(subLineCap("cdr")*100).toFixed(1)}%)</span></div>
     ${it.subLines.length ? it.subLines.map((l, i) => `<div class="small">✦ ${subLineTxt(l)} <button class="btn sm ${lockIdx.includes(i) ? "red" : "blue"}" data-lock="${i}" style="padding:0 7px">${lockIdx.includes(i) ? "🔒 Đã khóa" : "Khóa"}</button></div>`).join("")
       + `<div class="row mt" style="gap:5px;justify-content:center"><button class="btn sm" id="reroll">Tẩy luyện (🌀×${rc2.stone} + ⚪${fmt(rc2.gold)})</button></div><div class="small center">Khóa dòng giữ nguyên khi tẩy, phí tăng theo số khóa</div>`
       : `<div class="small">Phẩm Thường không có dòng phụ — tiến phẩm B trở lên để có dòng.</div>`}
-    <div class="mt"><b>Khảm đá ngũ hành</b> <span class="small">(3 đá cùng hệ +2%, 5 đá +5% chỉ số hệ)</span></div>
+    <div class="mt"><b>Khảm đá</b> <span class="small">(ngũ hành: 3 đá cùng hệ +2%, 5 đá +5% · đá Phá giáp/Kháng bạo/Sát thương bạo cấp 1–10 ghép 3→1)</span></div>
     <div class="row" style="gap:5px;flex-wrap:wrap">${it.gems.map((g, i) => { const open = gemHoleOpen(it, i), d = g && ITEMS[g];
       return `<span class="small" style="border:1px solid #a07a3a;border-radius:6px;padding:3px 6px;background:#fff8">${!open ? `🔒 Lỗ ${i + 1}: ${gemHoleNeed[i]}` : d ? `${d.icon} ${d.name} <button class="btn sm red" data-gemoff="${i}" style="padding:0 6px">Tháo ⚪${fmt(gemRemoveCost(it))}</button>` : `○ Lỗ ${i + 1} trống`}</span>`; }).join("")}</div>
     ${gemsOwned.length ? `<div class="small mt">Đá trong túi (bấm Khảm vào lỗ trống đầu tiên · Ghép 3→1 cấp trên):</div><div class="row" style="gap:4px;flex-wrap:wrap">${gemsOwned.map((b) => { const d = ITEMS[b.id];
-      return `<span class="small">${d.icon}${d.name.replace("Đá ", "")} ×${b.n} <button class="btn sm" data-gemon="${b.id}" style="padding:0 6px">Khảm</button>${b.n >= 3 && d.gemLv < 10 ? ` <button class="btn sm blue" data-gemmerge="${d.gemHe}:${d.gemLv}" style="padding:0 6px">Ghép</button>` : ""}</span>`; }).join("")}</div>`
+      return `<span class="small">${d.icon}${d.name.replace("Đá ", "")} ×${b.n} <button class="btn sm" data-gemon="${b.id}" style="padding:0 6px">Khảm</button>${b.n >= 3 && d.gemLv < 10 ? ` <button class="btn sm blue" data-gemmerge="${d.gemKind || d.gemHe}:${d.gemLv}" style="padding:0 6px">Ghép</button>` : ""}</span>`; }).join("")}</div>`
       : `<div class="small">Chưa có đá ngũ hành — rơi ở hành tẩu/phụ bản/tháp/PvP, mua đá cấp 1 ở Chợ.</div>`}
     <div class="mt"><b>Cường hóa +${it.plus || 0}/15</b> <span class="small">⚪${fmt(ec.gold)} + 💎×${ec.stone} · tỉ lệ ${Math.round(ec.rate * 100)}%${(it.plus || 0) >= 5 ? " · thất bại tụt 1 cấp nếu không bảo hiểm" : ""} · 🧿 có ${count("baohiem")}</span></div>
     <div class="row mt" style="gap:5px;flex-wrap:wrap;justify-content:center"><button class="btn sm" data-enh="">Cường hóa</button>
       <button class="btn sm blue" data-enh="item">+ Bảo hiểm 🧿</button><button class="btn sm blue" data-enh="gold">+ Bảo hiểm ⚪${fmt(insureGoldCost(it))}</button></div>
+    ${(() => { const pool = eqCombinePool(it.slot, it.q).filter(x => x.uid !== it.uid);
+      const need = wearer === "bag" ? 2 : 3, can = it.q < 7 && pool.length >= need;
+      return `<div class="mt"><b>Hợp thành 3→1</b> <span class="small">3 món cùng ô ${SLOT[it.slot].name} cùng phẩm ${QUALITY[it.q].rank} trong túi → 1 món ${it.q<7?QUALITY[it.q+1].rank:"—"} cùng dòng (có thêm ${pool.length} món, cần ${need} món nữa${it.q>=7?" · SSS là phẩm tối thượng":""})</span></div>
+      <div class="row mt" style="justify-content:center"><button class="btn sm green" id="combine" ${can?"":"disabled"}>Hợp thành lên ${it.q<7?QUALITY[it.q+1].rank:"SSS"}</button></div>`; })()}
     <div class="mt"><b>Chuyển rèn/dòng phụ/đá</b> <span class="small">sang món cùng ô trong túi (⚪${fmt(transferCost(it))})</span></div>
     ${transferTargets.length ? transferTargets.map((t) => `<div class="small"><span style="color:${QUALITY[t.q].color}"><b>${t.name}</b></span> Lv${t.lv} ${QUALITY[t.q].rank} · điểm ${fmt(equipScore(t))} <button class="btn sm" data-transfer="${t.uid}" style="padding:0 7px">Chuyển sang</button></div>`).join("")
       : `<div class="small">Túi chưa có món ${SLOT[it.slot].name} khác để chuyển.</div>`}
@@ -68,7 +74,7 @@ function bindV17(it) {
   cur.querySelectorAll("[data-gemoff]").forEach((b) => (b.onclick = () => { const r = gemRemove(sel, +b.dataset.gemoff); save(); refreshTop();
     toast({ ok: "Đã tháo đá về túi", gold: "Không đủ bạc tháo đá", empty: "Lỗ trống" }[r] || r); draw(); }));
   cur.querySelectorAll("[data-gemmerge]").forEach((b) => (b.onclick = () => { const [he, lv] = b.dataset.gemmerge.split(":");
-    const r = gemMerge(he, +lv); save(); toast(r === "ok" ? `✨ Ghép thành Đá ${he} cấp ${+lv + 1}` : "Cần 3 viên cùng hệ cùng cấp"); draw(); }));
+    const r = gemMerge(he, +lv); save(); toast(r === "ok" ? `✨ Ghép thành đá cấp ${+lv + 1}` : "Cần 3 viên cùng loại/hệ cùng cấp"); draw(); }));
   cur.querySelectorAll("[data-enh]").forEach((b) => (b.onclick = () => { const r = eqEnhance(sel, b.dataset.enh); save(); refreshTop();
     if (r.err) toast({ max: "Đã cường hóa +15 tối đa", gold: "Không đủ bạc", stone: "Thiếu Huyền Tinh Thạch", insure: "Hết Phù Bảo Hiểm (mua ở Chợ)" }[r.err] || r.err);
     else if (r.ok) { Audio.skillUp?.(it.plus); toast(`✨ Cường hóa thành công +${it.plus}`); }
@@ -78,32 +84,47 @@ function bindV17(it) {
     if ((await paper(`<div class="center">Chuyển <b>+${it.plus || 0}</b>, dòng phụ và đá khảm sang <b style="color:${QUALITY[t.q].color}">${t.name}</b>?<br><span class="small">Tốn ⚪${fmt(transferCost(it))} · món cũ về +0, dòng phụ sinh lại, đá tháo hết</span></div>`, [["Hủy", "red", 0], ["Chuyển", "", 1]])) !== 1) return;
     const r = eqTransfer(sel, b.dataset.transfer); save(); refreshTop();
     toast({ ok: "✨ Đã chuyển rèn/dòng phụ/đá sang món mới", gold: "Không đủ bạc", slot: "Khác ô trang bị" }[r] || r); if (r === "ok") sel = b.dataset.transfer; draw(); }));
+  const cb = $("#combine"); if (cb) cb.onclick = async () => {
+    const pool = eqCombinePool(it.slot, it.q).filter(x => x.uid !== it.uid);
+    const uids = wearer === "bag" ? [it.uid, pool[0].uid, pool[1].uid] : pool.slice(0,3).map(x=>x.uid);
+    if ((await paper(`<div class="center">Hợp thành 3 món ${SLOT[it.slot].name} phẩm ${QUALITY[it.q].rank} thành 1 món <b>${QUALITY[it.q+1].rank}</b>?<br><span class="small">3 món cũ bị tiêu hao, món mới cùng dòng ${EQ_LINES[equipLine(it)].name}</span></div>`, [["Hủy","red",0],["Hợp thành","",1]])) !== 1) return;
+    const r = eqCombine(uids); save(); refreshTop();
+    toast(r.ok ? `✨ Hợp thành thành công: ${r.it.name}` : {need:"Cần đủ 3 món",same:"Phải cùng ô cùng phẩm",max:"SSS tối thượng",protected:"Có món đang ghim/khóa"}[r.err] || r.err);
+    if (r.ok) sel = r.it.uid; draw(); };
   const dc = $("#decomp"); if (dc) dc.onclick = async () => {
     if ((await paper(`<div class="center">Tách <b style="color:${QUALITY[it.q].color}">${it.name}</b> Lv${it.lv} thành đá/Tàn Trang?<br><span class="small">Đá khảm được trả về túi, món bị mất</span></div>`, [["Hủy", "red", 0], ["Tách món", "", 1]])) !== 1) return;
     const r = eqDecompose(sel); save(); refreshTop(); sel = null;
-    toast(r ? `Nhận 💎 Huyền Tinh ×${r.stones}${r.page ? ` + ${ITEMS[r.page.id].name} ×${r.page.n}` : ""}${r.gems ? ` + trả ${r.gems} đá khảm` : ""}` : "Không tách được"); draw(); };
+    toast(r ? `Nhận 💎 Huyền Tinh ×${r.stones}${r.page ? ` + ${ITEMS[r.page.id].name} ×${r.page.n}` : ""}${r.thantinh ? ` + 🌟 Thần Tinh ×${r.thantinh}` : ""}${r.gems ? ` + trả ${r.gems} đá khảm` : ""}` : "Không tách được"); draw(); };
 }
 function draw() {
   const L = allEquips().filter((it) => flt === "all" || it.slot === flt).sort((a, b) => b.q - a.q || b.lv - a.lv);
   if (!sel || !findEquip(sel)) sel = L[0]?.uid || null; const it = sel && findEquip(sel)?.it;
   $("#flt").innerHTML = [["all", "Tất cả"], ...SLOTS.map((x) => [x.id, x.icon])].map(([k, n]) => `<button data-f="${k}" class="${flt === k ? "on" : ""}">${n}</button>`).join("");
   if (!it) $("#cur").innerHTML = `<div class="center">Chưa có trang bị.</div>`;
-  else { const c = eqLvCost(it.lv), k = eqLvFactor(it.lv + 1) / eqLvFactor(it.lv), nq = it.q + 1, rc = nq <= 4 ? eqRankCost(nq) : null;
-    const fod = S.bag.filter((x) => x.kind === "equip" && x.slot === it.slot && x.q >= it.q && x.uid !== it.uid).sort((a, b) => a.lv - b.lv);
+  else { const c = eqLvCost(it.lv), k = eqLvFactor(it.lv + 1) / eqLvFactor(it.lv), nq = it.q + 1, rc = nq <= 7 ? eqRankCost(nq) : null;
+    const fod = S.bag.filter((x) => x.kind === "equip" && x.slot === it.slot && (nq >= 5 ? x.q === it.q : x.q >= it.q) && x.uid !== it.uid).sort((a, b) => a.lv - b.lv);
     const capLv = Math.min(EQ_MAX_LV, C.lv), nextName = it.lv < 200 && eqTier(it.lv + 1) !== eqTier(it.lv) ? EQ_NAMES[it.slot][eqTier(it.lv + 1)] : null;
-    $("#cur").innerHTML = `<div class="row" style="gap:10px;align-items:flex-start"><div class="big" style="border-color:${QUALITY[it.q].color}">${SLOT[it.slot].icon}${rk(it.q)}</div><div class="grow">
+    $("#cur").innerHTML = `<div class="row" style="gap:10px;align-items:flex-start"><div class="big q${it.q}" style="border-color:${QUALITY[it.q].color}">${SLOT[it.slot].icon}${rk(it.q)}</div><div class="grow">
       <b style="color:${QUALITY[it.q].color};font-size:15px">${it.name}</b>${it.plus ? ` <b>+${it.plus}</b>` : ""}<div class="small">Phẩm ${QUALITY[it.q].name} · Cấp <b>${it.lv}</b>/${EQ_MAX_LV} · ${where(it.uid)}</div>
       <div class="cmp small">${Object.entries(it.stats).map(([a, v]) => `<span>${SN[a]}</span><span>${sv(a, v)}</span><span class="up">${it.lv < 200 ? "→ " + sv(a, a === "crit" ? v * (1 + (it.lv + 1) * 0.02) / (1 + it.lv * 0.02) : v * k) : "MAX"}</span>`).join("")}</div>${nextName ? `<div class="small" style="color:#a83a00">Lên cấp ${it.lv + 1} đổi tên thành <b>${nextName}</b></div>` : ""}</div></div>
       <div class="mt"><b>Rèn cấp</b> <span class="small">(tối đa cấp chưởng môn ${capLv}) · ⚪${fmt(c.gold)} + 💎×${c.stone} · có ⚪${fmt(C.gold)} · 💎 quy đổi ${fmt(stonePower())}</span></div>
       <div class="row mt" style="gap:6px;justify-content:center"><button class="btn sm" data-lv="1">Rèn +1</button><button class="btn sm" data-lv="10">Rèn +10</button><button class="btn red sm" data-lv="200">Rèn tối đa</button></div>
-      ${rc ? `<div class="mt"><b>Tiến phẩm → ${rk(nq)} ${QUALITY[nq].name}</b><div class="small">Cần cấp trang bị ≥ ${EQ_RANK_NEED[nq]} · ⚪${fmt(rc.gold)}${rc.pill ? ` · 🔮 Đột Phá Đan ×${rc.pill} (có ${count("dotphadan")})` : ""} · hiến tế 1 ${SLOT[it.slot].name} phẩm ≥ ${QUALITY[it.q].rank} trong túi (có ${fod.length})<br>Hiệu quả: mọi chỉ số ×${(QUALITY[nq].mul / QUALITY[it.q].mul).toFixed(2)} + 1 dòng phụ mới</div>
-        <div class="row mt" style="justify-content:center"><button class="btn green sm" id="rup" ${fod.length ? "" : "disabled"}>Tiến phẩm</button></div>` : `<div class="mt center"><b style="color:#c8200e">Đã đạt phẩm SS tối thượng</b></div>`}
+      ${rc ? `<div class="mt"><b>Tiến phẩm → ${rk(nq)} ${QUALITY[nq].name}</b><div class="small">Cần cấp rèn ≥ ${EQ_RANK_NEED[nq]} (hiện ${it.lv}) · ⚪${fmt(rc.gold)}${rc.pill ? ` · 🔮 Đột Phá Đan ×${rc.pill} (có ${count("dotphadan")})` : ""}${rc.thantinh ? ` · 🌟 Thần Tinh ×${rc.thantinh} (có ${count("thantinh")})` : ""} · hiến tế 1 ${SLOT[it.slot].name} ${nq>=5 ? "cùng phẩm " + QUALITY[it.q].rank : "phẩm ≥ " + QUALITY[it.q].rank} trong túi (có ${fod.length})<br>
+        Tỉ lệ thành công <b>${Math.round(rc.rate*100)}%</b>${rc.rate<1 ? ` · thất bại KHÔNG mất món chính, chỉ mất món hiến tế + nguyên liệu; bảo hiểm 🧿 (có ${count("baohiem")}) hoặc ⚪${fmt(rankInsureGold(nq))} giữ lại món hiến tế` : " (chắc chắn)"}<br>Hiệu quả: mọi chỉ số ×${(QUALITY[nq].mul / QUALITY[it.q].mul).toFixed(2)} + 1 dòng phụ mới (tổng ${SUBLINE_N[nq]} dòng${equipLine(it)==="tinanh"?" +1 Tinh Anh":""})</div>
+        <div class="row mt" style="gap:5px;flex-wrap:wrap;justify-content:center"><button class="btn green sm" data-rup="" ${fod.length ? "" : "disabled"}>Tiến phẩm ${Math.round(rc.rate*100)}%</button>
+        ${rc.rate<1 ? `<button class="btn blue sm" data-rup="item" ${fod.length ? "" : "disabled"}>+ Bảo hiểm 🧿</button><button class="btn blue sm" data-rup="gold" ${fod.length ? "" : "disabled"}>+ Bảo hiểm ⚪${fmt(rankInsureGold(nq))}</button>` : ""}</div></div>`
+        : `<div class="mt center"><b style="color:#b8860b">👑 Đã đạt phẩm SSS Thần Thoại tối thượng</b></div>`}
       ${v17Html(it)}`;
     $("#cur").querySelectorAll("[data-lv]").forEach((b) => (b.onclick = () => { const r = eqLevelUp(sel, +b.dataset.lv); save(); refreshTop();
       if (r.up) { Audio.skillUp?.(it.lv); toast(`🔨 Rèn thành công +${r.up} cấp → cấp ${it.lv}`); } else toast({ max: "Đã cấp 200", charlv: "Không vượt quá cấp chưởng môn", gold: "Không đủ bạc", stone: "Không đủ đá cường hóa (💎)" }[r.err] || r.err); draw(); }));
-    $("#rup") && ($("#rup").onclick = async () => { const f = fod[0]; if ((await paper(`<div class="center">Hiến tế <b style="color:${QUALITY[f.q].color}">${f.name}</b> (cấp ${f.lv}) để tiến phẩm?</div>`, [["Hủy", "red", 0], ["Đồng ý", "", 1]], "Tiến phẩm")) !== 1) return;
-      const r = eqRankUp(sel, f.uid); save(); refreshTop(); toast({ ok: `✨ Tiến phẩm thành công: ${QUALITY[it.q].name}`, lv: `Cần trang bị cấp ${EQ_RANK_NEED[nq]}`, gold: "Không đủ bạc", pill: "Thiếu Đột Phá Đan", fodder: "Không có trang bị hiến tế phù hợp" }[r] || r); draw(); }); }
-  $("#list").innerHTML = L.map((x) => `<div class="er ${x.uid === sel ? "sel" : ""}" data-u="${x.uid}"><div class="ei" style="border-color:${QUALITY[x.q].color}">${SLOT[x.slot].icon}${rk(x.q)}</div><div class="grow"><b style="color:${QUALITY[x.q].color}">${x.name}</b>${x.plus ? " +" + x.plus : ""}<div class="small">Cấp ${x.lv} · ${HE_ICON[equipHe(x)] || ""}${equipHe(x) || ""}${x.set && EQ_SET[x.set] ? " · Bộ " + EQ_SET[x.set].name : ""} · ${where(x.uid)} · ${Object.entries(x.stats).map(([a, v]) => SN[a] + " " + sv(a, v)).join(", ")}</div></div></div>`).join("");
+    $("#cur").querySelectorAll("[data-rup]").forEach((btn) => (btn.onclick = async () => { const f = fod[0], ins = btn.dataset.rup;
+      if ((await paper(`<div class="center">Hiến tế <b style="color:${QUALITY[f.q].color}">${f.name}</b> (cấp ${f.lv}) để tiến phẩm ${QUALITY[nq].rank}?<br><span class="small">Tỉ lệ ${Math.round(rc.rate*100)}%${rc.rate<1 ? (ins ? " · có bảo hiểm: thất bại giữ lại món hiến tế, vẫn mất nguyên liệu" : " · thất bại mất món hiến tế + nguyên liệu, món chính giữ nguyên") : ""}</span></div>`, [["Hủy", "red", 0], ["Đồng ý", "", 1]], "Tiến phẩm")) !== 1) return;
+      const r = eqRankUp(sel, f.uid, ins); save(); refreshTop();
+      toast({ ok: `✨ Tiến phẩm thành công: ${QUALITY[it.q].name}`, fail: "💔 Tiến phẩm thất bại — mất món hiến tế + nguyên liệu, món chính giữ nguyên",
+        fail_insured: "🛡️ Tiến phẩm thất bại nhưng bảo hiểm giữ lại món hiến tế (mất nguyên liệu)",
+        lv: `Cần cấp rèn ${EQ_RANK_NEED[nq]}`, gold: "Không đủ bạc", pill: "Thiếu Đột Phá Đan", thantinh: "Thiếu Thần Tinh (tách SR+/mua Chợ/chiến công)",
+        insure: "Hết Phù Bảo Hiểm", fodder: "Không có trang bị hiến tế phù hợp", max: "Đã SSS tối thượng" }[r] || r); draw(); })); }
+  $("#list").innerHTML = L.map((x) => `<div class="er ${x.uid === sel ? "sel" : ""}" data-u="${x.uid}"><div class="ei q${x.q}" style="border-color:${QUALITY[x.q].color}">${SLOT[x.slot].icon}${rk(x.q)}</div><div class="grow"><b style="color:${QUALITY[x.q].color}">${x.name}</b>${x.plus ? " +" + x.plus : ""}<div class="small">Cấp ${x.lv} · ${HE_ICON[equipHe(x)] || ""}${equipHe(x) || ""} · ${EQ_LINES[equipLine(x)].icon} ${equipLineName(x)} · ${where(x.uid)} · ${Object.entries(x.stats).map(([a, v]) => SN[a] + " " + sv(a, v)).join(", ")}</div></div></div>`).join("");
   $("#list").querySelectorAll("[data-u]").forEach((e) => (e.onclick = () => { sel = e.dataset.u; lockIdx = []; draw(); }));
   $("#flt").querySelectorAll("button").forEach((b) => (b.onclick = () => { flt = b.dataset.f; sel = null; draw(); }));
 }

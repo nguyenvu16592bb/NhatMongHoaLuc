@@ -1,5 +1,5 @@
 // Dữ liệu tĩnh của Nhất Mộng Hoa Lục (prototype, tên cũ Mộng Võ Lâm). Mọi trang đều import file này.
-export const GAME = { name: "Nhất Mộng Hoa Lục", publisher: "SohaGame (prototype)", version: "1.9" };
+export const GAME = { name: "Nhất Mộng Hoa Lục", publisher: "SohaGame (prototype)", version: "2.0" };
 
 /* ---------------------------------------------------------------- MÁY CHỦ */
 export const SERVERS = [
@@ -134,8 +134,90 @@ export const QUALITY = [ // v1.6: phẩm trang bị theo hạng B/A/S/SS (cùng 
   { id: 1, name: "B · Tinh", rank: "B", color: "#5ab0ff", mul: 1.35 },
   { id: 2, name: "A · Hiếm", rank: "A", color: "#c06bff", mul: 1.8 },
   { id: 3, name: "S · Truyền thuyết", rank: "S", color: "#ffa23a", mul: 2.4 },
-  { id: 4, name: "SS · Hoàng kim", rank: "SS", color: "#ff4d4d", mul: 3.2 }
+  { id: 4, name: "SS · Hoàng kim", rank: "SS", color: "#ff4d4d", mul: 3.2 },
+  { id: 5, name: "SR · Thần", rank: "SR", color: "#19d3da", mul: 4.3 },
+  { id: 6, name: "SR+ · Thần Vương", rank: "SR+", color: "#ff4dd8", mul: 5.6 },
+  { id: 7, name: "SSS · Thần Thoại", rank: "SSS", color: "#ffd700", mul: 7.5 }
 ];
+/* ===== v2.0 TRANG BỊ: dòng đặc biệt + thuộc tính mới (đồ cũ không có line = thường/môn phái theo set cũ) ===== */
+export const EQ_ATTRS = ["atk","hp","def","crit","dodge","lifesteal","spd","armorPen","critResist","critDmg","accuracy","ctrlResist","cdr","aoeDmg","buffEff","rageDrain","reflect","bossDmg","dmgReduce","rageGain","healEff","freeze","burn"];
+export const EQ_ATTR_NAME = { atk:"Công", hp:"Sinh lực", def:"Thủ", crit:"Bạo kích", dodge:"Né tránh", lifesteal:"Hút máu", spd:"Tốc độ",
+  armorPen:"Phá giáp", critResist:"Kháng bạo", critDmg:"Sát thương bạo", accuracy:"Chính xác", ctrlResist:"Kháng khống chế",
+  cdr:"Giảm hồi chiêu", aoeDmg:"Sát thương AOE", buffEff:"Hiệu quả buff", rageDrain:"Hút nộ", reflect:"Phản sát thương",
+  bossDmg:"Sát thương lên boss", dmgReduce:"Giảm sát thương nhận", rageGain:"Tốc độ hồi nộ", healEff:"Hiệu quả hồi máu",
+  freeze:"Đóng băng", burn:"Thiêu đốt" };
+/* trần TỔNG từ trang bị (bộ+dòng phụ+đá) — tránh phình vô hạn */
+export const EQ_ATTR_CAP = { atk:.85, hp:.85, def:.85, crit:.25, dodge:.15, lifesteal:.12, spd:80, armorPen:.45, critResist:.40,
+  critDmg:.90, accuracy:.30, ctrlResist:.60, cdr:.35, aoeDmg:.50, buffEff:.50, rageDrain:.30, reflect:.30, bossDmg:.60,
+  dmgReduce:.35, rageGain:.60, healEff:.50, freeze:.25, burn:.30 };
+const _L=(id,name,icon,color,desc,bonuses)=>({id,name,icon,color,desc,bonuses});
+export const EQ_LINES = {
+  thuong:_L("thuong","Thường","⚪","#d8d8d8","Trang bị thường, không bonus dòng.",{}),
+  hoangkim:_L("hoangkim","Hoàng Kim","👑","#ffcf2a","Bộ 8 món Hoàng Kim: chỉ số lớn, sát thương boss + giảm sát thương nhận. Nguồn: công thành/Tống Kim/boss bang/rương SR.",
+    {2:{atk:.06,hp:.06},4:{atk:.08,def:.06,crit:.03},6:{atk:.08,hp:.08,bossDmg:.12},8:{atk:.12,hp:.10,def:.08,critDmg:.25,dmgReduce:.10,bossDmg:.18}}),
+  monphai:_L("monphai","Môn Phái","🏯","#c86a00","Bộ riêng 14 phái mốc 4/6/8 (cộng thêm bộ phái 2/4/6/8 sẵn có). Đúng phái bonus tối đa, phái khác mặc bonus giảm nửa.",
+    {4:{},6:{},8:{}}),
+  tinanh:_L("tinanh","Tinh Anh","⭐","#7affd4","Chỉ số nền +15% cùng phẩm, thêm 1 dòng phụ tẩy luyện. Nguồn: phụ bản tinh anh/tháp cao/boss hành tẩu.",
+    {2:{critResist:.04},4:{atk:.05,hp:.05,accuracy:.05},6:{atk:.06,def:.06,ctrlResist:.08}}),
+  kimphong:_L("kimphong","Kim Phong","🌪️","#ffe14a","Tốc độ/bạo kích/phá giáp; bộ 3/5 tăng tốc đánh + liên chiêu (hồi nộ, AOE). Nguồn: Luận Kiếm/Tống Kim.",
+    {3:{spd:12,crit:.04,armorPen:.08},5:{spd:18,crit:.05,armorPen:.10,rageGain:.20,aoeDmg:.12,cdr:.08}}),
+  huyenthiet:_L("huyenthiet","Huyền Thiết","🛡️","#9ab0c8","Thủ/kháng: phòng thủ, kháng bạo, kháng khống chế, giảm sát thương nhận.",
+    {2:{def:.07,critResist:.05},4:{def:.08,hp:.06,ctrlResist:.10},6:{def:.10,dmgReduce:.10,reflect:.08,critResist:.08}}),
+  bangtam:_L("bangtam","Băng Tâm","❄️","#6ad8ff","Khống chế/đóng băng: đòn đánh có tỉ lệ đóng băng, kháng khống chế cao.",
+    {2:{ctrlResist:.10,freeze:.04},4:{hp:.06,def:.05,freeze:.06,cdr:.05},6:{freeze:.08,ctrlResist:.15,aoeDmg:.10,accuracy:.06}}),
+  lietdiem:_L("lietdiem","Liệt Diệm","🔥","#ff5a2a","Thiêu đốt/công hỏa: đòn đánh gây thiêu đốt theo % Công, tăng sát thương bạo/AOE.",
+    {2:{atk:.06,burn:.05},4:{atk:.07,critDmg:.15,burn:.06},6:{atk:.09,aoeDmg:.15,burn:.10,bossDmg:.08}}),
+  sinhmenh:_L("sinhmenh","Sinh Mệnh","💚","#4ae88a","Máu/hồi máu: sinh lực, hiệu quả hồi máu, hút máu, hiệu quả buff.",
+    {2:{hp:.08,healEff:.08},4:{hp:.08,lifesteal:.03,buffEff:.10},6:{hp:.12,healEff:.15,def:.06,dmgReduce:.06}})
+};
+export const EQ_LINE_LIST = Object.values(EQ_LINES);
+/* bonus đặc trưng Môn Phái theo phái (mốc 4/6/8, cộng trên bộ phái sẵn có; sai phái giảm nửa toàn bộ) */
+export const SECT_LINE_EXTRA = {
+  thieulam:{4:{def:.06,ctrlResist:.10},6:{hp:.06,dmgReduce:.06},8:{def:.08,reflect:.10,ctrlResist:.10}},
+  thienvuong:{4:{atk:.06,armorPen:.06},6:{bossDmg:.10},8:{atk:.08,bossDmg:.12,critDmg:.15}},
+  duongmon:{4:{crit:.04,accuracy:.08},6:{armorPen:.10},8:{critDmg:.25,crit:.04,accuracy:.08}},
+  ngudoc:{4:{burn:.08,atk:.04},6:{aoeDmg:.10},8:{burn:.12,ctrlResist:.08,atk:.06}},
+  ngami:{4:{healEff:.15,hp:.04},6:{buffEff:.12},8:{healEff:.20,cdr:.08,hp:.06}},
+  thuyyen:{4:{freeze:.06,ctrlResist:.08},6:{cdr:.06},8:{freeze:.10,aoeDmg:.10,accuracy:.06}},
+  caibang:{4:{spd:10,rageGain:.15},6:{atk:.06},8:{spd:14,rageGain:.20,crit:.04}},
+  thiennhan:{4:{crit:.04,critDmg:.15},6:{atk:.07},8:{critDmg:.25,lifesteal:.04,atk:.06}},
+  vodang:{4:{def:.05,atk:.04,ctrlResist:.08},6:{cdr:.06},8:{atk:.06,def:.06,buffEff:.10}},
+  conlon:{4:{accuracy:.08,aoeDmg:.08},6:{freeze:.05},8:{aoeDmg:.15,cdr:.08,crit:.04}},
+  minhgiao:{4:{burn:.08,atk:.05},6:{aoeDmg:.10},8:{burn:.12,bossDmg:.10,atk:.06}},
+  doanthi:{4:{accuracy:.08,crit:.03},6:{healEff:.10},8:{critDmg:.20,accuracy:.08,cdr:.06}},
+  magiao:{4:{atk:.06,rageDrain:.08},6:{lifesteal:.04},8:{atk:.08,rageDrain:.12,critDmg:.15}},
+  tieudao:{4:{ctrlResist:.10,cdr:.06},6:{buffEff:.10},8:{freeze:.06,cdr:.10,def:.06}}
+};
+export const equipLine = (it) => EQ_LINES[it?.line] ? it.line : (it?.set ? "monphai" : "thuong");
+export const equipLineName = (it) => { const l=equipLine(it); return l==="monphai" && it.set && EQ_SET[it.set] ? "Môn Phái · "+EQ_SET[it.set].name : EQ_LINES[l].name; };
+/* phẩm rơi (mốc hạ cuối theo user): SR có cơ hội từ đầu game, SR+ boss cấp 30+, SSS boss cấp 50+ tỉ lệ 0,8% (hiếm nhất) */
+export function rollEquipQ(lv=1, boss=false, src="") {
+  const r=Math.random();
+  if (lv>=50 && boss && r<0.008) return 7;
+  if (lv>=30 && boss && r<0.03) return 6;
+  if (r<(boss?0.08+Math.min(0.08,lv/2000):0.01)) return 5;
+  if (lv>=140 && r<(boss?0.38:0.08)) return 4;
+  if (r<(boss?0.65:0.15)) return 3;
+  if (r<(boss?0.9:0.38)) return 2;
+  return r<0.72?1:0;
+}
+export function rollEquipLine(lv=1,q=0,src="") {
+  if (q<2) return "thuong";
+  const war=["congthanh","tongkim","bangboss","ruongsr"].includes(src), arena=["loi-dai","tongkim"].includes(src);
+  const elite=["phuban","thap","boss"].includes(src);
+  let pool=[];
+  if (war && lv>=100) pool.push(["hoangkim",3]);
+  if (arena && lv>=60) pool.push(["kimphong",3]);
+  if (elite && lv>=40) pool.push(["tinanh",3]);
+  if (lv>=80) pool.push(["huyenthiet",1.4],["bangtam",1.4],["lietdiem",1.4],["sinhmenh",1.4],["kimphong",1.2],["tinanh",1.2]);
+  if (lv>=120) pool.push(["hoangkim",1]);
+  const specialChance = lv>=140?0.34:lv>=80?0.22:lv>=40?0.10:0;
+  if (!pool.length || Math.random()>=specialChance) return "monphai";
+  const sum=pool.reduce((a,x)=>a+x[1],0); let r=Math.random()*sum;
+  for (const [id,w] of pool) { if ((r-=w)<=0) return id; }
+  return "monphai";
+}
+
 /** tên bậc trang bị theo cấp (10 bậc tới cấp 200; cấp ≤60 giữ đúng tên cũ) */
 export const eqTier = (lv) => (lv <= 60 ? Math.min(4, Math.floor(lv / 12)) : Math.min(9, 5 + Math.floor((lv - 61) / 28)));
 export const SLOTS = [
@@ -146,14 +228,14 @@ export const SLOTS = [
 ];
 export const SLOT = Object.fromEntries(SLOTS.map((s) => [s.id, s]));
 export const EQ_NAMES = {
-  vukhi: ["Thiết", "Huyền Thiết", "Long Tuyền", "Ỷ Thiên", "Đồ Long", "Huyết Ẩm", "Huyền Thiên", "Thái A", "Hiên Viên", "Hỗn Nguyên"],
-  mu: ["Bố Cân", "Tử Kim Quan", "Phượng Sí Quan", "Thiên Cơ Quan", "Hoàng Long Quan", "Tử Vân Quan", "Lưu Ly Quan", "Cửu Long Quan", "Thái Cực Quan", "Hỗn Độn Quan"],
-  ao: ["Bố Y", "Nhuyễn Giáp", "Kim Ti Giáp", "Long Lân Giáp", "Thiên Tàm Bảo Y", "Huyền Vũ Giáp", "Chu Tước Bào", "Thanh Long Giáp", "Bạch Hổ Giáp", "Hỗn Nguyên Bảo Y"],
-  dai: ["Bố Đai", "Ngọc Đai", "Bích Ngọc Đai", "Long Văn Đai", "Hoàng Kim Đai", "Thất Bảo Đai", "Lưu Vân Đai", "Thiên Cơ Đai", "Càn Khôn Đai", "Hỗn Độn Đai"],
-  baotay: ["Bố Thủ", "Hộ Uyển", "Thiết Thủ", "Kim Cương Thủ", "Thiên Tàm Thủ", "Long Trảo Thủ", "Phượng Dực Thủ", "Huyền Băng Thủ", "Thái Ất Thủ", "Vô Cực Thủ"],
-  giay: ["Bố Hài", "Khinh Hài", "Truy Phong Ngoa", "Đạp Tuyết Ngoa", "Lăng Ba Ngoa", "Phi Vân Ngoa", "Truy Nguyệt Ngoa", "Thiên Lý Ngoa", "Thái Hư Ngoa", "Vô Ảnh Ngoa"],
-  daychuyen: ["Mộc Liên", "Ngọc Liên", "Hổ Phách Liên", "Long Châu Liên", "Xá Lợi Liên", "Lưu Ly Liên", "Thất Tinh Liên", "Thiên Châu Liên", "Hỗn Nguyên Liên", "Thần Thoại Liên"],
-  nhan: ["Đồng Giới", "Ngân Giới", "Bích Ngọc Giới", "Huyết Ngọc Giới", "Càn Khôn Giới", "Tử Kim Giới", "Long Văn Giới", "Thiên Tinh Giới", "Thái Cực Giới", "Hỗn Độn Giới"]
+  vukhi: ["Thiết", "Huyền Thiết", "Long Tuyền", "Ỷ Thiên", "Đồ Long", "Huyết Ẩm", "Huyền Thiên", "Thái A", "Hiên Viên", "Hỗn Nguyên","Thần Vương Kiếm","Thái Sơ Thần Kiếm","Hỗn Độn SSS Kiếm"],
+  mu: ["Bố Cân", "Tử Kim Quan", "Phượng Sí Quan", "Thiên Cơ Quan", "Hoàng Long Quan", "Tử Vân Quan", "Lưu Ly Quan", "Cửu Long Quan", "Thái Cực Quan", "Hỗn Độn Quan","Thần Vương Quan","Thái Sơ Thần Quan","Hỗn Độn SSS Quan"],
+  ao: ["Bố Y", "Nhuyễn Giáp", "Kim Ti Giáp", "Long Lân Giáp", "Thiên Tàm Bảo Y", "Huyền Vũ Giáp", "Chu Tước Bào", "Thanh Long Giáp", "Bạch Hổ Giáp", "Hỗn Nguyên Bảo Y","Thần Vương Giáp","Thái Sơ Thần Giáp","Hỗn Độn SSS Giáp"],
+  dai: ["Bố Đai", "Ngọc Đai", "Bích Ngọc Đai", "Long Văn Đai", "Hoàng Kim Đai", "Thất Bảo Đai", "Lưu Vân Đai", "Thiên Cơ Đai", "Càn Khôn Đai", "Hỗn Độn Đai","Thần Vương Đai","Thái Sơ Thần Đai","Hỗn Độn SSS Đai"],
+  baotay: ["Bố Thủ", "Hộ Uyển", "Thiết Thủ", "Kim Cương Thủ", "Thiên Tàm Thủ", "Long Trảo Thủ", "Phượng Dực Thủ", "Huyền Băng Thủ", "Thái Ất Thủ", "Vô Cực Thủ","Thần Vương Thủ","Thái Sơ Thần Thủ","Hỗn Độn SSS Thủ"],
+  giay: ["Bố Hài", "Khinh Hài", "Truy Phong Ngoa", "Đạp Tuyết Ngoa", "Lăng Ba Ngoa", "Phi Vân Ngoa", "Truy Nguyệt Ngoa", "Thiên Lý Ngoa", "Thái Hư Ngoa", "Vô Ảnh Ngoa","Thần Vương Ngoa","Thái Sơ Thần Ngoa","Hỗn Độn SSS Ngoa"],
+  daychuyen: ["Mộc Liên", "Ngọc Liên", "Hổ Phách Liên", "Long Châu Liên", "Xá Lợi Liên", "Lưu Ly Liên", "Thất Tinh Liên", "Thiên Châu Liên", "Hỗn Nguyên Liên", "Thần Thoại Liên","Thần Vương Liên","Thái Sơ Thần Liên","Hỗn Độn SSS Liên"],
+  nhan: ["Đồng Giới", "Ngân Giới", "Bích Ngọc Giới", "Huyết Ngọc Giới", "Càn Khôn Giới", "Tử Kim Giới", "Long Văn Giới", "Thiên Tinh Giới", "Thái Cực Giới", "Hỗn Độn Giới","Thần Vương Giới","Thái Sơ Thần Giới","Hỗn Độn SSS Giới"]
 };
 // vật phẩm dùng / nguyên liệu
 export const ITEMS = {
@@ -169,20 +251,27 @@ export const ITEMS = {
 let uidc = Date.now() % 100000;
 export const uid = () => "i" + (uidc++).toString(36) + Math.random().toString(36).slice(2, 5);
 /** sinh trang bị ngẫu nhiên */
-export function makeEquip(slot, lv, q = null) {
+export const equipNameOf = (slot, lv, q=0, line="thuong") => {
+  const tier = q>=5 ? 9+(q-4) : eqTier(lv);
+  const pre = line && line!=="thuong" && line!=="monphai" ? EQ_LINES[line].name+" · " : q>=5 ? QUALITY[q].rank+" · " : "";
+  return pre + EQ_NAMES[slot][tier] + " " + SLOT[slot].name.replace("Vũ khí", "Đao");
+};
+export function makeEquip(slot, lv, q = null, opt = {}) {
   if (!slot) slot = SLOTS[Math.floor(Math.random() * SLOTS.length)].id;
-  if (q === null) { const r = Math.random(); q = r < 0.5 ? 0 : r < 0.8 ? 1 : r < 0.95 ? 2 : r < 0.993 ? 3 : 4; }
-  const Q = QUALITY[q], tier = eqTier(lv), base = SLOT[slot].main;
-  const v = (k) => ({ atk: 6, hp: 55, def: 4, crit: 0.012 }[k] * (k === "crit" ? 1 + lv * 0.02 : 1 + lv * 0.35) * Q.mul); // v1.6: bạo kích không phình theo cấp
-  const stats = { [base]: base === "crit" ? +v(base).toFixed(3) : Math.round(v(base)) };
+  if (q === null) q = rollEquipQ(lv, !!opt.boss, opt.src || "");
+  q = Math.max(0, Math.min(7, q|0));
+  const line = opt.line || rollEquipLine(lv, q, opt.src || "");
+  const Q = QUALITY[q], base = SLOT[slot].main;
+  const v = (k) => ({ atk: 6, hp: 55, def: 4, crit: 0.012 }[k] * (k === "crit" ? 1 + lv * 0.02 : 1 + lv * 0.35) * Q.mul);
+  const stats = { [base]: base === "crit" ? +v(base).toFixed(3) : Math.round(v(base) * (1 + 0.06 * Math.max(0, q - 4))) };
   const subs = ["atk", "hp", "def", "crit"].filter((k) => k !== base);
-  for (let i = 0; i < q; i++) { const k = subs[Math.floor(Math.random() * subs.length)]; const x = v(k) * 0.35; stats[k] = (stats[k] || 0) + (k === "crit" ? +x.toFixed(3) : Math.round(x)); }
+  for (let i = 0; i < Math.min(q, 4); i++) { const k = subs[Math.floor(Math.random() * subs.length)]; const x = v(k) * 0.35; stats[k] = (stats[k] || 0) + (k === "crit" ? +x.toFixed(3) : Math.round(x)); }
+  if (line === "tinanh") for (const k of Object.keys(stats)) stats[k] = k === "crit" ? +(stats[k] * 1.15).toFixed(3) : Math.round(stats[k] * 1.15);
   if (stats.crit) stats.crit = +stats.crit.toFixed(3);
-  const it = { uid: uid(), kind: "equip", slot, lv, q, plus: 0, name: EQ_NAMES[slot][tier] + " " + SLOT[slot].name.replace("Vũ khí", "Đao"), stats, gems: [null, null, null] };
-  // v1.7: phẩm A trở lên thuộc bộ một phái (hệ = hệ của phái đó); phẩm thấp hệ ngẫu nhiên để ghép bộ ngũ hành
-  if (q >= 2) { it.set = EQ_SETS[Math.floor(Math.random() * EQ_SETS.length)].id; it.he = SECT[it.set]?.he || HE_LIST[Math.floor(Math.random() * 5)]; }
-  else it.he = HE_LIST[Math.floor(Math.random() * 5)];
-  it.subLines = rollSubLines(q);
+  const it = { uid: uid(), kind: "equip", slot, lv, q, plus: 0, line, name: equipNameOf(slot, lv, q, line), stats, gems: [null, null, null] };
+  if (line === "monphai") { it.set = opt.sect || EQ_SETS[Math.floor(Math.random() * EQ_SETS.length)].id; it.he = SECT[it.set]?.he || HE_LIST[Math.floor(Math.random() * 5)]; }
+  else it.he = opt.he || HE_LIST[Math.floor(Math.random() * 5)];
+  it.subLines = rollSubLines(q, line);
   return it;
 }
 // v1.4: phí cường hóa theo cấp trang bị, bạc cuối game có chỗ tiêu
@@ -256,7 +345,7 @@ export const VIP_BY_LEVEL = [[1, 4], [2, 10], [3, 20], [4, 30], [5, 45], [6, 60]
 export const VIP_MAX = 15;
 /** đặc quyền thật theo bậc VIP (áp trong state.js + các trang phụ bản/vận tiêu/luận kiếm/chợ) */
 export const vipPerksAt = (vip) => ({ vip,
-  staminaMax: 30 + vip * 2,                                   // thể lực tối đa 30 → 60
+  staminaMax: vip * 10,                                       // v2.0: VIP cộng trần thể lực +10/bậc (trần nền theo cấp ở staminaMaxAt)
   dungeonTries: 3 + (vip >= 5) + (vip >= 10) + (vip >= 15),   // lượt mỗi phụ bản/ngày 3 → 6
   vantieuMax: 3 + (vip >= 6) + (vip >= 12),                   // chuyến vận tiêu/ngày 3 → 5
   bracketMax: 2 + (vip >= 8) + (vip >= 14),                   // lượt Giải Luận Kiếm/ngày 2 → 4
@@ -265,7 +354,7 @@ export const vipPerksAt = (vip) => ({ vip,
   statBonus: Math.min(vip, 5) * 0.02 + Math.max(0, vip - 5) * 0.005 }); // +Công/Sinh lực chưởng môn, VIP15 = +15%
 /** dòng mô tả đặc quyền tích lũy tới bậc vip (hiện ở trang Thăng cấp + Mộng Minh Chủ) */
 export const vipPerkLines = (vip) => { const p = vipPerksAt(vip); if (!vip) return ["Chưa có đặc quyền VIP"];
-  return [`Thể lực tối đa ${p.staminaMax}`, `Túi nải ${p.bagMax} ô`, `Giảm ${Math.round(p.shopOff * 100)}% giá chợ vật phẩm`,
+  return [`Trần thể lực +${p.staminaMax} (VIP)`, `Túi nải ${p.bagMax} ô`, `Giảm ${Math.round(p.shopOff * 100)}% giá chợ vật phẩm`,
     `+${Math.round(p.statBonus * 1000) / 10}% Công/Sinh lực chưởng môn`,
     ...(vip >= 5 ? [`Phụ bản ${p.dungeonTries} lượt/mỗi phụ bản/ngày`] : []),
     ...(vip >= 6 ? [`Vận tiêu ${p.vantieuMax} chuyến/ngày`] : []),
@@ -328,7 +417,10 @@ export const HQ = [ // phẩm chất đệ tử
   { id: 0, name: "B", label: "Lam", color: "#5ab0ff", mul: 1, shards: 10 },
   { id: 1, name: "A", label: "Tím", color: "#c06bff", mul: 1.25, shards: 20 },
   { id: 2, name: "S", label: "Cam", color: "#ffa23a", mul: 1.6, shards: 40 },
-  { id: 3, name: "SS", label: "Đỏ", color: "#ff4d4d", mul: 2.1, shards: 60 }
+  { id: 3, name: "SS", label: "Đỏ", color: "#ff4d4d", mul: 2.1, shards: 60 },
+  { id: 4, name: "SR", label: "Thần", color: "#19d3da", mul: 2.8, shards: 90 },
+  { id: 5, name: "SR+", label: "Thần Vương", color: "#ff4dd8", mul: 3.7, shards: 120 },
+  { id: 6, name: "SSS", label: "Thần Thoại", color: "#ffd700", mul: 5.0, shards: 160 }
 ];
 export const ROLES = {
   tank: { name: "Phòng thủ", hp: 900, atk: 52, def: 42, spd: 82 },
@@ -385,7 +477,13 @@ export const RANK_STATS = [
   { name: "S", accel: 3.7, base: { hp: [940, 1200], mp: [150, 198], atk: [86, 112], def: [38, 54], spd: [100, 118], crit: [0.08, 0.13], dodge: [0.05, 0.085], lifesteal: [0.01, 0.035], resist: [0.04, 0.08] },
     grow: { hp: [86, 108], mp: [12, 16], atk: [8.4, 10.6], def: [3.7, 5.1], spd: [0.04, 0.08], crit: [0.0004, 0.0007], dodge: [0.0002, 0.0004], lifesteal: [0.00006, 0.00016], resist: [0.0002, 0.0004] } },
   { name: "SS", accel: 4.8, base: { hp: [1260, 1620], mp: [192, 258], atk: [118, 156], def: [52, 74], spd: [108, 130], crit: [0.12, 0.19], dodge: [0.07, 0.12], lifesteal: [0.025, 0.06], resist: [0.07, 0.13] },
-    grow: { hp: [120, 152], mp: [16, 22], atk: [12, 15.6], def: [5.4, 7.6], spd: [0.05, 0.1], crit: [0.0006, 0.001], dodge: [0.0003, 0.00055], lifesteal: [0.0001, 0.00025], resist: [0.0003, 0.00055] } }
+    grow: { hp: [120, 152], mp: [16, 22], atk: [12, 15.6], def: [5.4, 7.6], spd: [0.05, 0.1], crit: [0.0006, 0.001], dodge: [0.0003, 0.00055], lifesteal: [0.0001, 0.00025], resist: [0.0003, 0.00055] } },
+  { name: "SR", accel: 6.0, base: { hp: [1700, 2180], mp: [258, 348], atk: [160, 212], def: [70, 100], spd: [116, 140], crit: [0.16, 0.25], dodge: [0.09, 0.15], lifesteal: [0.035, 0.08], resist: [0.09, 0.17] },
+    grow: { hp: [164, 208], mp: [22, 30], atk: [16.4, 21.2], def: [7.4, 10.2], spd: [0.06, 0.12], crit: [0.0008, 0.0013], dodge: [0.0004, 0.0007], lifesteal: [0.00014, 0.00033], resist: [0.0004, 0.0007] } },
+  { name: "SR+", accel: 7.4, base: { hp: [2300, 2940], mp: [348, 468], atk: [216, 286], def: [94, 134], spd: [124, 150], crit: [0.21, 0.32], dodge: [0.12, 0.19], lifesteal: [0.05, 0.105], resist: [0.12, 0.22] },
+    grow: { hp: [222, 282], mp: [30, 40], atk: [22.2, 28.6], def: [10, 13.8], spd: [0.07, 0.14], crit: [0.001, 0.0017], dodge: [0.0005, 0.0009], lifesteal: [0.00019, 0.00044], resist: [0.0005, 0.0009] } },
+  { name: "SSS", accel: 9.0, base: { hp: [3100, 3960], mp: [468, 630], atk: [292, 386], def: [126, 180], spd: [132, 162], crit: [0.27, 0.40], dodge: [0.15, 0.24], lifesteal: [0.07, 0.14], resist: [0.16, 0.28] },
+    grow: { hp: [300, 380], mp: [40, 54], atk: [30, 38.6], def: [13.6, 18.6], spd: [0.08, 0.16], crit: [0.0014, 0.0022], dodge: [0.0007, 0.0012], lifesteal: [0.00026, 0.0006], resist: [0.0007, 0.0012] } }
 ];
 const ROLE_MUL = {
   tank: { hp: 1.45, atk: 0.72, def: 1.5, spd: 0.86, mp: 0.9 },
@@ -406,16 +504,17 @@ const _seedOf = (id) => { let h = 2166136261; for (let i = 0; i < id.length; i++
 const _rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const _heroCache = {};
 /** bộ chỉ số riêng của đệ tử: {base, grow} đã nhân vai trò/phái, seed cố định theo id */
-export function heroBaseStats(h) {
-  if (_heroCache[h.id]) return _heroCache[h.id];
-  const R = RANK_STATS[h.q], r = _rng(_seedOf(h.id) % 2147483646 + 1);
+export function heroBaseStats(h, qOv = null) {
+  const q = qOv == null ? h.q : Math.max(h.q, Math.min(6, qOv)), key = h.id + ":" + q;
+  if (_heroCache[key]) return _heroCache[key];
+  const R = RANK_STATS[q], r = _rng(_seedOf(h.id) % 2147483646 + 1);
   const pick = (obj) => Object.fromEntries(Object.entries(obj).map(([k, [a, b]]) =>
     [k, (a + r() * (b - a)) * (ROLE_MUL[h.role]?.[k] || 1) * (SECT_MUL[h.sect]?.[k] || 1)]));
-  return (_heroCache[h.id] = { base: pick(R.base), grow: pick(R.grow), accel: R.accel });
+  return (_heroCache[key] = { base: pick(R.base), grow: pick(R.grow), accel: R.accel });
 }
 /** chỉ số đệ tử ở cấp/sao/biến thể (chưa buff/equip/duyên phận) */
-export function heroStatsAt(h, lv = 1, star = 1, variant = 0) {
-  const { base, grow, accel } = heroBaseStats(h);
+export function heroStatsAt(h, lv = 1, star = 1, variant = 0, qOv = null) {
+  const { base, grow, accel } = heroBaseStats(h, qOv);
   const L = Math.max(0, lv - 1), late = 1 + Math.max(0, lv - 40) / 160 * accel;
   const vm = HERO_VARIANTS[variant]?.mul || 1, sm = 1 + 0.22 * (star - 1);
   const o = {};
@@ -426,6 +525,7 @@ export function heroStatsAt(h, lv = 1, star = 1, variant = 0) {
       : Math.round(v * vm * sm);
   }
   o.spd = Math.round(o.spd * 100) / 100;
+  if (h.line === "tinanh") { o.hp = Math.round(o.hp * 1.15); o.atk = Math.round(o.atk * 1.15); o.def = Math.round(o.def * 1.15); } // v2.0 Tinh Anh +15% nền
   return o;
 }
 /** số damage gọn cho mobile: 999 · 12,8K · 128K · 1,2M */
@@ -590,7 +690,7 @@ const _tLoc = (s) => (s.trip?.li || 0) + 1; // địa danh đã mở tới (1..2
 const _tStars = (s) => Object.values(s.trip?.stars || {}).reduce((a, v) => a + (v || 0), 0);
 const _tStages = (s) => Object.values(s.trip?.stars || {}).filter((v) => v > 0).length;
 const _tBossLv = (s) => Math.max(0, ...LOCATIONS.map((L, li) => ((s.trip?.stars?.[`${L.id}-${L.stages.length - 1}`] || 0) > 0 ? L.stages[L.stages.length - 1].lv : 0)));
-const _tEqAll = (s) => [...(s.bag || []), ...Object.values(s.equip || {}),
+const _tEqAll = (s) => [...(s.bag || []), ...(s.warehouse || []), ...Object.values(s.equip || {}),
   ...Object.values(s.heroes || {}).flatMap((h) => Object.values(h.eq || {}))].filter((i) => i && i.kind === "equip");
 const _tEqQ = (q) => (s) => _tEqAll(s).filter((i) => (i.q || 0) >= q).length;
 const _tSetWorn = (s) => Math.max(0, ...[Object.values(s.equip || {}),
@@ -1051,15 +1151,16 @@ export const itemMeta = (id) => { const d = ITEMS[id] || {};
    Bể mở dần theo mốc cấp: tỉ lệ S/SS tăng dần; người mới cấp thấp vẫn quay được B/A + cơ hội S/SS.
    Bảo hiểm: chắc chắn S trở lên sau 10 lần, SS sau 50 lần (đếm ở save.rec.pityS/pitySS).
    Sự kiện tuần mô phỏng local: phái luân phiên theo tuần được tăng trọng số ×3 trong bể. */
-export const RECRUIT_POOLS = [ // [cấp mở bể, tỉ lệ % B/A/S/SS]
-  [1, [50, 38, 10, 2]], [20, [42, 40, 15, 3]], [40, [35, 42, 19, 4]], [60, [28, 42, 24, 6]],
-  [80, [22, 40, 30, 8]], [100, [16, 38, 34, 12]], [120, [12, 34, 38, 16]], [140, [8, 30, 42, 20]],
-  [160, [5, 25, 45, 25]], [180, [3, 20, 47, 30]], [200, [0, 15, 50, 35]]];
+export const RECRUIT_POOLS = [ // [cấp mở bể, tỉ lệ % B/A/S/SS/SR/SR+/SSS] — mốc hạ cuối: SR từ cấp 1 (0,3%), SR+ cấp 20, SSS cấp 40 (hiếm nhất)
+  [1, [49.7, 38, 10, 2, 0.3, 0, 0]], [20, [41.5, 40, 15, 3, 0.4, 0.1, 0]], [40, [34.4, 42, 19, 4, 0.5, 0.1, 0.05]], [60, [26.5, 41.5, 23.5, 6.5, 1.5, 0.4, 0.1]],
+  [80, [20.6, 39, 29.6, 7.8, 2.2, 0.65, 0.15]], [100, [14.7, 37, 33.6, 11.4, 2.4, 0.75, 0.15]], [120, [10.7, 33, 37.4, 15, 2.9, 0.85, 0.15]], [140, [7.7, 29, 41, 18.6, 2.9, 0.7, 0.15]],
+  [160, [4.8, 24, 43, 22.4, 4.5, 1.1, 0.2]], [180, [2.8, 19, 44, 26.3, 5.9, 1.7, 0.3]], [200, [0, 13.8, 46, 31.2, 6.7, 1.9, 0.4]]];
 export const recruitPoolAt = (lv) => { let cur = RECRUIT_POOLS[0], next = null;
   for (const p of RECRUIT_POOLS) { if (lv >= p[0]) cur = p; else { next = p; break; } }
   return { lv: cur[0], rates: cur[1], next: next ? { lv: next[0], rates: next[1] } : null }; };
 export const RECRUIT_COST = { knb: { 1: 30, 10: 270, 50: 1200 }, gold: { 1: 30000, 10: 270000, 50: 1200000 }, ticket: { 1: 1, 10: 10, 50: 50 } };
-export const RECRUIT_PITY = { s: 10, ss: 50 };
+export const RECRUIT_PITY = { s: 10, ss: 50, sr: 40, srp: 100, sss: 300 }; // v2.0 thêm bảo hiểm SR/SR+/SSS
+export const RECRUIT_HK = { cost1: 80, cost10: 720, rates: [0, 0, 0, 0, 62, 30, 8], hkShare: 0.7 }; // bể Hoàng Kim: SR 62/SR+ 30/SSS 8, 70% ra dòng Hoàng Kim
 /** phái tăng tỉ lệ tuần này (mô phỏng local, luân phiên 14 phái theo số tuần) */
 export const recruitEventSect = (date = new Date()) => {
   const week = Math.floor((date - new Date(date.getFullYear(), 0, 1)) / (7 * 864e5));
@@ -1218,7 +1319,7 @@ export function bkStat(r, key, lv) {
 }
 export const bkExpNeed = (r, lv) => Math.round(40 * Math.pow(lv, 1.45) * [1, 1.3, 1.7, 2.2][r]);
 export const bkBreakCost = (r, brk) => ({ gold: [20000, 120000, 600000][brk] * (1 + r), dup: 1 });
-export const bkSlotLv = [1, 50, 100, 150]; // cấp đệ tử mở ô bí kíp 1/2/3/4 (v1.7 thêm ô 4 ở cấp 150)
+export const bkSlotLv = [1, 50, 100, 150, 180]; // ô 5 cấp 180 chỉ đệ tử Tinh Anh (v2.0)
 export const bkDecompose = (b) => ({ id: "tantrang" + BK[b.id].r, n: 3 + Math.floor((b.lv || 1) / 10) + (b.brk || 0) * 3 });
 /** phẩm bí kíp rơi theo cấp (B→SS) */
 export function rollBkRank(lv, boost = 0) { const r = Math.random() * 100, w = lv > 150 ? [25, 35, 28, 12] : lv > 100 ? [35, 38, 20, 7] : lv > 50 ? [50, 33, 13, 4] : [70, 24, 5, 1];
@@ -1233,8 +1334,8 @@ export const skHeroCost = (sk) => ({ gold: Math.round(2000 * Math.pow(sk, 1.4)),
 export const EQ_MAX_LV = 200;
 export const eqLvFactor = (lv) => 1 + lv * 0.35;
 export const eqLvCost = (lv) => ({ gold: Math.round(60 * Math.pow(lv, 1.6)), stone: 1 + Math.floor(lv / 15) });
-export const EQ_RANK_NEED = [0, 1, 40, 80, 140]; // cấp trang bị tối thiểu để tiến lên phẩm q (B,A,S,SS)
-export const eqRankCost = (q) => ({ gold: [0, 5000, 40000, 250000, 1200000][q], fodder: 1, pill: q >= 3 ? q - 2 : 0 });
+export const EQ_RANK_NEED = [0, 1, 10, 20, 30, 40, 60, 80]; // cấp rèn tiến phẩm (mốc hạ cuối): SS 30 · SR 40 · SR+ 60 · SSS 80
+export const eqRankCost = (q) => ({ gold: [0, 5000, 40000, 250000, 1200000, 3000000, 6000000, 12000000][q], fodder: 1, pill: [0,0,0,1,2,3,5,8][q], thantinh: [0,0,0,0,0,2,5,12][q], rate: [1,1,1,1,1,0.75,0.60,0.45][q] });
 
 /** NHIỆM VỤ tới cấp 200: chính tuyến chia 4 hồi theo phẩm (B 1–50, A 51–100, S 101–150, SS 151–200) */
 export function mainQuests200() {
@@ -1251,6 +1352,12 @@ export function mainQuests200() {
       push(r, "q" + lv + "f", `Thần binh phẩm ${QUALITY[q].rank}`, `Có trang bị phẩm ${QUALITY[q].rank}${lv === 200 ? " cấp 200" : ""}`, "eqq", lv === 200 ? 200 : 0, q, { ingot: lv * 2, items: [["dotphadan", 2]] }, "luyen-khi.html");
       push(r, "q" + lv + "g", `Bí kíp phẩm ${RANKS[Math.min(3, lv / 50)].name}`, `Sở hữu bí kíp phẩm ${RANKS[Math.min(3, lv / 50)].name}`, "bkr", null, Math.min(3, lv / 50), { items: [["rbikip", 2]] }, "bi-kip.html#bikip"); }
   }
+  push(3, "v20_sr", "Thần binh phẩm SR", "Có trang bị phẩm SR trở lên (tiến phẩm ở Thần Binh Các cấp rèn 40)", "eqq", 0, 5, { ingot: 400, items: [["thantinh", 2]] }, "luyen-khi.html");
+  push(3, "v20_srp", "Thần binh phẩm SR+", "Có trang bị phẩm SR+ trở lên (cấp rèn 60)", "eqq", 0, 6, { ingot: 800, items: [["thantinh", 3], ["ruong_sr", 1]] }, "luyen-khi.html");
+  push(3, "v20_sss", "Thần binh phẩm SSS", "Có trang bị phẩm SSS (cấp rèn 200)", "eqq", 0, 7, { ingot: 1500, items: [["thantinh", 5], ["ruong_sr", 2]] }, "luyen-khi.html");
+  push(3, "v20_hk", "Bộ Hoàng Kim", "Sở hữu 4 trang bị dòng Hoàng Kim", "eqline", "hoangkim", 4, { ingot: 600, items: [["thantinh", 2]] }, "tui-do.html");
+  push(3, "v20_kp", "Bộ Kim Phong", "Sở hữu 3 trang bị dòng Kim Phong", "eqline", "kimphong", 3, { ingot: 400, items: [["da_phagiam_3", 1]] }, "tui-do.html");
+  push(3, "v20_mp", "Bộ Môn Phái", "Sở hữu 4 trang bị dòng Môn Phái", "eqline", "monphai", 4, { ingot: 400, items: [["dotphadan", 2]] }, "tui-do.html");
   return Q;
 }
 /** Kỳ Duyên: bảng 4 nhiệm vụ phẩm B/A/S/SS làm mới được — mục tiêu đếm từ lúc nhận */
@@ -1277,22 +1384,34 @@ export const equipHe = (it) => it?.he || (it?.set ? SECT[it.set]?.he : null) || 
 
 /** dòng phụ tẩy luyện: số dòng theo phẩm Thường 0 / B 1 / A 2 / S 3 / SS 4.
     v là tỉ lệ cộng vào chỉ số người mặc (atk/hp/def %; crit/dodge/lifesteal cộng thẳng; spd điểm). Trần mỗi dòng theo phẩm. */
-export const SUBLINE_N = [0, 1, 2, 3, 4];
-export const SUBLINE_KEYS = ["atk", "hp", "def", "crit", "dodge", "lifesteal", "spd"];
-export const SUBLINE_NAME = { atk: "Công", hp: "Sinh lực", def: "Thủ", crit: "Bạo kích", dodge: "Né tránh", lifesteal: "Hút máu", spd: "Tốc độ" };
+export const SUBLINE_N = [0, 1, 2, 3, 4, 5, 6, 7]; // Thường0 B1 A2 S3 SS4 SR5 SR+6 SSS7 (+1 nếu Tinh Anh)
+export const SUBLINE_KEYS = EQ_ATTRS.slice();
+export const SUBLINE_NAME = EQ_ATTR_NAME;
+export const SUBLINE_BASE = { atk:.012,hp:.012,def:.012,crit:.004,dodge:.003,lifesteal:.003,spd:2,armorPen:.006,critResist:.005,
+  critDmg:.012,accuracy:.005,ctrlResist:.007,cdr:.004,aoeDmg:.008,buffEff:.008,rageDrain:.004,reflect:.005,bossDmg:.010,
+  dmgReduce:.004,rageGain:.008,healEff:.008,freeze:.003,burn:.005 };
+/* trần 1 dòng tẩy luyện ở SSS (q=7, roll tối đa 1,5×): ghi rõ UI/README */
+export const subLineCap = (k,q=7) => k==="spd" ? Math.round(SUBLINE_BASE[k]*(0.7+q*0.35)*1.5)
+  : +(SUBLINE_BASE[k]*(0.7+q*0.35)*1.5).toFixed(4);
 export function rollSubLine(q) {
-  const k = SUBLINE_KEYS[Math.floor(Math.random() * SUBLINE_KEYS.length)], t = 0.5 + Math.random(); // 0,5–1,5 lần mức trung bình
-  const base = { atk: 0.012, hp: 0.012, def: 0.012, crit: 0.004, dodge: 0.003, lifesteal: 0.003, spd: 2 }[k];
-  const v = base * (0.7 + q * 0.35) * t; // SS dòng Công tối đa ~3,4%
+  let keys = ["atk","hp","def","crit","dodge","lifesteal","spd"];
+  if (q>=2) keys.push("armorPen","critResist","accuracy","bossDmg","rageGain");
+  if (q>=3) keys.push("critDmg","ctrlResist","aoeDmg","dmgReduce","healEff");
+  if (q>=4) keys.push("cdr","buffEff","rageDrain","reflect","freeze","burn");
+  const k = keys[Math.floor(Math.random()*keys.length)], t = 0.5 + Math.random();
+  const v = SUBLINE_BASE[k] * (0.7 + q * 0.35) * t;
   return { k, v: k === "spd" ? Math.max(1, Math.round(v)) : +v.toFixed(4), lock: false };
 }
-export const rollSubLines = (q) => Array.from({ length: SUBLINE_N[q] || 0 }, () => rollSubLine(q));
-export const subLineTxt = (l) => `${SUBLINE_NAME[l.k]} ${l.k === "spd" ? "+" + l.v : "+" + (l.v * 100).toFixed(2).replace(/\.?0+$/, "") + "%"}`;
+export const rollSubLines = (q, line="") => Array.from({ length: (SUBLINE_N[q]||0) + (line==="tinanh"?1:0) }, () => rollSubLine(q));
+export const subLineTxt = (l) => `${SUBLINE_NAME[l.k]||l.k} ${l.k === "spd" ? "+" + l.v : "+" + (l.v * 100).toFixed(2).replace(/\.?0+$/, "") + "%"}`;
 /** bổ sung trường v1.7 cho món cũ (save 1.5.1/1.6): hệ suy từ bộ, dòng phụ sinh theo phẩm, 3 lỗ đá trống */
 export function ensureEquip(it) {
   if (!it || it.kind !== "equip") return it;
+  it.q = Math.max(0, Math.min(7, it.q|0));
+  if (!EQ_LINES[it.line]) it.line = it.set ? "monphai" : "thuong"; // đồ cũ: giữ nguyên chỉ số/phẩm, chỉ suy dòng
   if (!it.he) it.he = equipHe(it) || HE_LIST[[...String(it.uid || "x")].reduce((a, c) => a + c.charCodeAt(0), 0) % 5];
-  if (!Array.isArray(it.subLines)) it.subLines = rollSubLines(it.q || 0);
+  if (!Array.isArray(it.subLines)) it.subLines = rollSubLines(it.q || 0, it.line);
+  else if (it.line==="tinanh") while (it.subLines.length < (SUBLINE_N[it.q]||0)+1) it.subLines.push(rollSubLine(it.q));
   if (!Array.isArray(it.gems)) it.gems = [null, null, null];
   while (it.gems.length < 3) it.gems.push(null);
   return it;
@@ -1317,37 +1436,60 @@ ITEMS.da_tayluyen = { name: "Đá Tẩy Luyện", icon: "🌀", type: "mat", gro
   desc: "Tẩy luyện dòng phụ trang bị ở Thần Binh Các (khóa dòng giữ tốn thêm đá)." };
 ITEMS.baohiem = { name: "Phù Bảo Hiểm Cường Hóa", icon: "🧿", type: "mat", group: "cuonghoa", reqLv: 1, shop: 25, price: 2500, stack: 999,
   desc: "Cường hóa thất bại không bị tụt cấp + (từ +5 trở lên thất bại sẽ tụt 1 cấp nếu không bảo hiểm). Dùng ở Túi nải / Thần Binh Các." };
+/* v2.0 đá thuộc tính mới cấp 1–10, ghép 3→1 như đá ngũ hành */
+export const GEM_KINDS = { phagiam:{name:"Đá Phá Giáp",icon:"🪓",stat:"armorPen",per:.003},
+  khangbao:{name:"Đá Kháng Bạo",icon:"🛡️",stat:"critResist",per:.003},
+  satbao:{name:"Đá Sát Thương Bạo",icon:"💥",stat:"critDmg",per:.008} };
+export const gemKindId = (kind,lv) => "da_"+kind+"_"+lv;
+export const gemKindVal = (kind,lv) => +(GEM_KINDS[kind].per*lv).toFixed(4);
+for (const [kind,d] of Object.entries(GEM_KINDS)) for (let lv=1;lv<=10;lv++)
+  ITEMS[gemKindId(kind,lv)] = { name:`${d.name} cấp ${lv}`, icon:d.icon, type:"mat", group:"cuonghoa", gemKind:kind, gemLv:lv, gemStat:d.stat,
+    reqLv: lv===1?40:40+lv*12, shop: lv===1?60:undefined, price:3000*lv, stack:999,
+    desc:`Khảm vào trang bị: ${EQ_ATTR_NAME[d.stat]} +${(gemKindVal(kind,lv)*100).toFixed(2).replace(/\.?0+$/,"")}%. ${lv<10?"Ghép 3 viên cùng loại cùng cấp thành cấp "+(lv+1)+" (Thần Binh Các).":"Cấp tối đa."}` };
+ITEMS.thantinh = { name:"Thần Tinh", icon:"🌟", type:"mat", group:"dacbiet", reqLv:30, shop:350, price:80000, stack:999,
+  desc:"Nguyên liệu tiến phẩm SS→SR (×2) · SR→SR+ (×5) · SR+→SSS (×12). Tách trang bị SR+ trở lên cũng ra Thần Tinh." };
+ITEMS.ruong_sr = { name:"Rương Trang Bị SR", icon:"🎁", type:"chest", group:"ruong", reqLv:40, shop:800, price:200000, stack:99,
+  desc:"Mở ra 1 trang bị phẩm SR cấp theo chưởng môn (dòng đặc biệt ngẫu nhiên, có cơ hội Hoàng Kim/Kim Phong) + 1 Thần Tinh. Bán ở Chợ và cửa hàng chiến công Tống Kim." };
 
 /** tổng bonus trang bị đang mặc: bộ phái 2/4/6/8 + bộ ngũ hành 3/5 + dòng phụ + đá khảm (+ bộ đá cùng hệ).
     Trả {atk,hp,def,crit,dodge,lifesteal,spd} dạng tỉ lệ/cộng thẳng + lines mô tả cho UI. */
-export function equipBonus(items) {
-  const out = { atk: 0, hp: 0, def: 0, crit: 0, dodge: 0, lifesteal: 0, spd: 0 }, lines = [];
+export function equipBonus(items, wearerSect = null) {
+  const out = Object.fromEntries(EQ_ATTRS.map(k=>[k,0])), lines = [];
   const list = (items || []).filter(Boolean).map(ensureEquip);
-  const add = (b) => { for (const [k, v] of Object.entries(b || {})) out[k] = (out[k] || 0) + v; };
-  const setCnt = {}, heCnt = {}, gemCnt = {}, sub = {}, gem = {};
+  const add = (b, mul=1) => { for (const [k,v] of Object.entries(b||{})) if (k in out) out[k]+=v*mul; };
+  const setCnt={}, heCnt={}, gemCnt={}, lineCnt={}, sub={}, gem={};
   for (const it of list) {
-    if (it.set && EQ_SET[it.set]) setCnt[it.set] = (setCnt[it.set] || 0) + 1;
-    const he = equipHe(it); if (he) heCnt[he] = (heCnt[he] || 0) + 1;
-    for (const l of it.subLines || []) sub[l.k] = (sub[l.k] || 0) + l.v;
-    for (const g of it.gems || []) { const d = g && ITEMS[g]; if (!d?.gemHe) continue;
-      gem[GEM_STAT[d.gemHe]] = (gem[GEM_STAT[d.gemHe]] || 0) + gemVal(d.gemHe, d.gemLv); gemCnt[d.gemHe] = (gemCnt[d.gemHe] || 0) + 1; }
+    const line=equipLine(it);
+    if (line==="monphai" && it.set && EQ_SET[it.set]) setCnt[it.set]=(setCnt[it.set]||0)+1;
+    else if (line!=="thuong") lineCnt[line]=(lineCnt[line]||0)+1;
+    const he=equipHe(it); if (he) heCnt[he]=(heCnt[he]||0)+1;
+    for (const l of it.subLines||[]) if (l.k in out) sub[l.k]=(sub[l.k]||0)+l.v;
+    for (const g of it.gems||[]) { const d=g&&ITEMS[g]; if (!d) continue;
+      if (d.gemHe) { gem[GEM_STAT[d.gemHe]]=(gem[GEM_STAT[d.gemHe]]||0)+gemVal(d.gemHe,d.gemLv); gemCnt[d.gemHe]=(gemCnt[d.gemHe]||0)+1; }
+      else if (d.gemKind) gem[d.gemStat]=(gem[d.gemStat]||0)+gemKindVal(d.gemKind,d.gemLv); }
   }
-  // trần cân bằng v1.7: dòng phụ mỗi chỉ số ≤10% (bạo/né/hút ≤3%, tốc ≤40); đá mỗi chỉ số ≤12% (bạo/né ≤4%)
-  for (const [k, v] of Object.entries(sub)) out[k] += Math.min(v, k === "spd" ? 40 : ["crit", "dodge", "lifesteal"].includes(k) ? 0.03 : 0.10);
-  for (const [k, v] of Object.entries(gem)) out[k] += Math.min(v, ["crit", "dodge"].includes(k) ? 0.04 : 0.12);
-  for (const [id, n] of Object.entries(setCnt)) { const d = EQ_SET[id], got = [];
-    for (const m of [2, 4, 6, 8]) if (n >= m) { add(d["b" + m]); got.push(m); }
-    lines.push({ kind: "set", id, name: d.name, color: d.color, n, got, next: [2, 4, 6, 8].find((m) => n < m) || null }); }
-  for (const [he, n] of Object.entries(heCnt)) { const d = HE_SETS[he], got = [];
-    for (const m of [3, 5]) if (n >= m) { add(d["b" + m]); got.push(m); }
-    if (n >= 2) lines.push({ kind: "he", id: he, name: "Bộ " + d.name, color: HE_COLOR[he], n, got, next: [3, 5].find((m) => n < m) || null }); }
-  for (const [he, n] of Object.entries(gemCnt)) if (n >= 3) { const k = GEM_STAT[he];
-    out[k] += (k === "crit" || k === "dodge" ? 0.008 : 0.02) + (n >= 5 ? (k === "crit" || k === "dodge" ? 0.012 : 0.03) : 0);
-    lines.push({ kind: "gem", id: he, name: `Đá ${he} ×${n}`, color: HE_COLOR[he], n, got: n >= 5 ? [3, 5] : [3], next: n >= 5 ? null : 5 }); }
+  for (const [k,v] of Object.entries(sub)) out[k]+=Math.min(v, k==="spd"?40:["crit","dodge","lifesteal"].includes(k)?0.03:0.10);
+  for (const [k,v] of Object.entries(gem)) out[k]+=Math.min(v, ["crit","dodge","armorPen","critResist"].includes(k)?0.04:0.12);
+  for (const [id,n] of Object.entries(setCnt)) { const d=EQ_SET[id], got=[], half = wearerSect && wearerSect!==id ? 0.5 : 1;
+    for (const m of [2,4,6,8]) if (n>=m) { add(d["b"+m],half); add(SECT_LINE_EXTRA[id]?.[m],half); got.push(m); }
+    lines.push({kind:"monphai",id,name:"Môn Phái · "+d.name,color:d.color,n,got,next:[4,6,8].find(m=>n<m)||null,half:half<1,
+      note: half<1?"sai phái: bonus giảm nửa":"đúng phái: bonus tối đa"}); }
+  for (const [id,n] of Object.entries(lineCnt)) { const d=EQ_LINES[id], marks=Object.keys(d.bonuses).map(Number).sort((x,y)=>x-y), got=[];
+    for (const m of marks) if (n>=m) { add(d.bonuses[m]); got.push(m); }
+    lines.push({kind:"line",id,name:d.icon+" "+d.name,color:d.color,n,got,next:marks.find(m=>n<m)||null}); }
+  for (const [he,n] of Object.entries(heCnt)) { const d=HE_SETS[he], got=[];
+    for (const m of [3,5]) if (n>=m) { add(d["b"+m]); got.push(m); }
+    if (n>=2) lines.push({kind:"he",id:he,name:"Bộ "+d.name,color:HE_COLOR[he],n,got,next:[3,5].find(m=>n<m)||null}); }
+  for (const [he,n] of Object.entries(gemCnt)) if (n>=3) { const k=GEM_STAT[he];
+    out[k]+=(k==="crit"||k==="dodge"?0.008:0.02)+(n>=5?(k==="crit"||k==="dodge"?0.012:0.03):0);
+    lines.push({kind:"gem",id:he,name:`Đá ${he} ×${n}`,color:HE_COLOR[he],n,got:n>=5?[3,5]:[3],next:n>=5?null:5}); }
+  for (const k of EQ_ATTRS) out[k]=Math.min(out[k], EQ_ATTR_CAP[k]); // trần tổng từng thuộc tính
   return { ...out, lines };
 }
-export const bonusTxt = (b) => Object.entries(b || {}).filter(([k, v]) => k !== "lines" && typeof v === "number" && v)
-  .map(([k, v]) => `${SUBLINE_NAME[k] || k} ${k === "spd" ? "+" + v : "+" + (v * 100).toFixed(1).replace(/\.0$/, "") + "%"}`).join(", ");
+export const bonusTxt = (b) => Object.entries(b || {}).filter(([k, v]) => k !== "lines" && typeof v === "number" && Math.abs(v) > 0.00005)
+  .map(([k, v]) => `${SUBLINE_NAME[k] || k} ${k === "spd" ? "+" + Math.round(v) : "+" + (v * 100).toFixed(1).replace(/\.0$/, "") + "%"}`).join(", ");
+export const setProgressTxt = (bonus) => (bonus?.lines||[]).map(l =>
+  `${l.name} ${l.n} món${l.got?.length?" ✔ mốc "+l.got.join("/"):""}${l.next?" (mốc kế "+l.next+")":""}${l.note?" · "+l.note:""}`).join(" · ");
 
 /** 20 bí kíp mới (5 mỗi phẩm) có hiệu ứng đặc biệt thật trong trận đội.
     fx: {type, v} — v là giá trị gốc, nhân hệ số cấp bí kíp (0,5 + cấp/100, trần ×1,5 ở cấp 100+... cấp 200 ×2,5 nhưng từng loại có trần riêng khi áp). */
@@ -1433,7 +1575,7 @@ export function itemKind(id) {
   const d = ITEMS[id] || {};
   if (d.type === "chest" || id === "rbikip" || id.startsWith("chiakhoa")) return "ruong";
   if (d.type === "book2" || id.startsWith("tantrang") || id === "bitich" || id === "book") return "bikip";
-  if (d.gemHe || d.stoneMul || id === "stone" || id === "da_tayluyen" || id === "baohiem") return "da";
+  if (d.gemHe || d.gemKind || d.stoneMul || id === "stone" || id === "da_tayluyen" || id === "baohiem") return "da";
   if (d.type === "quest") return "nhiemvu";
   if (id === "dotphadan" || id === "boiduong") return "dan";
   if (d.type === "use" && itemMeta(id).group !== "dacbiet") return "dan";
@@ -1469,8 +1611,8 @@ ACHIEVEMENTS.push(
    AOE: ban đầu KHÓA, học bằng KNB theo phẩm (B rẻ → SS đắt), bậc cao mua thêm KNB.
    Học xong nâng 1→200 bằng bạc + Tàn Trang theo phẩm, đột phá 50/100/150.
    Buff đệ tử: ô riêng nâng 1→200, trần tổng buff mỗi chỉ số 35% (áp ở battle). */
-export const AOE_LEARN_KNB = [50, 120, 300, 600];       // phẩm B/A/S/SS
-export const AOE_TIER2_KNB = [150, 360, 900, 1800];     // AOE bậc cao: +30% sát thương, +1 mục tiêu
+export const AOE_LEARN_KNB = [50, 120, 300, 600, 1000, 1600, 2600]; // B/A/S/SS/SR/SR+/SSS
+export const AOE_TIER2_KNB = [150, 360, 900, 1800, 3000, 4800, 7800]; // AOE bậc cao
 export const AOE_NAMES = { thieulam: "La Hán Phục Ma Trận", thienvuong: "Phá Thiên Thương Vũ", duongmon: "Bạo Vũ Lê Hoa Tán",
   ngudoc: "Ngũ Độc Truy Hồn Tán", ngami: "Tam Nga Tề Tuyết Vũ", thuyyen: "Băng Vũ Liên Hoàn", caibang: "Giáng Long Quần Chưởng",
   thiennhan: "Liệt Hỏa Phần Thiên", vodang: "Thái Cực Kiếm Vũ", conlon: "Lôi Đình Vạn Quân", minhgiao: "Thánh Hỏa Phần Dã",
@@ -1487,23 +1629,23 @@ export const aoeMult = (lv, q = 0, tier = 1) => +(0.5 + Math.min(200, lv) * 0.00
 export const aoeEvo = (lv) => [50, 100, 150, 200].filter((m) => lv >= m)
   .map((m) => ({ 50: "4 mục tiêu + hiệu ứng hệ", 100: "5 mục tiêu, vùng rộng hơn", 150: "toàn bộ địch", 200: "đợt hai 50% sát thương" }[m]));
 export function aoeInfo(h, my = {}) {
-  const lv = my.aoeLv || 0, tier = my.aoeTier || 0;
+  const lv = my.aoeLv || 0, tier = my.aoeTier || 0, q = heroQ(h, my);
   return { name: AOE_NAMES[h.sect] || "Quần Công", he: SECT[h.sect]?.he, shape: aoeShape(h.role),
     learned: lv >= 1, lv, tier, targets: aoeTargets(Math.max(1, lv), tier),
-    mult: aoeMult(Math.max(1, lv), h.q, tier), evo: aoeEvo(lv),
-    learnKnb: AOE_LEARN_KNB[h.q], tier2Knb: AOE_TIER2_KNB[h.q] };
+    mult: aoeMult(Math.max(1, lv), q, tier), evo: aoeEvo(lv),
+    learnKnb: AOE_LEARN_KNB[q], tier2Knb: AOE_TIER2_KNB[q] };
 }
 /** chi phí nâng AOE/Buff 1 cấp: bạc tăng theo cấp + Tàn Trang theo phẩm mỗi 10 cấp, đột phá 50/100/150 tốn thêm */
 export function skillUpCostV18(lv, q = 0) { // lv = cấp hiện tại, nâng lên lv+1
   const next = lv + 1;
   const gold = Math.round((800 + lv * lv * 14) * (1 + q * 0.5));
   const pageN = [50, 100, 150].includes(next) ? 5 : next % 10 === 0 ? 2 : 0;
-  return { gold, page: pageN ? { id: "tantrang" + q, n: pageN } : null, breakthrough: [50, 100, 150].includes(next) };
+  return { gold, page: pageN ? { id: "tantrang" + Math.min(3, q), n: pageN } : null, breakthrough: [50, 100, 150].includes(next) };
 }
 /** buff đệ tử theo vai trò: hiệu ứng + phạm vi; giá trị theo cấp kỹ năng, trần tổng 35% */
 export const BUFF_CAP = 0.35;
 export function buffInfo(h, my = {}) {
-  const lv = Math.max(1, my.buffLv || 1), v = +(0.06 + lv * 0.0009).toFixed(4); // Lv1 6,1% → Lv200 24%
+  const lv = Math.max(1, my.buffLv || 1), v = +((0.06 + lv * 0.0009) * (1 + 0.06 * Math.max(0, heroQ(h, my) - 3))).toFixed(4); // Lv200 24%, SR/SR+/SSS +6/12/18%
   const byRole = {
     tank: { scope: "row", scopeName: "hàng trước", fx: { def: v, hp: v * 0.6 }, shield: 0.05 + lv * 0.0005, desc: `Thủ +${Math.round(v * 100)}%, khiên ${(5 + lv * 0.05).toFixed(0)}% máu cho hàng trước` },
     dps: { scope: "all", scopeName: "toàn đội", fx: { atk: v, crit: v * 0.35 }, desc: `Công +${Math.round(v * 100)}%, Bạo +${(v * 35).toFixed(1)}% toàn đội` },
@@ -1554,3 +1696,156 @@ ACHIEVEMENTS.push(
   { id: "a_pet100", name: "Thần thú đại thành", desc: "1 thần thú đạt cấp 100", test: (s) => [Math.max(0, ...Object.values(s.pets || {}).map((p) => p.lv || 0)), 100], reward: { ingot: 300, items: [["linhqua100", 10]] } },
   { id: "a_pet200", name: "Thần thoại linh thú", desc: "1 thần thú đạt cấp 200", test: (s) => [Math.max(0, ...Object.values(s.pets || {}).map((p) => p.lv || 0)), 200], reward: { ingot: 1000, items: [["ruongbaovat", 3], ["linhqua200", 5]] } },
   { id: "a_pet13", name: "Thập tam linh thú", desc: "Thu phục cả 13 thần thú", test: (s) => [Object.keys(s.pets || {}).length, 13], reward: { ingot: 500, items: [["linhqua140", 10]] } });
+
+/* ===== v2.0 danh hiệu + thành tựu trang bị SR/SR+/SSS + bộ đặc biệt (đếm từ save thật) ===== */
+const _tEqLine = (line) => (s) => _tEqAll(s).filter(i => (i.line || (i.set ? "monphai" : "thuong")) === line).length;
+const _tLineWorn = (line) => (s) => Math.max(0, ...[Object.values(s.equip || {}),
+  ...Object.values(s.heroes || {}).map(h => Object.values(h.eq || {}))].map(items =>
+  items.filter(i => i && (i.line || (i.set ? "monphai" : "thuong")) === line).length));
+TITLES.push(
+  _tt("v20_sr1","Thần Binh Sơ Hiện","suutam",4,"Sở hữu 1 trang bị phẩm SR trở lên",_tEqQ(5),1),
+  _tt("v20_sr8","Thần Binh Mãn Thân","suutam",5,"Sở hữu 8 trang bị phẩm SR trở lên",_tEqQ(5),8),
+  _tt("v20_srp1","Thần Vương Giáng Lâm","suutam",5,"Sở hữu 1 trang bị phẩm SR+ trở lên",_tEqQ(6),1),
+  _tt("v20_sss1","Thần Thoại SSS","suutam",6,"Sở hữu 1 trang bị phẩm SSS",_tEqQ(7),1),
+  _tt("v20_sss8","SSS Toàn Thân","suutam",6,"Sở hữu 8 trang bị phẩm SSS",_tEqQ(7),8),
+  _tt("v20_hk8","Hoàng Kim Đế Vương","suutam",6,"Mặc đủ 8 món Hoàng Kim (một người)",_tLineWorn("hoangkim"),8),
+  _tt("v20_mp8","Môn Phái Tông Sư","suutam",5,"Mặc đủ 8 món Môn Phái cùng bộ (một người)",_tSetWorn,8),
+  _tt("v20_kp5","Kim Phong Tuyệt Tốc","suutam",5,"Mặc đủ 5 món Kim Phong (một người)",_tLineWorn("kimphong"),5),
+  _tt("v20_ta4","Tinh Anh Chiến Giáp","suutam",4,"Sở hữu 4 trang bị dòng Tinh Anh",_tEqLine("tinanh"),4));
+ACHIEVEMENTS.push(
+  {id:"a_v20_sr1",name:"Trang bị SR đầu tiên",desc:"Sở hữu 1 trang bị SR trở lên",test:s=>[_tEqQ(5)(s),1],reward:{ingot:300,items:[["thantinh",2]]}},
+  {id:"a_v20_srp1",name:"Trang bị SR+",desc:"Sở hữu 1 trang bị SR+ trở lên",test:s=>[_tEqQ(6)(s),1],reward:{ingot:600,items:[["thantinh",3],["ruong_sr",1]]}},
+  {id:"a_v20_sss1",name:"Trang bị SSS",desc:"Sở hữu 1 trang bị SSS",test:s=>[_tEqQ(7)(s),1],reward:{ingot:1500,items:[["thantinh",5],["ruong_sr",2]]}},
+  {id:"a_v20_hk8",name:"Đủ bộ Hoàng Kim",desc:"Một người mặc đủ 8 món Hoàng Kim",test:s=>[_tLineWorn("hoangkim")(s),8],reward:{ingot:1000,items:[["thantinh",5]]}},
+  {id:"a_v20_mp8",name:"Đủ bộ Môn Phái",desc:"Một người mặc đủ 8 món Môn Phái cùng bộ",test:s=>[_tSetWorn(s),8],reward:{ingot:600,items:[["dotphadan",3]]}},
+  {id:"a_v20_kp5",name:"Đủ bộ Kim Phong",desc:"Một người mặc đủ 5 món Kim Phong",test:s=>[_tLineWorn("kimphong")(s),5],reward:{ingot:500,items:[["thantinh",2]]}},
+  {id:"a_v20_lines",name:"Sưu tầm dòng đặc biệt",desc:"Sở hữu trang bị của 6 dòng đặc biệt khác nhau",test:s=>[new Set(_tEqAll(s).map(i=>i.line||(i.set?"monphai":"thuong")).filter(l=>l!=="thuong")).size,6],reward:{ingot:800,items:[["ruong_sr",1]]}});
+
+
+/* ===== v2.0 ĐỆ TỬ SR/SR+/SSS + DÒNG ĐỆ TỬ ĐẶC BIỆT =====
+   Phẩm hiệu dụng lưu ở save.heroes[id].q khi thăng phẩm (đệ tử cũ không có = phẩm gốc, không nerf).
+   Dòng đệ tử ở h.line (đệ tử cũ không có = "thuong"). Chân dung tái dùng por sẵn có, không ảnh mới. */
+export const HERO_LINES = {
+  thuong:   { name: "Thường",    icon: "⚪", color: "#b8a888", desc: "Đệ tử thường, không cộng hưởng dòng." },
+  hoangkim: { name: "Hoàng Kim", icon: "👑", color: "#ffd23a", desc: "Hào quang vàng. Đội có 2 Hoàng Kim: toàn đội Công/Máu +4% (3 người +7%). Mặc trang bị Hoàng Kim: mỗi món Công/Máu +2% (trần +8%)." },
+  kimphong: { name: "Kim Phong", icon: "💨", color: "#7ae8dc", desc: "Tốc/Bạo cao. Đội 2 Kim Phong: Kim Phong Tốc +6, Bạo +3%. Mặc bộ Kim Phong: mỗi món Tốc +4 (trần +12), Bạo +1,5% (trần +6%)." },
+  monphai:  { name: "Môn Phái",  icon: "🏯", color: "#ff9a5a", desc: "Trấn phái. Đội 3 đệ tử cùng phái: đệ tử Môn Phái Công/Thủ +8%. Mặc trang bị Môn Phái đúng phái: mỗi món Công/Thủ +3% (trần +12%)." },
+  tinanh:   { name: "Tinh Anh",  icon: "⭐", color: "#ffe97a", desc: "Chỉ số nền +15% cùng phẩm, mở thêm ô bí kíp thứ 5 ở cấp 180. Mặc trang bị Tinh Anh: mỗi món Công/Máu +1,5% (trần +6%)." },
+  huyenthiet:{ name: "Huyền Thiết", icon: "🛡️", color: "#9ab8d8", desc: "Tank kháng. Mặc trang bị Huyền Thiết: mỗi món Thủ +3% (trần +12%), kháng khống chế +4% (trần +16%)." },
+  bangtam:  { name: "Băng Tâm",  icon: "❄️", color: "#8ad8ff", desc: "Khống chế đóng băng. Mặc trang bị Băng Tâm: mỗi món đóng băng +2% (trần +8%), giảm hồi chiêu +2% (trần +8%)." },
+  lietdiem: { name: "Liệt Diệm", icon: "🔥", color: "#ff7a3a", desc: "Sát thương hỏa thiêu đốt. Mặc trang bị Liệt Diệm: mỗi món thiêu đốt +2,5% (trần +10%), Công +2% (trần +8%)." },
+  sinhmenh: { name: "Sinh Mệnh", icon: "🌿", color: "#7aff9a", desc: "Hồi máu. Mặc trang bị Sinh Mệnh: mỗi món hiệu quả hồi máu +4% (trần +16%), Máu +2% (trần +8%)." }
+};
+export const heroQ = (h, my) => Math.max(h.q, Math.min(6, my?.q || 0));
+export const heroLine = (h, my) => (HERO_LINES[h.line] ? h.line : HERO_LINES[my?.line] ? my.line : "thuong");
+/** thăng phẩm đệ tử SS→SR→SR+→SSS: cấp đệ tử + bạc + Thần Tinh (chung trang bị) + Tinh Hoa Đệ Tử.
+    Thất bại: mất bạc + Thần Tinh; có bảo hiểm (Phù Bảo Hiểm ×1 hoặc KNB) giữ lại Tinh Hoa, không bảo hiểm mất cả Tinh Hoa. */
+export const HERO_RANKUP = { // theo phẩm hiện tại
+  3: { lv: 30, gold: 2000000, thantinh: 3, tinhhoa: 2, rate: 0.8, insureKnb: 100 },
+  4: { lv: 45, gold: 5000000, thantinh: 6, tinhhoa: 5, rate: 0.65, insureKnb: 200 },
+  5: { lv: 60, gold: 10000000, thantinh: 12, tinhhoa: 10, rate: 0.5, insureKnb: 400 }
+};
+Object.assign(ITEMS, {
+  tinhhoa: { name: "Tinh Hoa Đệ Tử", icon: "🌟", type: "mat", desc: "Tinh hoa thăng phẩm đệ tử SS→SR→SR+→SSS (dùng ở trang Đệ tử). Thần Tinh dùng chung với tiến phẩm trang bị.",
+    price: 50000, shop: 500, reqLv: 30, group: "dacbiet", stack: 999 },
+  manh_sr: { name: "Hộp Mảnh Thần", icon: "🧩", type: "chest", desc: "Mở ra +10 mảnh của 1 đệ tử phẩm SR/SR+/SSS ngẫu nhiên. Đủ mảnh thì ghép đệ tử ở trang Đệ tử (SR 90 · SR+ 120 · SSS 160 mảnh).",
+    price: 60000, shop: 600, reqLv: 40, group: "dacbiet", stack: 99 }
+});
+/* 28 đệ tử mới v2.0: 2 mỗi phái — 1 trấn phái Môn Phái + 1 dòng đặc biệt khác.
+   Tên/tuyệt kỹ tự thiết kế. por tái dùng chân dung sẵn có. */
+const HEROES_V20 = [
+  // [id, tên, phái, q, vai, model, tint, tuyệt kỹ, kind, mult, melee, line, por]
+  ["v20_tl_mp","Tịch Chiếu Thiền Sư","thieulam",5,"tank","hoathuong",[1.1,1.0,0.8],"Bất Động Minh Vương Ấn","guard",0,true,"monphai","huyentu"],
+  ["v20_tl_hk","Kim Thân La Hán","thieulam",6,"tank","hoathuong",[1.25,1.1,0.7],"Hoàng Kim Chung Tráo","guard",0,true,"hoangkim","taodia"],
+  ["v20_tv_mp","Thừa Long Nữ Tướng","thienvuong",4,"dps","kiemkhach",[1.15,0.95,0.8],"Long Nha Thương Vũ","col",2.6,true,"monphai","dietuyet"],
+  ["v20_tv_kp","Tật Phong Thương Khách","thienvuong",5,"dps","hero",[1.0,1.05,0.85],"Kim Phong Truy Hồn Thương","single",3.6,true,"kimphong","khatcai"],
+  ["v20_dm_mp","Thiên Cơ Đường Chủ","duongmon",5,"ctrl","kiemkhach",[0.8,1.1,0.8],"Vạn Cơ Liên Hoàn Nỏ","all",1.7,false,"monphai","detungami"],
+  ["v20_dm_bt","Hàn Băng Ám Khí Sư","duongmon",4,"ctrl","kiemkhach",[0.85,1.0,1.15],"Băng Tâm Truy Hồn Châm","stun",2.2,false,"bangtam","hathiet"],
+  ["v20_nd_mp","Vạn Cổ Thánh Nữ","ngudoc",4,"ctrl","kiemkhach",[0.75,0.9,1.2],"Thánh Cổ Phệ Thiên","poison",1.2,false,"monphai","lamphuong"],
+  ["v20_nd_ta","Dược Vương Truyền Nhân","ngudoc",6,"heal","kiemkhach",[0.9,1.15,0.9],"Tinh Anh Hồi Thiên Tán","heal",2.0,false,"tinanh","lymacsau"],
+  ["v20_nm_mp","Tĩnh Tâm Kiếm Ni","ngami",5,"dps","kiemkhach",[1.1,0.9,1.1],"Tĩnh Tâm Trảm Ma Kiếm","all",1.75,true,"monphai","dietuyet"],
+  ["v20_nm_hk","Hoàng Kim Kiếm Hậu","ngami",4,"dps","kiemkhach",[1.2,1.0,0.85],"Kim Quang Phổ Chiếu Kiếm","row",2.5,true,"hoangkim","chichiNhuoc"],
+  ["v20_ty_mp","Bích Hải Tiên Tử","thuyyen",4,"heal","kiemkhach",[0.95,1.1,1.2],"Bích Hải Triều Sinh Khúc","heal",1.9,false,"monphai","lythuthuy"],
+  ["v20_ty_ht","Huyền Băng Hộ Pháp","thuyyen",5,"tank","kiemkhach",[0.9,1.0,1.25],"Huyền Thiết Băng Giáp","guard",0,true,"huyenthiet","lamphuong"],
+  ["v20_cb_mp","Cửu Đại Trưởng Lão","caibang",5,"dps","vosu",[1.05,0.95,0.75],"Trấn Bang Liên Hoàn Chưởng","row",2.6,true,"monphai","hongthat"],
+  ["v20_cb_hk","Hoàng Kim Bang Chủ","caibang",6,"dps","hero",[1.2,1.05,0.7],"Hoàng Kim Giáng Long Chưởng","row",2.9,true,"hoangkim","kieuphong"],
+  ["v20_tn_mp","Thiên Nhẫn Thánh Sứ","thiennhan",4,"dps","hero",[1.2,0.8,0.7],"Thánh Hỏa Phần Thiên Chưởng","all",1.7,false,"monphai","quachtinh"],
+  ["v20_tn_ld","Liệt Diệm Ma Quân","thiennhan",5,"dps","hero",[1.3,0.75,0.6],"Liệt Diệm Phần Sơn","all",1.85,false,"lietdiem","totinhha"],
+  ["v20_vd_mp","Thái Cực Chân Nhân","vodang",5,"tank","vosu",[1.0,1.05,1.2],"Thái Cực Quy Nguyên Trận","guard",0,true,"monphai","lymacsau"],
+  ["v20_vd_kp","Vô Ảnh Kiếm Khách","vodang",4,"dps","kiemkhach",[0.95,1.05,1.15],"Kim Phong Vô Ảnh Kiếm","single",3.8,true,"kimphong","docobai"],
+  ["v20_cl_mp","Ngạo Tuyết Kiếm Tông","conlon",4,"dps","kiemkhach",[0.95,1.0,1.2],"Ngạo Tuyết Lăng Sương Kiếm","col",2.7,true,"monphai","hoangdung"],
+  ["v20_cl_sm","Thanh Liên Y Tiên","conlon",6,"heal","kiemkhach",[1.0,1.15,1.1],"Sinh Mệnh Thanh Liên Quyết","heal",2.1,false,"sinhmenh","dongphuong"],
+  ["v20_mg_mp","Quang Minh Thánh Nữ","minhgiao",5,"heal","kiemkhach",[1.15,0.95,0.85],"Thánh Hỏa Hồi Thiên Quyết","heal",2.0,false,"monphai","achau"],
+  ["v20_mg_ta","Tinh Anh Pháp Vương","minhgiao",4,"tank","vosu",[1.15,0.9,0.75],"Tinh Anh Hộ Giáo Thần Công","guard",0,true,"tinanh","totinhha"],
+  ["v20_dt_mp","Đại Lý Trấn Quốc Công","doanthi",4,"tank","hero",[1.1,1.05,0.9],"Trấn Quốc Nhất Dương Chỉ","col",2.6,false,"monphai","nhamnga"],
+  ["v20_dt_bt","Băng Tâm Quận Chúa","doanthi",5,"ctrl","kiemkhach",[1.05,1.05,1.15],"Băng Tâm Lục Mạch Kiếm","stun",2.4,false,"bangtam","tieulongnu"],
+  ["v20_mgiao_mp","Nhật Nguyệt Thánh Quân","magiao",5,"dps","hero",[0.75,0.65,0.7],"Nhật Nguyệt Đồng Huy Thần Công","drain",3.2,true,"monphai","nhamnga"],
+  ["v20_mgiao_kp","Kim Phong Quỷ Ảnh","magiao",6,"dps","kiemkhach",[1.25,0.75,0.8],"Kim Phong Quỷ Ảnh Kiếm","all",1.95,true,"kimphong","dongphuong"],
+  ["v20_td_mp","Tiêu Dao Tán Nhân","tieudao",4,"ctrl","kiemkhach",[0.9,1.05,1.15],"Tiêu Dao Ngự Phong Quyết","all",1.7,false,"monphai","lythuthuy"],
+  ["v20_td_ht","Huyền Thiết Đạo Tôn","tieudao",5,"tank","hoathuong",[1.0,1.05,1.1],"Huyền Thiết Bắc Minh Giáp","guard",0,true,"huyenthiet","hutruc"]
+];
+for (const a of HEROES_V20) { const x = Hh(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10]);
+  x.line = a[11]; x.por = a[12]; HEROES.push(x); HERO[x.id] = x; }
+/* danh hiệu/thành tựu/nhiệm vụ đệ tử v2.0 — đếm từ save thật (phẩm hiệu dụng gồm thăng phẩm) */
+const _tHeroQ = (q) => (s) => Object.entries(s.heroes || {}).filter(([id, m]) => HERO[id] && heroQ(HERO[id], m) >= q).length;
+const _tHeroLine = (line) => (s) => Object.entries(s.heroes || {}).filter(([id, m]) => HERO[id] && heroLine(HERO[id], m) === line).length;
+TITLES.push(
+  _tt("v20_hsr1","Thần Đệ Tử Sơ Hiện","suutam",4,"Sở hữu 1 đệ tử phẩm SR trở lên",_tHeroQ(4),1),
+  _tt("v20_hsrp1","Thần Vương Môn Hạ","suutam",5,"Sở hữu 1 đệ tử phẩm SR+ trở lên",_tHeroQ(5),1),
+  _tt("v20_hsss1","Thần Thoại Đệ Tử","suutam",6,"Sở hữu 1 đệ tử phẩm SSS",_tHeroQ(6),1),
+  _tt("v20_hsss3","Tam Thần Thoại","suutam",6,"Sở hữu 3 đệ tử phẩm SSS",_tHeroQ(6),3),
+  _tt("v20_hhk3","Hoàng Kim Tam Kiệt","suutam",5,"Sở hữu 3 đệ tử dòng Hoàng Kim",_tHeroLine("hoangkim"),3),
+  _tt("v20_hkp3","Kim Phong Tam Tuyệt","suutam",5,"Sở hữu 3 đệ tử dòng Kim Phong",_tHeroLine("kimphong"),3),
+  _tt("v20_hmp7","Trấn Phái Thất Kiệt","suutam",5,"Sở hữu 7 đệ tử dòng Môn Phái",_tHeroLine("monphai"),7),
+  _tt("v20_hmp14","Thập Tứ Trấn Phái","suutam",6,"Sở hữu đủ 14 đệ tử trấn phái Môn Phái",_tHeroLine("monphai"),14));
+ACHIEVEMENTS.push(
+  {id:"a_v20_hsr1",name:"Đệ tử SR đầu tiên",desc:"Sở hữu 1 đệ tử SR trở lên",test:s=>[_tHeroQ(4)(s),1],reward:{ingot:300,items:[["tinhhoa",2]]}},
+  {id:"a_v20_hsrp1",name:"Đệ tử SR+",desc:"Sở hữu 1 đệ tử SR+ trở lên",test:s=>[_tHeroQ(5)(s),1],reward:{ingot:600,items:[["tinhhoa",3],["thantinh",2]]}},
+  {id:"a_v20_hsss1",name:"Đệ tử SSS",desc:"Sở hữu 1 đệ tử SSS",test:s=>[_tHeroQ(6)(s),1],reward:{ingot:1500,items:[["tinhhoa",5],["thantinh",3]]}},
+  {id:"a_v20_hhk",name:"Đệ tử Hoàng Kim",desc:"Sở hữu 1 đệ tử dòng Hoàng Kim",test:s=>[_tHeroLine("hoangkim")(s),1],reward:{ingot:400,items:[["thantinh",2]]}},
+  {id:"a_v20_hmp14",name:"Đủ 14 trấn phái",desc:"Sở hữu đủ 14 đệ tử trấn phái Môn Phái",test:s=>[_tHeroLine("monphai")(s),14],reward:{ingot:2000,items:[["tinhhoa",10],["manh_sr",3]]}});
+
+
+/* ===== v2.0 THỂ LỰC MỞ RỘNG + NHẬN THƯỞNG TỚI CẤP 200 =====
+   Trần thể lực = 120 + (cấp-1)×480/199 (cấp 1: 120 → cấp 50: 238 → cấp 200: 600) + VIP×10.
+   Hồi 1 điểm mỗi max(1, 4 − cấp/100 − VIP×0,1) phút (cấp 200 VIP15: 1 phút/điểm), tính cả offline.
+   Thể lực nhận vượt trần vào dự trữ (tối đa 9.999), tiêu thể lực dùng dự trữ sau thể lực chính. */
+export const staminaMaxAt = (lv = 1, vip = 0) => Math.round(120 + (Math.min(200, Math.max(1, lv)) - 1) * 480 / 199) + vip * 10;
+export const staminaRegenMin = (lv = 1, vip = 0) => Math.max(1, 4 - Math.min(200, lv) / 100 - vip * 0.1);
+export const STA_BUY = { amount: 60, prices: [10, 20, 30, 50, 80, 120, 180, 250] }; // mua +60/lượt, giá KNB tăng dần, 8 lượt/ngày (+1 mỗi 5 VIP)
+export const STA_FREE_SLOTS = [ // nhận miễn phí theo giờ thật
+  { name: "Sáng", from: 6, to: 10 }, { name: "Trưa", from: 11, to: 14 }, { name: "Tối", from: 17, to: 21 }];
+export const staFreeAmount = (lv = 1) => 20 + Math.floor(Math.min(200, lv) / 10); // cấp 200: 40/lượt
+Object.assign(ITEMS, {
+  banhbao: { name: "Bánh Bao Linh Khí", icon: "🥟", type: "use", desc: "Hồi 30 thể lực (tràn vào dự trữ).", stamina: 30, price: 3000, shop: 15, reqLv: 40, group: "theluc", stack: 999 },
+  ruouquy: { name: "Rượu Quý Trăm Năm", icon: "🍶", type: "use", desc: "Hồi 60 thể lực (tràn vào dự trữ).", stamina: 60, price: 6000, shop: 30, reqLv: 80, group: "theluc", stack: 999 },
+  linhchi: { name: "Linh Chi Ngàn Năm", icon: "🍄", type: "use", desc: "Hồi 120 thể lực (tràn vào dự trữ).", stamina: 120, price: 12000, shop: 60, reqLv: 120, group: "theluc", stack: 999 },
+  thantiendan: { name: "Thần Tiên Thể Lực Đan", icon: "💊", type: "use", desc: "Hồi 240 thể lực (tràn vào dự trữ).", stamina: 240, price: 24000, shop: 120, reqLv: 160, group: "theluc", stack: 999 }
+});
+/** thưởng mỗi cấp 2→200 (ngoài 42 mốc cũ LEVEL_REWARDS giữ nguyên trạng thái đã nhận):
+    cấp thường bạc/KNB nhỏ tăng dần; mốc tròn 10 thưởng lớn KNB/rương SR/mảnh/Thần Tinh. */
+export const LEVEL_REWARDS_V20 = Array.from({ length: 199 }, (_, i) => i + 2).map((lv) => {
+  const round = lv % 10 === 0;
+  const r = { gold: Math.round(800 * Math.pow(lv, 1.25) / 100) * 100, ingot: round ? 50 + lv : 5 + Math.floor(lv / 10),
+    stamina: round ? 60 : 10, items: [["gaquay", 1 + Math.floor(lv / 50)]] };
+  if (round) r.items.push(["thantinh", Math.max(1, Math.floor(lv / 50))], ["manh_sr", Math.max(1, Math.floor(lv / 40))]);
+  if (lv % 20 === 0) r.items.push(["ruong_sr", 1]);
+  if (lv >= 100 && lv % 10 === 0) r.items.push(["tinhhoa", Math.floor(lv / 50)]);
+  return [lv, r];
+});
+/** điểm danh 30 ngày (lặp chu kỳ 30): KNB/bạc/Tàn Trang/đá/Thần Tinh/rương/mảnh SR */
+export const SIGN30 = Array.from({ length: 30 }, (_, i) => { const d = i + 1;
+  const r = { gold: 20000 + d * 3000, ingot: d % 5 === 0 ? 50 + d * 2 : 10, stamina: 30,
+    items: [[["tantrang1", "stone", "gaquay", "linhdan"][i % 4], 3 + Math.floor(d / 5)]] };
+  if (d % 7 === 0) r.items.push(["thantinh", 1]);
+  if (d % 10 === 0) r.items.push(["manh_sr", 1], ["ruongbaovat", 1]);
+  if (d === 30) r.items.push(["ruong_sr", 1], ["tinhhoa", 2]);
+  return r; });
+export const ACT_MILESTONES = [ // điểm năng động ngày (dq cộng điểm) → thưởng, nhân theo cấp ở state
+  [20, { gold: 30000, items: [["gaquay", 2]] }], [40, { gold: 60000, ingot: 20, items: [["stone", 5]] }],
+  [60, { gold: 100000, ingot: 30, items: [["tantrang2", 3]] }], [80, { gold: 150000, ingot: 50, items: [["thantinh", 1]] }],
+  [100, { gold: 250000, ingot: 80, items: [["manh_sr", 1], ["ruongbaovat", 1]] }]];
+export const GIFT_BOX_Q = [ // rương quà theo phẩm trang bị, mở theo cấp chưởng môn, nhận 1 lần/phẩm
+  { q: 1, name: "Rương B", reqLv: 1 }, { q: 2, name: "Rương A", reqLv: 20 }, { q: 3, name: "Rương S", reqLv: 40 },
+  { q: 4, name: "Rương SS", reqLv: 60 }, { q: 5, name: "Rương SR", reqLv: 80 }, { q: 6, name: "Rương SR+", reqLv: 100 },
+  { q: 7, name: "Rương SSS", reqLv: 120 }];

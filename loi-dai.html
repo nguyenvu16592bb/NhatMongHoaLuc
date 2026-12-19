@@ -164,7 +164,7 @@ async function fight(opp, inBracket = false) {
   recordHistory(S, { mode: modeName, opp: opp.name, win: res.win, pts: d });
   const rw = A.today < 10; A.today++; questProgress("arena", null, 1); dq("arena");
   const silver = rw ? (res.win ? 600 + C.lv * 30 : 150) : 0, exp = rw && res.win ? 30 + C.lv * 3 : 0;
-  grant({ gold: silver, exp }); const d17 = res.win ? dropV17(C.lv, opp.mode === "master" || opp.mode === "bracket") : []; save();
+  grant({ gold: silver, exp }); const d17 = res.win ? dropV17(C.lv, opp.mode === "master" || opp.mode === "bracket", "loi-dai") : []; save();
   const r = await M.HM.resultScreen({ win: res.win, stars: res.win ? 3 - Math.min(2, res.deaths) : 0, silver, exp,
     heroes: (res.fielded?.length ? res.fielded : allyIds).map((id) => ({ id, name: HERO[id].name, lv: S.heroes[id].lv, exp: 0 })),
     extra: extra + (res.subs ? ` · 🔄 dự bị ra thay ${res.subs} lần (còn ${res.reserveLeft}), sao tính người chính chết` : "") + (d17.length ? " · " + d17.join(" · ") : "") + (rw ? "" : " · hết lượt thưởng hôm nay") });

@@ -55,7 +55,7 @@ w.setPlayer(P); P.face(Math.PI, true);
 const TT = TITLES.find((t) => t.id === S.title);
 if (TT) { P.ui.insertAdjacentHTML("afterbegin", `<div class="ttl" style="color:${TT.color};font:900 italic 13px 'Noto Serif',serif;text-shadow:0 0 6px currentColor,0 1px 0 #000;white-space:nowrap;text-align:center${TT.tier >= 4 && quality().tier !== "low" ? ";animation:ttHalo 1.6s ease-in-out infinite" : ""}">「${TT.name}」</div>`);
   document.head.insertAdjacentHTML("beforeend", `<style>@keyframes ttHalo{0%,100%{text-shadow:0 0 5px currentColor,0 1px 0 #000}50%{text-shadow:0 0 14px currentColor,0 0 26px currentColor,0 1px 0 #000}}</style>`); }
-function applyStats(full = false) { const o = stats(); Object.assign(P, { maxHp: o.hp, maxMp: o.mp, atk: o.atk, def: o.def, crit: o.crit, speed: o.speed, range: o.range, lv: C.lv, skillLv: S.skills }); if (full) { P.hp = P.maxHp; P.mp = P.maxMp; } P.hp = Math.min(P.hp, P.maxHp); P.mp = Math.min(P.mp, P.maxMp); }
+function applyStats(full = false) { const o = stats(); Object.assign(P, { maxHp: o.hp, maxMp: o.mp, atk: o.atk, def: o.def, crit: o.crit, speed: o.speed, range: o.range, lv: C.lv, skillLv: S.skills, dodge:o.dodge, lifesteal:o.lifesteal, armorPen:o.armorPen, critResist:o.critResist, critDmg:o.critDmg, accuracy:o.accuracy, ctrlResist:o.ctrlResist, cdr:o.cdr, aoeDmg:o.aoeDmg, buffEff:o.buffEff, rageDrain:o.rageDrain, reflect:o.reflect, bossDmg:o.bossDmg, dmgReduce:o.dmgReduce, rageGain:o.rageGain, healEff:o.healEff, freeze:o.freeze, burn:o.burn }); if (full) { P.hp = P.maxHp; P.mp = P.maxMp; } P.hp = Math.min(P.hp, P.maxHp); P.mp = Math.min(P.mp, P.maxMp); }
 applyStats(); if (P.hp <= 0) P.hp = P.maxHp;
 
 /* ---------- NPC */

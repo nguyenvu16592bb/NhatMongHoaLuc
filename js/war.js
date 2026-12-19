@@ -58,13 +58,13 @@ export const TK_MILESTONES = [
   { merit: 500, reward: { gold: 120000, ingot: 50, items: [["tantrang1", 5]] } },
   { merit: 1000, reward: { gold: 250000, ingot: 100, items: [["tantrang2", 5], ["ruongvang", 2]] } },
   { merit: 2000, reward: { gold: 500000, ingot: 200, items: [["tantrang3", 3], ["dotphadan", 1]] } },
-  { merit: 4000, reward: { gold: 1000000, ingot: 400, items: [["ruongbaovat", 3], ["dotphadan", 2]] } }
+  { merit: 4000, reward: { gold: 1000000, ingot: 400, items: [["ruongbaovat", 3], ["dotphadan", 2], ["ruong_sr", 1], ["thantinh", 2]] } }
 ];
 export const BANG_MILESTONES = [
   { pts: 300, reward: { gold: 80000, items: [["stone", 15]] } },
   { pts: 800, reward: { gold: 200000, ingot: 80, items: [["tantrang1", 8]] } },
   { pts: 1500, reward: { gold: 400000, ingot: 150, items: [["tantrang2", 6], ["ruongvang", 2]] } },
-  { pts: 3000, reward: { gold: 800000, ingot: 300, items: [["tantrang3", 4], ["ruongbaovat", 2]] } }
+  { pts: 3000, reward: { gold: 800000, ingot: 300, items: [["tantrang3", 4], ["ruongbaovat", 2], ["thantinh", 2]] } }
 ];
 export const BANG_QUESTS = [
   { id: "d_fight", scope: "day", name: "Đánh 1 trận Bang Chiến hôm nay", key: "dayFights", n: 1, reward: { gold: 30000, items: [["stone", 5]] } },
@@ -77,7 +77,8 @@ export const MERIT_SHOP = [
   { id: "stone", n: 10, cost: 60 }, { id: "da_kim_3", n: 1, cost: 120 }, { id: "da_hoa_3", n: 1, cost: 120 },
   { id: "da_thuy_3", n: 1, cost: 120 }, { id: "tantrang1", n: 3, cost: 150 }, { id: "tantrang2", n: 2, cost: 300 },
   { id: "da_tayluyen", n: 5, cost: 200 }, { id: "baohiem", n: 1, cost: 250 },
-  { id: "dotphadan", n: 1, cost: 800 }, { id: "tantrang3", n: 1, cost: 600 }, { id: "rbikip", n: 1, cost: 1000 }
+  { id: "dotphadan", n: 1, cost: 800 }, { id: "tantrang3", n: 1, cost: 600 }, { id: "rbikip", n: 1, cost: 1000 },
+  { id: "ruong_sr", n: 1, cost: 3000 }, { id: "thantinh", n: 1, cost: 900 }, { id: "tinhhoa", n: 1, cost: 1200 }, { id: "manh_sr", n: 1, cost: 1500 }, { id: "da_phagiam_3", n: 1, cost: 400 }, { id: "da_satbao_3", n: 1, cost: 400 }
 ];
 
 /* ------------------------------------------------ save v1.8: tự bổ sung cho save cũ */
@@ -283,15 +284,15 @@ export { fmt, toast };
 
 /* ------------------------------------------------ UI Skill AOE (học bằng KNB) + Buff đệ tử (de-tu/bi-kip dùng chung) */
 import { learnAoe, buyAoeTier2, upgradeAoe, upgradeBuff, count } from "./state.js";
-import { aoeInfo, buffInfo, skillUpCostV18, HE_ICON } from "./data.js";
+import { aoeInfo, buffInfo, skillUpCostV18, HE_ICON, heroQ } from "./data.js";
 export function aoeBuffHtml(S, id) {
   const h = HERO[id], my = S.heroes[id]; if (!h || !my) return "";
   const aoe = aoeInfo(h, my), bf = buffInfo(h, my);
-  const costTxt = (lv) => { const c = skillUpCostV18(lv, h.q);
+  const costTxt = (lv) => { const c = skillUpCostV18(lv, heroQ(h, my));
     return `⚪${fmt(c.gold)}${c.page ? ` + ${ITEMS[c.page.id].icon}${ITEMS[c.page.id].name}×${c.page.n} (có ${count(c.page.id)})` : ""}${c.breakthrough ? " · đột phá" : ""}`; };
   const aoeBox = !aoe.learned
     ? `<div>🔒 <b>Skill AOE: ${aoe.name}</b> ${HE_ICON[aoe.he]} hệ ${aoe.he} · ${{ row: "hàng", col: "cột", all: "toàn sân" }[aoe.shape]}<br>
-       <span class="small">Chưa học — trận sẽ <b>không tung AOE</b>. Học bằng KNB theo phẩm ${["B", "A", "S", "SS"][h.q]} rồi nâng 1→200 bằng bạc + Tàn Trang.</span>
+       <span class="small">Chưa học — trận sẽ <b>không tung AOE</b>. Học bằng KNB theo phẩm ${HQ[heroQ(h, my)].name} (B 50 · A 120 · S 300 · SS 600 · SR 1000 · SR+ 1600 · SSS 2600 KNB) rồi nâng 1→200 bằng bạc + Tàn Trang.</span>
        <div class="row mt" style="gap:6px"><button class="btn red sm" data-aoe-learn="${id}">🎓 Học AOE (${aoe.learnKnb} KNB)</button>
        <span class="small">KNB có: ${fmt(S.char.ingot)}</span></div></div>`
     : `<div>💥 <b>Skill AOE: ${aoe.name}</b> Lv${aoe.lv}${aoe.tier >= 2 ? " · bậc cao" : ""} ${HE_ICON[aoe.he]} hệ ${aoe.he}<br>

@@ -15,31 +15,43 @@
 </style></head><body>
 <script type="module">
 import { mountShell, $, fmt, por, qColor, paper, toast, refreshTop } from "./js/shell.js";
-import { load, save, heroStats, unitPower, count, nurture, nurtureCost, swapHeroes, fatesOf, heroAutoEquip, equipScore, ultPathSet, ultPathCost, bkByUid, HERO_SLOTS } from "./js/state.js";
-import { HERO, HQ, ROLES, SECT, FATES, heroBio, expNeed, heroBaseStats, heroStatsAt, HERO_VARIANTS, RANK_STATS, fmtDmg, HE_ICON, equipHe, ensureEquip, subLineTxt, bonusTxt, EQ_SET, QUALITY, ITEMS, BK, RANKS, bkSlotLv, bkFxTxt, ULT_PATH } from "./js/data.js";
+import { load, save, heroStats, unitPower, count, nurture, nurtureCost, swapHeroes, fatesOf, heroAutoEquip, equipScore, ultPathSet, ultPathCost, bkByUid, HERO_SLOTS, heroRankUp, heroShardMerge, heroShardList } from "./js/state.js";
+import { HERO, HQ, ROLES, SECT, FATES, heroBio, expNeed, heroBaseStats, heroStatsAt, HERO_VARIANTS, RANK_STATS, fmtDmg, HE_ICON, equipHe, ensureEquip, subLineTxt, bonusTxt, EQ_SET, QUALITY, ITEMS, EQ_LINES, equipLine, equipLineName, setProgressTxt, BK, RANKS, bkSlotLv, bkFxTxt, ULT_PATH, heroQ, heroLine, HERO_LINES, HERO_RANKUP } from "./js/data.js";
 import { aoeBuffHtml, bindAoeBuff } from "./js/war.js";
 const scr = mountShell({ nav: "mphai", sub: "de-tu.html" }); const S = load();
-const ids = Object.keys(S.heroes).sort((a, b) => HERO[b].q - HERO[a].q || S.heroes[b].lv - S.heroes[a].lv);
+let fQ = -1, fLine = "";
+const idsAll = () => Object.keys(S.heroes).sort((a, b) => heroQ(HERO[b], S.heroes[b]) - heroQ(HERO[a], S.heroes[a]) || S.heroes[b].lv - S.heroes[a].lv);
+const ids = idsAll();
 let sel = new URLSearchParams(location.search).get("h"); if (!S.heroes[sel]) sel = S.team.find(Boolean) || ids[0];
-scr.innerHTML = `<div id="bg"></div><div id="row"></div><div id="card" class="paper"></div>`;
+scr.innerHTML = `<div id="bg"></div><div id="filt" style="position:relative;padding:4px 6px 0;display:flex;gap:4px;flex-wrap:wrap"></div><div id="row"></div><div id="card" class="paper" style="top:104px"></div>`;
 const KIND = { single: "Đơn thể", stun: "Đơn thể + choáng", drain: "Đơn thể + hút máu", row: "Hàng trước", col: "Một cột", all: "Toàn thể", poison: "Toàn thể + độc", heal: "Hồi máu cả đội", buff: "Tăng công cả đội", guard: "Tăng thủ cả đội" };
 function draw() {
-  $("#row").innerHTML = ids.map((id) => `<div class="por ${id === sel ? "sel" : ""}" data-id="${id}" style="background-image:url(${por(id)});border-color:${qColor(HERO[id].q)}"><span class="lv">${S.heroes[id].lv}</span></div>`).join("");
-  const h = HERO[sel], my = S.heroes[sel], u = heroStats(sel), inT = S.team.includes(sel), bd = my.bd || 0;
+  const chip = (on, label, attr) => `<button class="btn sm ${on ? "green" : "blue"}" ${attr} style="padding:2px 8px">${label}</button>`;
+  $("#filt").innerHTML = chip(fQ < 0, "Tất cả phẩm", 'data-fq="-1"') + [3, 4, 5, 6].map((q) =>
+    chip(fQ === q, HQ[q].name, `data-fq="${q}"`)).join("") +
+    `<select id="fLine" style="max-width:150px"><option value="">Mọi dòng đệ tử</option>${Object.entries(HERO_LINES).filter(([k]) => k !== "thuong").map(([k, v]) =>
+      `<option value="${k}" ${fLine === k ? "selected" : ""}>${v.icon} ${v.name}</option>`).join("")}</select>`;
+  $("#filt").querySelectorAll("[data-fq]").forEach((b) => (b.onclick = () => { fQ = +b.dataset.fq; draw(); }));
+  $("#fLine").onchange = (e) => { fLine = e.target.value; draw(); };
+  const shown = idsAll().filter((id) => (fQ < 0 || heroQ(HERO[id], S.heroes[id]) === fQ) && (!fLine || heroLine(HERO[id], S.heroes[id]) === fLine));
+  $("#row").innerHTML = shown.map((id) => { const q = heroQ(HERO[id], S.heroes[id]);
+    return `<div class="por q${q} ${id === sel ? "sel" : ""}" data-id="${id}" title="${HERO[id].name} [${HQ[q].name}] ${HERO_LINES[heroLine(HERO[id], S.heroes[id])].name}" style="background-image:url(${por(id)});border-color:${qColor(q)}"><span class="lv">${S.heroes[id].lv}</span></div>`; }).join("") ||
+    `<div class="small" style="color:#fff;padding:8px">Không có đệ tử khớp bộ lọc (SR chiêu mộ từ cấp 1 tỉ lệ thấp, thăng phẩm SS→SR cấp đệ tử 30).</div>`;
+  const h = HERO[sel], my = S.heroes[sel], u = heroStats(sel), inT = S.team.includes(sel), bd = my.bd || 0, hq = u.q, hline = u.line;
   const fates = FATES.filter((f) => f.a === sel || f.b === sel);
-  $("#card").innerHTML = `<div class="top"><div class="big" style="background-image:url(${por(sel)});border-color:${qColor(h.q)}"></div><div class="grow"><div class="nm">${h.name}</div>
-      <div class="small"><span style="color:${qColor(h.q)};font-weight:800">${HQ[h.q].name}</span> · ${ROLES[h.role].name} · ${SECT[h.sect].name} · <span class="stars">${"★".repeat(my.star)}</span> · <b style="color:${HERO_VARIANTS[u.var].color === "#d8d8d8" ? "#8a6a4a" : HERO_VARIANTS[u.var].color}">✦ ${u.varName}</b></div>
+  $("#card").innerHTML = `<div class="top"><div class="big por q${hq}" style="background-image:url(${por(sel)});border-color:${qColor(hq)}"></div><div class="grow"><div class="nm">${h.name}</div>
+      <div class="small"><span style="color:${qColor(hq)};font-weight:800">${HQ[hq].name}${hq > h.q ? " (thăng từ " + HQ[h.q].name + ")" : ""}</span> · <span class="lineTag" style="color:${HERO_LINES[hline].color}">${HERO_LINES[hline].icon} ${HERO_LINES[hline].name}</span> · ${ROLES[h.role].name} · ${SECT[h.sect].name} · <span class="stars">${"★".repeat(my.star)}</span> · <b style="color:${HERO_VARIANTS[u.var].color === "#d8d8d8" ? "#8a6a4a" : HERO_VARIANTS[u.var].color}">✦ ${u.varName}</b></div>
       <table><tr><td>❤️ Máu ${fmt(u.hp)}</td><td>⚔️ Công ${fmt(u.atk)}</td></tr>
       <tr><td>🧱 Thủ ${fmt(u.def)}</td><td>🔵 Nội lực ${fmt(u.mp)}</td></tr>
       <tr><td>💨 Tốc ${(u.spd / 100).toFixed(2)}</td><td>🎯 Bạo ${(u.crit * 100).toFixed(1)}%</td></tr>
       <tr><td>🌀 Né ${(u.dodge * 100).toFixed(1)}%</td><td>🩸 Hút máu ${(u.lifesteal * 100).toFixed(1)}%</td></tr>
       <tr><td>🛡️ Kháng ${(u.resist * 100).toFixed(1)}%</td><td>🔥 Lực chiến ${fmt(unitPower(u))}</td></tr></table>
       <div class="small">Lv ${my.lv} · ${fmt(my.exp)}/${fmt(expNeed(my.lv))} ${inT ? '· <b style="color:#c8200e">Đang ra trận</b>' : ""}</div></div></div>
-    <div class="sec"><h5>Chỉ số riêng · hạng ${HQ[h.q].name}</h5><br>${(() => { const bs = heroBaseStats(h), avg = heroStatsAt(h, my.lv, 1, 0);
-      const row = (n, v, a, pct) => `<div class="fate">${n}: <b>${pct ? (v * 100).toFixed(1) + "%" : fmt(v)}</b> <span class="small">(gốc ${pct ? (bs.base[n === "🎯 Bạo" ? "crit" : n === "🌀 Né" ? "dodge" : n === "🩸 Hút máu" ? "lifesteal" : "resist"] * 100).toFixed(1) + "%" : fmt(bs.base[{ "❤️ Máu": "hp", "⚔️ Công": "atk", "🧱 Thủ": "def" }[n]])} + tăng trưởng ${pct ? "" : fmt(bs.grow[{ "❤️ Máu": "hp", "⚔️ Công": "atk", "🧱 Thủ": "def" }[n]]) + "/cấp"}${my.lv >= 40 ? ", tăng tốc sau Lv40 ×" + (1 + (my.lv - 40) / 160 * RANK_STATS[h.q].accel).toFixed(2) : ""})</span> ${v >= a ? '<b style="color:#1a8a1a">▲ hơn chuẩn hạng</b>' : '<b style="color:#c8200e">▼ dưới chuẩn hạng</b>'}</div>`;
+    <div class="sec"><h5>Chỉ số riêng · hạng ${HQ[hq].name}</h5><br>${(() => { const bs = heroBaseStats(h, hq), avg = heroStatsAt(h, my.lv, 1, 0, hq);
+      const row = (n, v, a, pct) => `<div class="fate">${n}: <b>${pct ? (v * 100).toFixed(1) + "%" : fmt(v)}</b> <span class="small">(gốc ${pct ? (bs.base[n === "🎯 Bạo" ? "crit" : n === "🌀 Né" ? "dodge" : n === "🩸 Hút máu" ? "lifesteal" : "resist"] * 100).toFixed(1) + "%" : fmt(bs.base[{ "❤️ Máu": "hp", "⚔️ Công": "atk", "🧱 Thủ": "def" }[n]])} + tăng trưởng ${pct ? "" : fmt(bs.grow[{ "❤️ Máu": "hp", "⚔️ Công": "atk", "🧱 Thủ": "def" }[n]]) + "/cấp"}${my.lv >= 40 ? ", tăng tốc sau Lv40 ×" + (1 + (my.lv - 40) / 160 * RANK_STATS[hq].accel).toFixed(2) : ""})</span> ${v >= a ? '<b style="color:#1a8a1a">▲ hơn chuẩn hạng</b>' : '<b style="color:#c8200e">▼ dưới chuẩn hạng</b>'}</div>`;
       return row("❤️ Máu", u.hp, avg.hp) + row("⚔️ Công", u.atk, avg.atk) + row("🧱 Thủ", u.def, avg.def)
         + row("🎯 Bạo", u.crit, avg.crit, 1) + row("🌀 Né", u.dodge, avg.dodge, 1) + row("🩸 Hút máu", u.lifesteal, avg.lifesteal, 1) + row("🛡️ Kháng", u.resist, avg.resist, 1)
-        + `<div class="small">Biến thể <b>${u.varName}</b> ×${HERO_VARIANTS[u.var].mul} (chiêu mộ roll: Thường 70% · Tốt 22% · Cực phẩm 8%). Ở Lv200 dự kiến: ❤️ ${fmt(heroStatsAt(h, 200, my.star, u.var).hp)} · ⚔️ ${fmt(heroStatsAt(h, 200, my.star, u.var).atk)} · damage tuyệt kỹ ~${fmtDmg(heroStatsAt(h, 200, my.star, u.var).atk * 2.5)}.</div>`; })()}</div>
+        + `<div class="small">Biến thể <b>${u.varName}</b> ×${HERO_VARIANTS[u.var].mul} (chiêu mộ roll: Thường 70% · Tốt 22% · Cực phẩm 8%). Ở Lv200 dự kiến: ❤️ ${fmt(heroStatsAt(h, 200, my.star, u.var, hq).hp)} · ⚔️ ${fmt(heroStatsAt(h, 200, my.star, u.var, hq).atk)} · damage tuyệt kỹ ~${fmtDmg(heroStatsAt(h, 200, my.star, u.var, hq).atk * 2.5)}.</div>`; })()}</div>
     <div class="sec">${heroBio(sel)}</div>
     <div class="sec"><h5>Tuyệt kỹ</h5><br><b>${h.skill.name}</b> (Lv ${my.sk || 1}) – ${KIND[u.skill.kind]}${u.skill.mult ? `, ${Math.round(u.skill.mult * 100)}% công` : ""} · hệ ${HE_ICON[u.he]} ${u.he}.
       ${[100, 200].map((tier) => { const cur = my.ultPath?.[tier], lock = (my.sk || 1) < tier, c = ultPathCost(tier);
@@ -49,10 +61,22 @@ function draw() {
     <div class="sec"><h5>Skill AOE + Buff (v1.8)</h5><br>${aoeBuffHtml(S, sel)}</div>
     <div class="sec"><h5>Trang bị + bí kíp</h5> <button class="btn sm green" id="bAutoEq" style="float:right">Mặc nhanh bộ mạnh nhất</button><br>
       ${HERO_SLOTS.map(([k, n, ic]) => { const it = my.eq?.[k]; if (!it) return `<div class="fate off" data-eqslot="${k}" style="cursor:pointer">${ic} ${n}: chưa mặc <span class="small">(bấm để mặc đồ)</span></div>`; ensureEquip(it);
-        return `<div class="fate" data-eqslot="${k}" style="cursor:pointer" title="Bấm để đổi/tháo/cường hóa">${ic} <b style="color:${QUALITY[it.q].color}">${it.name}${it.plus ? " +" + it.plus : ""}</b> Lv${it.lv} · ${HE_ICON[equipHe(it)]}${equipHe(it)}${it.set && EQ_SET[it.set] ? " · Bộ " + EQ_SET[it.set].name : ""} · điểm ${fmt(equipScore(it))}${it.subLines.length ? `<br>✦ ${it.subLines.map(subLineTxt).join(" · ")}` : ""}${it.gems.some(Boolean) ? `<br>💎 ${it.gems.filter(Boolean).map((g) => ITEMS[g].name).join(" · ")}` : ""}</div>`; }).join("")}
-      ${bonusTxt(u.eqBonus) ? `<div class="fate">Tổng bonus bộ/dòng phụ/đá: <b>${bonusTxt(u.eqBonus)}</b>${u.eqBonus.lines.length ? ` (${u.eqBonus.lines.map((l) => `${l.name} ${l.n} món${l.got.length ? " ✔" + l.got.join("/") : ""}`).join(" · ")})` : ""}</div>` : ""}
-      <div class="fate">📚 Bí kíp: ${[0, 1, 2, 3].map((i) => { const b = my.bks?.[i] && bkByUid(my.bks[i]);
-        return my.lv < bkSlotLv[i] ? `🔒 ô ${i + 1} (cấp ${bkSlotLv[i]})` : b ? `${BK[b.id].icon} ${BK[b.id].name} [${RANKS[BK[b.id].r].name}] Lv${b.lv}${bkFxTxt(b) ? " ✨" + bkFxTxt(b) : ""}` : `ô ${i + 1} trống`; }).join(" · ")}</div></div>
+        return `<div class="fate" data-eqslot="${k}" style="cursor:pointer" title="Bấm để đổi/tháo/cường hóa">${ic} <b style="color:${QUALITY[it.q].color}">${it.name}${it.plus ? " +" + it.plus : ""}</b> Lv${it.lv} · ${HE_ICON[equipHe(it)]}${equipHe(it)} · ${EQ_LINES[equipLine(it)].icon} ${equipLineName(it)} · điểm ${fmt(equipScore(it))}${it.subLines.length ? `<br>✦ ${it.subLines.map(subLineTxt).join(" · ")}` : ""}${it.gems.some(Boolean) ? `<br>💎 ${it.gems.filter(Boolean).map((g) => ITEMS[g].name).join(" · ")}` : ""}</div>`; }).join("")}
+      ${bonusTxt(u.eqBonus) ? `<div class="fate">Tổng bonus bộ/dòng phụ/đá: <b>${bonusTxt(u.eqBonus)}</b>${u.eqBonus.lines.length ? `<br>🧩 Bộ kích hoạt: ${setProgressTxt(u.eqBonus)}` : ""}</div>` : ""}
+      <div class="fate">📚 Bí kíp: ${[0, 1, 2, 3, 4].map((i) => { const b = my.bks?.[i] && bkByUid(my.bks[i]);
+        return i === 4 && hline !== "tinanh" ? `🔒 ô 5 (chỉ đệ tử Tinh Anh)` : my.lv < bkSlotLv[i] ? `🔒 ô ${i + 1} (cấp ${bkSlotLv[i]})` : b ? `${BK[b.id].icon} ${BK[b.id].name} [${RANKS[BK[b.id].r].name}] Lv${b.lv}${bkFxTxt(b) ? " ✨" + bkFxTxt(b) : ""}` : `ô ${i + 1} trống`; }).join(" · ")}</div></div>
+    <div class="sec"><h5>Thăng phẩm đệ tử SR/SR+/SSS</h5><br>${(() => { const c = HERO_RANKUP[hq];
+      if (!c) return hq >= 6 ? `<b style="color:#b8860b">👑 Đã đạt phẩm SSS · Thần Thoại — phẩm cao nhất.</b>` :
+        `Thăng phẩm mở từ phẩm SS: SS→SR cấp đệ tử <b>30</b> · SR→SR+ cấp <b>45</b> · SR+→SSS cấp <b>60</b>. Đệ tử này đang phẩm ${HQ[hq].name}.`;
+      return `<div class="fate">Thăng <b style="color:${qColor(hq)}">${HQ[hq].name}</b> → <b style="color:${qColor(hq + 1)}">${HQ[hq + 1].name}</b>: cần cấp đệ tử <b>${c.lv}</b> (đang ${my.lv}) · ⚪${fmt(c.gold)} bạc · 🌟 Thần Tinh ×${c.thantinh} (có ${count("thantinh")}) · 🌟 Tinh Hoa Đệ Tử ×${c.tinhhoa} (có ${count("tinhhoa")}) · tỉ lệ thành công <b>${Math.round(c.rate * 100)}%</b>.<br>
+      <span class="small">Giữ nguyên cấp/sao/tuyệt kỹ/AOE/Buff/trang bị/bí kíp/dự bị. Thất bại mất bạc + Thần Tinh; không bảo hiểm mất cả Tinh Hoa, bảo hiểm (🧿 Phù ×1 có ${count("baohiem")} hoặc 🔶${c.insureKnb} KNB) giữ lại Tinh Hoa.</span></div>
+      <div class="row" style="gap:5px;flex-wrap:wrap"><button class="btn sm red" data-rankup="">Thăng phẩm (${Math.round(c.rate * 100)}%)</button>
+      <button class="btn sm" data-rankup="phu">Bảo hiểm 🧿 Phù</button><button class="btn sm blue" data-rankup="knb">Bảo hiểm 🔶${c.insureKnb}</button></div>`; })()}
+      <div class="fate small">${HERO_LINES[hline].icon} Dòng ${HERO_LINES[hline].name}: ${HERO_LINES[hline].desc}${u.teamTxt?.length ? `<br>🤝 Bonus đội đang ăn: <b>${u.teamTxt.join(" · ")}</b>` : ""}</div>
+      ${(() => { const list = heroShardList(S); if (!list.length) return "";
+        return `<div class="fate"><b>🧩 Ghép mảnh đệ tử SR/SR+/SSS:</b>${list.map((x) =>
+          `<div class="fate">${HERO_LINES[x.line].icon} <b style="color:${qColor(x.q)}">[${HQ[x.q].name}] ${HERO[x.id].name}</b> — mảnh ${x.have}/${x.need} ${x.have >= x.need ? `<button class="btn sm green" data-merge="${x.id}">Ghép đệ tử</button>` : ""}</div>`).join("")}</div>`; })()}
+      <div class="fate small">🔥 Lực chiến ${fmt(unitPower(u))} — hạng ${idsAll().slice().sort((a, b) => unitPower(heroStats(b)) - unitPower(heroStats(a))).indexOf(sel) + 1}/${idsAll().length} trong nhà.</div></div>
     <div class="sec"><h5>Duyên phận</h5> <a class="btn sm blue" href="doi-hinh.html" style="float:right">Đội hình</a><br>${fates.length ? fates.map((f) => { const o = f.a === sel ? f.b : f.a, on = inT && S.team.includes(o);
       return `<div class="fate ${on ? "on" : "off"}">◆ <b>${f.name}</b>: cùng ra trận với ${HERO[o].name}${S.heroes[o] ? "" : " (chưa có)"} → công, sinh lực +15% ${on ? "✔" : ""}</div>`; }).join("") : `<div class="fate off">Đệ tử này chưa có duyên phận.</div>`}</div>
     <div class="sec"><h5>Bồi dưỡng</h5> <span class="small">bậc ${bd}/20 · mỗi bậc +2% mọi chỉ số</span><div class="nur">${Array.from({ length: 20 }, (_, i) => `<i class="${i < bd ? "on" : ""}"></i>`).join("")}</div>
@@ -60,6 +84,13 @@ function draw() {
     <div class="row mt" style="justify-content:center;gap:12px"><button class="btn red" id="bBd">Bồi dưỡng</button><button class="btn" id="bSw">Đổi đệ tử</button></div>`;
   $("#card").querySelectorAll("[data-eqslot]").forEach((e) => (e.onclick = () => (location.href = "doi-hinh.html?h=" + sel)));
   bindAoeBuff($("#card"), S, () => { refreshTop(); draw(); });
+  $("#card").querySelectorAll("[data-rankup]").forEach((b) => (b.onclick = () => { const r = heroRankUp(sel, b.dataset.rankup);
+    if (r.err) toast({ lv: `Chưa đủ cấp đệ tử: cần cấp ${r.need} (đang ${r.lv})`, gold: `Không đủ bạc: cần ⚪${fmt(r.need)}`, thantinh: `Thiếu Thần Tinh: cần ×${r.need}, có ×${r.have}`, tinhhoa: `Thiếu Tinh Hoa Đệ Tử: cần ×${r.need}, có ×${r.have}`, phu: "Không có Phù Bảo Hiểm", knb: `Không đủ KNB bảo hiểm: cần 🔶${r.need}`, max: "Đã phẩm SSS", lowq: "Thăng phẩm mở từ SS" }[r.err] || r.err);
+    else toast(r.ok ? `🌟 ${r.name} thăng phẩm thành ${HQ[r.q].name}!` : `💔 Thăng phẩm thất bại${r.insured ? " — bảo hiểm giữ lại Tinh Hoa" : " — mất nguyên liệu"}`);
+    save(); refreshTop(); draw(); }));
+  $("#card").querySelectorAll("[data-merge]").forEach((b) => (b.onclick = () => { const r = heroShardMerge(b.dataset.merge);
+    toast(r.ok ? `🧩 Ghép thành công [${HQ[r.q].name}] ${HERO[r.id].name} cấp ${r.lv}!` : `Chưa đủ mảnh: ${r.have}/${r.need}`);
+    save(); refreshTop(); draw(); }));
   $("#row").querySelectorAll(".por").forEach((e) => (e.onclick = () => { sel = e.dataset.id; history.replaceState(0, "", "?h=" + sel); draw(); }));
   $("#card").querySelectorAll("[data-ult]").forEach((b) => (b.onclick = async () => { const [tier, k] = b.dataset.ult.split(":");
     if (my.ultPath?.[tier] && my.ultPath[tier] !== k && (await paper(`<div class="center">Đổi hướng tuyệt kỹ tầng ${tier} sang <b>${ULT_PATH[k].name}</b>?<br><span class="small">Tốn ⚪${fmt(ultPathCost(+tier).gold)} + ${ITEMS[ultPathCost(+tier).page.id].name} ×${ultPathCost(+tier).page.n}</span></div>`, [["Hủy", "red", 0], ["Đổi hướng", "", 1]])) !== 1) return;

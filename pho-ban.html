@@ -11,8 +11,8 @@
 #bossBar{position:absolute;left:12%;right:12%;top:150px;z-index:47;text-align:center;font:700 12px sans-serif;text-shadow:0 1px 2px #000;display:none}#bossBar .b{height:12px;background:#111;border:1px solid #c88a2a;border-radius:2px;overflow:hidden}#bossBar i{display:block;height:100%;background:linear-gradient(#ff5a4a,#a00a0a)}</style></head><body>
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
-import { mountShell, $, fmt, toast, showLoading, rewardPopup } from "./js/shell.js";
-import { load, save, grant, questProgress, heroStats, teamPower, dq, addEquip, vipPerks, dropV17, reserveIds, reserveData, heroExp } from "./js/state.js";
+import { mountShell, $, fmt, toast, showLoading, rewardPopup, paper, refreshTop } from "./js/shell.js";
+import { load, save, grant, questProgress, heroStats, teamPower, dq, addEquip, vipPerks, dropV17, reserveIds, reserveData, heroExp, staminaInfo, useStamina, staminaTotal } from "./js/state.js";
 import { HERO, DUNGEONS, makeEquip, QUALITY, expNeed } from "./js/data.js";
 import { DIFFS, ensurePve, weeklyBoss, WEEKLY_TIERS, dailyChallenge, challengeOk } from "./js/pvp.js";
 const scr = mountShell({ nav: "hdong" }); const S = load(), C = S.char;
@@ -29,7 +29,7 @@ const tpAt = (lv) => 9000 * (1 + 0.09 * (lv - 1)) * 2.2;
 function draw() {
   scr.innerHTML = `<div id="pick"><div class="paper" style="padding:12px;text-align:center;width:100%">
   <div class="ptitle">Phụ Bản Boss<small>chuỗi 10 phụ bản cấp 20–200 · boss cuồng nộ/gọi thủ hạ/Chấn Địa</small></div>
-  <div class="small">Đánh trong 90 giây, thưởng theo sát thương; hạ boss nhận đủ thưởng + trang bị phẩm theo cấp. Mỗi phụ bản ${TRIES} lượt/ngày (VIP càng cao càng nhiều lượt), đã qua độ khó nào được <b>Quét</b> độ khó đó. Boss tuần/thử thách là mô phỏng local.</div>
+  <div class="small">Đánh trong 90 giây, thưởng theo sát thương; hạ boss nhận đủ thưởng + trang bị phẩm theo cấp. Mỗi phụ bản ${TRIES} lượt đánh/ngày; đã qua độ khó nào được <b>Càn quét</b> độ khó đó tốn ⚡12 thể lực/lượt (x10 = ⚡120, thể lực hiện có ⚡${staminaTotal(S)} gồm dự trữ ${staminaInfo(S).reserve}). Boss tuần/thử thách là mô phỏng local.</div>
   <div class="row mt" style="gap:6px;justify-content:center"><span class="small">Độ khó:</span>
   ${Object.entries(DIFFS).map(([k, v]) => `<button class="btn sm ${PV.diff === k ? "red" : ""}" data-diff="${k}" style="border-color:${v.color}">${v.name} ×${v.mul}</button>`).join("")}</div>
   <div class="small">Khó: boss ×1,45 chỉ số, thưởng ×1,8 · Ác Mộng: boss ×2,1, thưởng ×3 + trang bị phẩm cao hơn.</div>
@@ -44,23 +44,30 @@ function draw() {
     const diffCleared = PV.diffCleared[d.id + ":" + PV.diff];
     return `<div class="drow ${lock ? "lock" : ""}"><div class="grow"><div class="nm">${lock ? "🔒" : diffCleared ? "✅" : "👹"} ${d.name} · cấp ${d.lv} · <span style="color:${DIFFS[PV.diff].color}">${DIFFS[PV.diff].name}</span></div>
     <div class="small">Boss: <b>${d.boss}</b> · ${d.skill.name} · gợi ý lực chiến ${fmt(Math.round(tpAt(d.lv) * DIFFS[PV.diff].mul))}<br>Thưởng hạ boss: ⚪ ${fmt(rw.gold)} · ✨ ${fmt(rw.exp)} · trang bị cấp ${d.lv} · lượt ${tries}/${TRIES}${D2.best[d.id] ? ` · kỷ lục sát thương ${fmt(D2.best[d.id])}` : ""}</div></div>
-    ${diffCleared ? `<button class="btn sm blue" data-sweep="${i}">Quét</button>` : ""}<button class="btn sm red" data-go="${i}" ${lock ? "disabled" : ""}>${lock ? "Cấp " + (d.lv - 10) : "Đánh"}</button></div>`; }).join("")}</div></div></div>`;
+    ${diffCleared ? `<button class="btn sm blue" data-sweep="${i}">Quét x1 ⚡12</button><button class="btn sm" data-sweep10="${i}">x10 ⚡120</button>` : ""}<button class="btn sm red" data-go="${i}" ${lock ? "disabled" : ""}>${lock ? "Cấp " + (d.lv - 10) : "Đánh"}</button></div>`; }).join("")}</div></div></div>`;
   scr.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => fight(DUNGEONS[+b.dataset.go])));
-  scr.querySelectorAll("[data-sweep]").forEach((b) => (b.onclick = () => sweep(DUNGEONS[+b.dataset.sweep])));
+  scr.querySelectorAll("[data-sweep]").forEach((b) => (b.onclick = () => sweep(DUNGEONS[+b.dataset.sweep], 1)));
+  scr.querySelectorAll("[data-sweep10]").forEach((b) => (b.onclick = () => sweep(DUNGEONS[+b.dataset.sweep10], 10)));
   scr.querySelectorAll("[data-diff]").forEach((b) => (b.onclick = () => { PV.diff = b.dataset.diff; save(); draw(); }));
   scr.querySelector("[data-weekly]").onclick = () => fight(WB, { weekly: true });
   scr.querySelector("[data-chal]").onclick = async () => { const err = challengeOk(S, CH);
     if (err) return toast(err);
     toast(`Đã nhận thử thách "${CH.name}" — chọn phụ bản bất kỳ để đánh, hạ boss là hoàn thành`); };
 }
-async function sweep(d) {
-  if ((D2.tries[d.id] || 0) >= TRIES) return toast("Hết lượt hôm nay cho phụ bản này");
-  D2.tries[d.id] = (D2.tries[d.id] || 0) + 1;
-  const rw = rewardOf(d), tier = Math.min(200, Math.max(20, Math.floor(d.lv / 20) * 20));
-  const g = grant({ gold: rw.gold, exp: rw.exp, items: [["linhdan", 3], ["stone", 3], ["danhd" + tier, 1]] });
-  const e = makeEquip(null, d.lv, PV.diff === "acmong" ? 4 : d.lv >= 100 ? 3 : 2); addEquip(e);
-  const d17 = dropV17(d.lv, true);
-  save(); await rewardPopup([...g.lines, ...d17, `Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> (quét ${d.name})`], "Quét phụ bản"); draw();
+async function sweep(d, times = 1) {
+  const cost = 12 * times, rw = rewardOf(d);
+  if (staminaTotal(S) < cost) return toast(`Không đủ thể lực: cần ⚡${cost}, đang có ⚡${staminaTotal(S)} (mua/nhận ở Sự kiện → Thể lực)`);
+  if (times >= 10 && (await paper(`<div class="center">Càn quét <b>${d.name}</b> x10 tốn <b>⚡${cost} thể lực</b> (đang có ⚡${staminaTotal(S)}).<br><span class="small">Thưởng dự kiến: ⚪${fmt(rw.gold * times)} · ✨${fmt(rw.exp * times)} · trang bị cấp ${d.lv} x${times} · vật phẩm rơi theo cấp.</span></div>`, [["Hủy", "red", 0], ["Quét x10", "", 1]])) !== 1) return;
+  useStamina(cost); dq("dungeon", times);
+  const tier = Math.min(200, Math.max(20, Math.floor(d.lv / 20) * 20));
+  const g = grant({ gold: rw.gold * times, exp: rw.exp * times, items: [["linhdan", 3 * times], ["stone", 3 * times], ["danhd" + tier, times]] });
+  const lines = [...g.lines];
+  for (let i = 0; i < times; i++) {
+    const e = makeEquip(null, d.lv, PV.diff === "acmong" ? (d.lv >= 50 && Math.random() < 0.03 ? 7 : d.lv >= 30 && Math.random() < 0.12 ? 6 : Math.random() < 0.5 ? 5 : 4) : d.lv >= 100 ? 3 : 2, { boss: true, src: "phuban" }); addEquip(e);
+    lines.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span>`);
+    lines.push(...dropV17(d.lv, true, "phuban"));
+  }
+  save(); refreshTop(); await rewardPopup(lines.slice(0, 40).concat(lines.length > 40 ? [`…và ${lines.length - 40} dòng nữa`] : []), `Càn quét ${d.name} x${times} (⚡${cost})`); draw();
 }
 async function fight(d, opt = {}) {
   if ((D2.tries[d.id] || 0) >= TRIES) return toast("Hết lượt hôm nay cho phụ bản này");
@@ -89,10 +96,13 @@ async function fight(d, opt = {}) {
   const rw = rewardOf(d), frac = Math.min(1, dealt / B.maxHp);
   const silver = Math.round(rw.gold * (B.dead ? 1 : frac)), exp = Math.round(rw.exp * (B.dead ? 1 : frac));
   const extra = [];
-  if (B.dead) { D2.cleared[d.id] = true; PV.diffCleared[d.id + ":" + PV.diff] = true;
+  if (B.dead) { const firstClear = !D2.cleared[d.id];
+    D2.cleared[d.id] = true; PV.diffCleared[d.id + ":" + PV.diff] = true;
+    if (firstClear) { const fg = grant({ ingot: 30 + Math.floor(d.lv / 2), gold: 20000 + d.lv * 1000, items: [["ruongbaovat", 1], ...(d.lv >= 40 ? [["thantinh", 1]] : [])] });
+      extra.push(`🎉 Thưởng lần đầu qua ${d.name}: ${fg.lines.join(" · ")}`); }
     if (PV.diff === "acmong") PV.acmongClears++;
-    const e = makeEquip(null, d.lv, PV.diff === "acmong" ? 4 : d.lv >= 100 ? 3 : 2); addEquip(e);
-    extra.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> · mở Quét ${DIFFS[PV.diff].name}`, ...dropV17(d.lv, true));
+    const e = makeEquip(null, d.lv, PV.diff === "acmong" ? (d.lv >= 50 && Math.random() < 0.03 ? 7 : d.lv >= 30 && Math.random() < 0.12 ? 6 : Math.random() < 0.5 ? 5 : 4) : d.lv >= 100 ? 3 : 2, { boss: true, src: "phuban" }); addEquip(e);
+    extra.push(`Nhận <span style="color:${QUALITY[e.q].color}">${e.name}</span> · mở Quét ${DIFFS[PV.diff].name}`, ...dropV17(d.lv, true, "phuban"));
     if (!PV.challenge.done && !challengeOk(S, CH)) { PV.challenge.done = true; PV.challengesDone++;
       const g = grant(CH.reward); extra.push(`🎯 Hoàn thành thử thách "${CH.name}": ${g.lines.join(" · ")}`); } }
   if (opt.weekly) { PV.weekly.dmg = Math.max(PV.weekly.dmg, dealt);

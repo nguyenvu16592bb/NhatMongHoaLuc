@@ -34,9 +34,9 @@ import { load, save, count, openBox, openBoxBulk, useConsumable, addGold, useIte
   warehouseMax, moveEntry, moveItemId, tidyInv, overflowMails, claimMail, isFav, isLocked, isProtected, toggleFav, toggleLocked,
   sellEquip, bulkSellEquips, bulkDecompose, bulkUseItems, quickSell, quickSellPreview, decomposeYield,
   equipCandidates, equipTo, equipToBest, isStrongerThanWorn, equipScore, eqEnhance, insureGoldCost, eqDecompose, setBonus, vipLv } from "./js/state.js";
-import { ITEMS, QUALITY, SLOT, SELL_EQUIP, enhanceCost, EQ_SET, INV_KINDS, itemKind, itemRank, itemMeta, noDau, HE_ICON, equipHe, ensureEquip, subLineTxt, bonusTxt } from "./js/data.js";
+import { ITEMS, QUALITY, SLOT, SELL_EQUIP, enhanceCost, EQ_SET, INV_KINDS, itemKind, itemRank, itemMeta, noDau, HE_ICON, equipHe, ensureEquip, subLineTxt, bonusTxt, EQ_LINES, equipLine, equipLineName, setProgressTxt, EQ_ATTR_NAME } from "./js/data.js";
 const scr = mountShell({ nav: "mphai" }); const S = load();
-let where = "bag", kind = "all", rankF = "all", sortBy = "pham", query = "", favOnly = false, strongerOnly = false;
+let where = "bag", kind = "all", rankF = "all", lineF = "all", sortBy = "pham", query = "", favOnly = false, strongerOnly = false;
 let selMode = false; const selected = new Set(); let expandUid = null;
 const usable = (d) => d.type === "chest" || d.type === "use" || d.type === "pick" || d.type === "special";
 const STONE_TIERS = Object.entries(ITEMS).filter(([, d]) => d.stoneMul).sort((a, b) => a[1].stoneMul - b[1].stoneMul);
@@ -49,7 +49,8 @@ scr.innerHTML = `<div id="tn">
   <div id="seg"><button data-w="bag">🎒 Túi nải</button><button data-w="warehouse">🏬 Kho phụ</button></div>
   <div id="chips"></div>
   <div id="tools"><input type="search" id="q" placeholder="🔎 Tìm tên (không dấu cũng được)">
-    <select id="rankF"><option value="all">Phẩm: tất cả</option><option value="0">Phẩm B</option><option value="1">Phẩm A</option><option value="2">Phẩm S</option><option value="3">Phẩm SS</option></select>
+    <select id="rankF"><option value="all">Phẩm: tất cả</option><option value="0">Phẩm B</option><option value="1">Phẩm A</option><option value="2">Phẩm S</option><option value="3">Phẩm SS</option><option value="4">Phẩm SR</option><option value="5">Phẩm SR+</option><option value="6">Phẩm SSS</option></select>
+    <select id="lineF"><option value="all">Dòng: tất cả</option>${Object.values(EQ_LINES).map(l=>`<option value="${l.id}">${l.icon} ${l.name}</option>`).join("")}</select>
     <select id="sortBy"><option value="pham">Sắp: phẩm</option><option value="cap">Sắp: cấp</option><option value="gia">Sắp: giá</option><option value="moi">Sắp: mới nhận</option></select></div>
   <div id="tools" style="padding-top:5px">
     <button class="chip" id="favOnly">⭐ Ghim</button>
@@ -57,7 +58,7 @@ scr.innerHTML = `<div id="tn">
     <button class="chip" id="selMode">☑ Chọn nhiều</button>
     <button class="chip" id="tidy">🧹 Dọn gộp chồng</button></div>
   <div id="qsell"><span>Bán nhanh trang bị phẩm ≤</span>
-    <select id="qsQ"><option value="0">Thường</option><option value="1" selected>B</option><option value="2">A</option><option value="3">S</option></select>
+    <select id="qsQ"><option value="0">Thường</option><option value="1" selected>B</option><option value="2">A</option><option value="3">S</option><option value="4">SS</option><option value="5">SR</option></select>
     <span>cấp ≤</span>
     <select id="qsLv"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option><option value="200">200</option></select>
     <button class="btn sm red" id="qsBtn">Bán nhanh</button><span id="qsPrev"></span></div>
@@ -84,9 +85,10 @@ function entries() {
   const L = out.filter((e) =>
     (kind === "all" || e.kind === kind) &&
     (rankF === "all" || e.rank === +rankF) &&
+    (lineF === "all" || (e.type === "equip" && equipLine(e.it) === lineF)) &&
     (!favOnly || e.fav) &&
     (!strongerOnly || (e.type === "equip" && isStrongerThanWorn(e.it, S))) &&
-    (!q || noDau(e.name + " " + (e.type === "equip" ? SLOT[e.it.slot].name + " " + QUALITY[e.it.q].name : e.d.desc)).includes(q)));
+    (!q || noDau(e.name + " " + (e.type === "equip" ? SLOT[e.it.slot].name + " " + QUALITY[e.it.q].name + " " + equipLineName(e.it) : e.d.desc)).includes(q)));
   const by = { pham: (a, b) => (b.rank ?? -1) - (a.rank ?? -1) || b.lv - a.lv,
     cap: (a, b) => b.lv - a.lv || (b.rank ?? -1) - (a.rank ?? -1),
     gia: (a, b) => b.price - a.price,
@@ -101,10 +103,15 @@ const flagBtns = (e) => {
 };
 function compareHtml(it) {
   const cands = equipCandidates(it, S), best = cands[0];
+  const subSum = (x, k) => (x?.subLines || []).filter(l => l.k === k).reduce((a, l) => a + l.v, 0);
   const diff = (cur) => ["atk", "hp", "def", "crit"].map((k) => {
     const d = eff(it, k) - eff(cur, k); if (Math.abs(d) < 0.0005) return "";
     const t = k === "crit" ? (Math.abs(d) * 100).toFixed(1) + "%" : fmt(Math.abs(Math.round(d)));
-    return `<span class="${d > 0 ? "up" : "down"}">${SN[k]} ${d > 0 ? "+" : "−"}${t}</span>`; }).filter(Boolean).join(" · ") || "chỉ số ngang nhau";
+    return `<span class="${d > 0 ? "up" : "down"}">${SN[k]} ${d > 0 ? "+" : "−"}${t}</span>`; }).filter(Boolean).join(" · ")
+    + (() => { const keys = [...new Set([...(it.subLines||[]), ...(cur?.subLines||[])].map(l=>l.k))];
+      const parts = keys.map(k => { const d = subSum(it,k)-subSum(cur,k); if (Math.abs(d)<0.00005) return "";
+        return `<span class="${d>0?"up":"down"}">${EQ_ATTR_NAME[k]||k} ${d>0?"+":"−"}${k==="spd"?Math.abs(Math.round(d)):(Math.abs(d)*100).toFixed(1)+"%"}</span>`; }).filter(Boolean);
+      return parts.length ? `<br>Dòng phụ chênh: ${parts.join(" · ")}` : ""; })() || "chỉ số ngang nhau";
   return `<div class="cmp"><b>So sánh ${it.name}</b> (${SLOT[it.slot].name} · điểm ${fmt(equipScore(it))})
     ${best ? `<button class="btn sm green best" data-wearbest="${it.uid}">Mặc cho người phù hợp nhất (${best.name}${best.delta ? ` ${best.delta > 0 ? "+" : ""}${fmt(best.delta)}` : ""})</button>` : ""}
     ${cands.map((c) => `<div class="who"><div class="grow"><b>${c.who === "leader" ? "👑 " : ""}${c.name}</b> đang mặc: ${c.cur ? `${c.cur.name} Lv${c.cur.lv} (điểm ${fmt(equipScore(c.cur))})` : "ô trống"}
@@ -146,15 +153,15 @@ function draw() {
     <button class="btn sm green" data-bulk="use">Dùng vật phẩm</button>
     <button class="btn sm" data-bulk="clear">Bỏ chọn</button>`;
   const L = entries();
-  const lb = setBonus(Object.values(S.equip || {}).filter(Boolean));
-  const head = `<div class="center small" style="color:#3a5a6a;margin:6px">${where === "bag" ? `Túi nải ${S.bag.length}/${bagMax(S)} ô` : `Kho phụ ${(S.warehouse || []).length}/${warehouseMax(S)} ô — chuyển về túi để dùng/mặc/cường hóa`} · hiện ${L.length} mục${kind === "equip" || kind === "all" ? `<br>Chưởng môn đang mặc ${Object.values(S.equip || {}).filter(Boolean).length}/8 món${bonusTxt(lb) ? ` · bonus bộ/dòng phụ/đá: <b>${bonusTxt(lb)}</b>` : ""}` : ""}</div>`;
+  const lb = setBonus(Object.values(S.equip || {}).filter(Boolean), S.char?.sect);
+  const head = `<div class="center small" style="color:#3a5a6a;margin:6px">${where === "bag" ? `Túi nải ${S.bag.length}/${bagMax(S)} ô` : `Kho phụ ${(S.warehouse || []).length}/${warehouseMax(S)} ô — chuyển về túi để dùng/mặc/cường hóa`} · hiện ${L.length} mục${kind === "equip" || kind === "all" ? `<br>Chưởng môn đang mặc ${Object.values(S.equip || {}).filter(Boolean).length}/8 món${bonusTxt(lb) ? ` · bonus bộ/dòng phụ/đá: <b>${bonusTxt(lb)}</b><br>Tiến độ bộ: ${setProgressTxt(lb) || "—"}` : ""}` : ""}</div>`;
   $("#list").innerHTML = head + (L.length ? L.map((e) => {
     const pick = selMode ? `<input type="checkbox" class="pick" data-pick="${e.key}" ${selected.has(e.key) ? "checked" : ""}>` : "";
     if (e.type === "equip") { const it = e.it;
       return `<div class="goldrow ${selected.has(e.key) ? "sel" : ""}">${pick}
-        <div class="ico" style="border-color:${QUALITY[it.q].color}">${SLOT[it.slot].icon}${it.plus ? `<span class="n">+${it.plus}</span>` : ""}</div>
+        <div class="ico q${it.q}" style="border-color:${QUALITY[it.q].color}">${SLOT[it.slot].icon}${it.plus ? `<span class="n">+${it.plus}</span>` : ""}</div>
         <div class="grow"><h4 style="color:${QUALITY[it.q].color}">${it.name} ${flagBtns(e)}</h4>
-        <div class="ds">${SLOT[it.slot].name} · Lv ${it.lv} · ${QUALITY[it.q].name} · điểm ${fmt(equipScore(it))}${it.set && EQ_SET[it.set] ? ` · <b style="color:#c86a00">Bộ ${EQ_SET[it.set].name}</b>` : ""} · ${HE_ICON[equipHe(it)] || ""} hệ ${equipHe(it) || "?"}<br>
+        <div class="ds">${SLOT[it.slot].name} · Lv ${it.lv} · ${QUALITY[it.q].name} · điểm ${fmt(equipScore(it))} · <span class="lineTag" style="background:${EQ_LINES[equipLine(it)].color}">${EQ_LINES[equipLine(it)].icon} ${equipLineName(it)}</span> · ${HE_ICON[equipHe(it)] || ""} hệ ${equipHe(it) || "?"}<br>
         ${Object.entries(it.stats).map(([k, v]) => SN[k] + " " + (k === "crit" ? (v * 100).toFixed(1) + "%" : fmt(v))).join(", ")}
         ${it.subLines?.length ? `<br>✦ ${it.subLines.map(subLineTxt).join(" · ")}` : ""}${it.gems?.some(Boolean) ? `<br>💎 ${it.gems.filter(Boolean).map((g) => ITEMS[g].name).join(" · ")}` : ""}</div></div>
         <div class="bb"><button class="btn sm green" data-cmp="${it.uid}">${expandUid === it.uid ? "Đóng so sánh" : "So sánh/Mặc"}</button>
@@ -181,6 +188,7 @@ function draw() {
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => { where = b.dataset.w; selected.clear(); expandUid = null; draw(); }));
 $("#q").oninput = (e) => { query = e.target.value; draw(); };
 $("#rankF").onchange = (e) => { rankF = e.target.value; draw(); };
+$("#lineF").onchange = (e) => { lineF = e.target.value; if (lineF !== "all") kind = "equip"; draw(); };
 $("#sortBy").onchange = (e) => { sortBy = e.target.value; draw(); };
 $("#favOnly").onclick = () => { favOnly = !favOnly; draw(); };
 $("#strongerOnly").onclick = () => { strongerOnly = !strongerOnly; if (strongerOnly && kind === "all") kind = "equip"; draw(); };

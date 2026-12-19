@@ -35,13 +35,13 @@
 <script type="importmap">{"imports":{"@galacean/engine":"./libs/galacean-engine.js"}}</script>
 <script type="module">
 import { mountShell, $, fmt, por, paper, toast, guide, clearGuide, qColor, refreshTop } from "./js/shell.js";
-import { load, save, addHeroOrShards, addIngot, dq, doRecruit, recruitCost, vipPerks, vipLv, count } from "./js/state.js";
-import { HEROES, HERO, HQ, SECT, ROLES, recruitPoolAt, RECRUIT_COST, RECRUIT_PITY, recruitEventSect, recruitStartLv } from "./js/data.js";
+import { load, save, addHeroOrShards, addIngot, dq, doRecruit, doRecruitHK, recruitCost, vipPerks, vipLv, count } from "./js/state.js";
+import { HEROES, HERO, HQ, SECT, ROLES, recruitPoolAt, RECRUIT_COST, RECRUIT_PITY, RECRUIT_HK, recruitEventSect, recruitStartLv, heroLine, HERO_LINES } from "./js/data.js";
 import { quality } from "./js/perf.js";
 import { Audio } from "./js/audio.js";
 const scr = mountShell({ nav: "cho" }); const S = load(); const C = S.char;
 const day = new Date().toISOString().slice(0, 10); S.rec ||= {};
-S.rec = { day, free1: 0, t2: 0, t3: 0, total: 0, pityS: 0, pitySS: 0, ...S.rec };
+S.rec = { day, free1: 0, t2: 0, t3: 0, total: 0, pityS: 0, pitySS: 0, pitySR: 0, pitySRp: 0, pitySSS: 0, ...S.rec };
 if (S.rec.day !== day) { S.rec.day = day; S.rec.free1 = 0; } // giữ total/pity qua ngày + save cũ
 // 3 loại thu nhận như video: Bính-Ất miễn phí 5 lần/ngày · Ất-Giáp miễn phí mỗi 24h (200 KNB) · Ất-Giáp-thượng phẩm miễn phí mỗi 72h (500 KNB)
 const KINDS = [{ tiers: [0, 1], rates: [0.8, 0.2, 0, 0], label: ["Bính", "Ất"], free: () => S.rec.free1 < 5, freeTxt: () => `Miễn phí! Đã lấy ${S.rec.free1}/5 lần`, cost: 30 },
@@ -54,15 +54,17 @@ const tierCol = ["#3ab02a", "#1a6ae0", "#c02ad0", "#e8700e"];
 let pay = "knb", skipAnim = false;
 function drawPool() {
   const pool = recruitPoolAt(C.lv), ev = recruitEventSect(), off = vipPerks(S).shopOff;
-  const qName = ["Bính (B)", "Ất (A)", "Giáp (S)", "Thượng (SS)"], qCol = ["#3ab02a", "#1a6ae0", "#c02ad0", "#e8700e"];
+  const qName = ["B", "A", "S", "SS", "SR", "SR+", "SSS"], qCol = ["#3ab02a", "#1a6ae0", "#c02ad0", "#e8700e", "#0e9aa8", "#c02a9a", "#b8860b"];
   const cost = (t) => recruitCost(t, pay, S);
   const unit = { knb: "🔶", gold: "⚪", ticket: "🎟️" }[pay];
   const x50ok = C.lv >= 60 || vipLv(S) >= 6;
   $("#pool").innerHTML = `<div class="ptitle" style="color:#ffd66a;margin:0">🎴 Bể chiêu mộ cấp ${pool.lv}</div>
-    <div class="small" style="color:#d8c8a0">Cấp chưởng môn <b>${C.lv}</b> · đệ tử mới vào cấp <b>${recruitStartLv(C.lv)}</b> · đã chiêu mộ <b>${S.rec.total}</b> lần · sở hữu ${Object.keys(S.heroes).length}/200 đệ tử<br>
-    🎉 Sự kiện tuần (mô phỏng local): phái <b style="color:#ffd66a">${ev.name}</b> tăng trọng số ×3 trong bể${pool.next ? `<br>Bể kế tiếp mở ở cấp ${pool.next.lv}: S ${pool.next.rates[2]}% · SS ${pool.next.rates[3]}%` : "<br>Đã ở bể cao nhất cấp 200"}</div>
+    <div class="small" style="color:#d8c8a0">Cấp chưởng môn <b>${C.lv}</b> · đệ tử mới vào cấp <b>${recruitStartLv(C.lv)}</b> · đã chiêu mộ <b>${S.rec.total}</b> lần · sở hữu ${Object.keys(S.heroes).length}/${HEROES.length} đệ tử<br>
+    🎉 Sự kiện tuần (mô phỏng local): phái <b style="color:#ffd66a">${ev.name}</b> tăng trọng số ×3 trong bể${pool.next ? `<br>Bể kế tiếp mở ở cấp ${pool.next.lv}: SS ${pool.next.rates[3]}% · SR ${pool.next.rates[4]}% · SR+ ${pool.next.rates[5]}% · SSS ${pool.next.rates[6]}%` : "<br>Đã ở bể cao nhất cấp 200"}<br>🌟 Đệ tử SR có cơ hội từ cấp 1, SR+ từ cấp 20, SSS từ cấp 40 (hiếm nhất) — gồm dòng Hoàng Kim/Kim Phong/Môn Phái/Tinh Anh/Huyền Thiết/Băng Tâm/Liệt Diệm/Sinh Mệnh</div>
     <div class="rates">${pool.rates.map((r, q) => `<div class="rate" style="background:${qCol[q]}">${qName[q]}<br>${r}%</div>`).join("")}</div>
-    <div class="small" style="color:#ffe9b0">🛡️ Bảo hiểm: còn <b>${RECRUIT_PITY.s - S.rec.pityS}</b> lần chắc chắn S trở lên · còn <b>${RECRUIT_PITY.ss - S.rec.pitySS}</b> lần chắc chắn SS · trùng đệ tử chuyển thành mảnh nâng sao</div>
+    <div class="small" style="color:#ffe9b0">🛡️ Bảo hiểm: còn <b>${RECRUIT_PITY.s - S.rec.pityS}</b> lần chắc S+ · <b>${RECRUIT_PITY.ss - S.rec.pitySS}</b> lần chắc SS+ · <b>${RECRUIT_PITY.sr - S.rec.pitySR}</b> lần chắc SR+ · <b>${RECRUIT_PITY.srp - S.rec.pitySRp}</b> lần chắc SR++ (cấp 20+) · <b>${RECRUIT_PITY.sss - S.rec.pitySSS}</b> lần chắc SSS (cấp 40+) · trùng → mảnh nâng sao</div>
+    <div class="small" style="color:#ffd66a;margin-top:4px">👑 <b>Bể Hoàng Kim</b>: SR ${RECRUIT_HK.rates[4]}% · SR+ ${RECRUIT_HK.rates[5]}% · SSS ${RECRUIT_HK.rates[6]}%, 70% ra đệ tử dòng Hoàng Kim (còn lại dòng đặc biệt khác cùng phẩm), bảo hiểm chung bể thường.</div>
+    <div class="rollrow" style="margin-top:4px"><button class="btn" data-hk="1">👑 Quay Hoàng Kim x1<br><small>🔶 ${RECRUIT_HK.cost1}</small></button><button class="btn red" data-hk="10">👑 Quay Hoàng Kim x10<br><small>🔶 ${RECRUIT_HK.cost10}</small></button></div>
     <div class="payrow"><span class="small">Trả bằng:</span>${[["knb", "🔶 KNB"], ["gold", "⚪ Bạc"], ["ticket", `🎟️ Vé (có ${count("vechieumo")})`]].map(([k, n]) =>
       `<button class="chip ${pay === k ? "on" : ""}" data-pay="${k}">${n}</button>`).join("")}
       ${off && pay !== "ticket" ? `<span class="small" style="color:#7ff0a0">VIP ${vipLv(S)} giảm ${Math.round(off * 100)}%</span>` : ""}
@@ -71,9 +73,17 @@ function drawPool() {
   $("#pool").querySelectorAll("[data-pay]").forEach((b) => (b.onclick = () => { pay = b.dataset.pay; drawPool(); }));
   $("#skipAnim").onchange = (e) => { skipAnim = e.target.checked; };
   $("#pool").querySelectorAll("[data-roll]").forEach((b) => (b.onclick = () => rollPool(+b.dataset.roll)));
+  $("#pool").querySelectorAll("[data-hk]").forEach((b) => (b.onclick = () => rollHK(+b.dataset.hk)));
 }
 async function rollPool(times) {
   const r = doRecruit(times, pay);
+  if (r.err) { Audio.error(); return toast(r.err); }
+  dq("recruit", times); save(); refreshTop(); clearGuide();
+  await revealMany(r.results);
+  drawPool(); draw();
+}
+async function rollHK(times) {
+  const r = doRecruitHK(times);
   if (r.err) { Audio.error(); return toast(r.err); }
   dq("recruit", times); save(); refreshTop(); clearGuide();
   await revealMany(r.results);
@@ -85,12 +95,12 @@ async function revealMany(results) {
   $("#reveal").style.display = "block";
   const best = results.slice().sort((a, b) => b.q - a.q)[0]; Audio.card(best.q);
   $("#rname").textContent = results.length === 1 ? HERO[best.id].name : `Chiêu mộ x${results.length}`;
-  const cnt = [0, 0, 0, 0]; results.forEach((r) => cnt[r.q]++);
-  $("#rq").innerHTML = `<span class="goldtx">${["B", "A", "S", "SS"].map((n, q) => cnt[q] ? `${n} ×${cnt[q]}` : "").filter(Boolean).join(" · ")} ${results.filter((r) => r.new && r.var > 0).length ? "· ✦ " + results.filter((r) => r.new && r.var > 0).map((r) => HERO[r.id].name + " " + r.varName).join(", ") : ""} · bảo hiểm S còn ${RECRUIT_PITY.s - S.rec.pityS} · SS còn ${RECRUIT_PITY.ss - S.rec.pitySS}</span>`;
+  const cnt = [0, 0, 0, 0, 0, 0, 0]; results.forEach((r) => cnt[r.q]++);
+  $("#rq").innerHTML = `<span class="goldtx">${["B", "A", "S", "SS", "SR", "SR+", "SSS"].map((n, q) => cnt[q] ? `${n} ×${cnt[q]}` : "").filter(Boolean).join(" · ")} ${results.filter((r) => r.new && r.var > 0).length ? "· ✦ " + results.filter((r) => r.new && r.var > 0).map((r) => HERO[r.id].name + " " + r.varName).join(", ") : ""} · bảo hiểm SR còn ${RECRUIT_PITY.sr - S.rec.pitySR} · SR+ còn ${RECRUIT_PITY.srp - S.rec.pitySRp} · SSS còn ${RECRUIT_PITY.sss - S.rec.pitySSS}</span>`;
   $("#rgrid").innerHTML = results.map((r, i) => { const h = HERO[r.id];
     return `<div class="rcard ${skipAnim || low ? "" : "flip"}" style="animation-delay:${Math.min(i * 60, 1200)}ms">
-      <div class="por" style="background-image:url(${por(r.id)});border-color:${qColor(r.q)};${r.q >= 3 ? "box-shadow:0 0 14px #ffa23a" : r.q === 2 ? "box-shadow:0 0 10px #c06bff" : ""}"></div>
-      <b style="color:${qColor(r.q)}">${HQ[r.q].name}</b> ${h.name}<br>${r.new ? `Mới · cấp ${r.lv}` : `Trùng +${r.shards} mảnh`}</div>`; }).join("");
+      <div class="por q${r.q}" style="background-image:url(${por(r.id)});border-color:${qColor(r.q)}"></div>
+      <b style="color:${qColor(r.q)}">${HQ[r.q].name}</b> ${h.name}${heroLine(h) !== "thuong" ? `<br>${HERO_LINES[heroLine(h)].icon} ${HERO_LINES[heroLine(h)].name}` : ""}<br>${r.new ? `Mới · cấp ${r.lv}` : `Trùng +${r.shards} mảnh`}</div>`; }).join("");
   await new Promise((res) => ($("#rok").onclick = res));
   $("#reveal").style.display = "none";
 }
@@ -110,7 +120,7 @@ async function recruit(i) {
   dq("recruit");
   let r = Math.random(), q = 0; for (let j = 0; j < 4; j++) { if (r < k.rates[j]) { q = j; break; } r -= k.rates[j]; }
   const pool = HEROES.filter((h) => h.q === q && !(S.heroes[h.id] && Math.random() < 0.4)), h = (pool.length ? pool : HEROES.filter((x) => x.q === q))[Math.floor(Math.random() * (pool.length || 1))];
-  S.rec.total++; S.rec.pityS = q >= 2 ? 0 : S.rec.pityS + 1; S.rec.pitySS = q >= 3 ? 0 : S.rec.pitySS + 1;
+  S.rec.total++; S.rec.pityS = q >= 2 ? 0 : S.rec.pityS + 1; S.rec.pitySS = q >= 3 ? 0 : S.rec.pitySS + 1; S.rec.pitySR++; S.rec.pitySRp++; S.rec.pitySSS++;
   const res = addHeroOrShards(h.id, null, recruitStartLv(C.lv)); save(); refreshTop(); clearGuide(); await reveal(h, res); drawPool();
 }
 async function reveal(h, res) {
